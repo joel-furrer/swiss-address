@@ -17,10 +17,11 @@ let
     '';
     inherit repositoryCheck;
   };
+  guestModule = import ./guest.nix fixture;
   guest = project.inputs.nixpkgs.lib.nixosSystem {
     inherit system;
     modules = [
-      (import ./guest.nix fixture)
+      guestModule
       {
         # Evaluation fixture only. The installed guest supplies its own disk layout.
         boot.loader.grub.devices = [ "nodev" ];
@@ -41,6 +42,7 @@ assert config.nix.settings.sandbox && !config.nix.settings.sandbox-fallback;
 assert config.users.users.ci-job.uid == 200999;
 {
   inherit (config.system.build) toplevel;
+  smoke = import ./offline-smoke.nix { inherit pkgs guestModule; };
   image = config.system.build.swissRunnerImage;
   unit = config.systemd.units."swiss-address-runner.service".unit;
   runnerPackage = pkgs.forgejo-runner;
