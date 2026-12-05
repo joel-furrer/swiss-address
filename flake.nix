@@ -49,6 +49,7 @@
       };
 
       packages.${system} = {
+        rocky-inspector = import ./nix/rocky-inspector.nix { inherit pkgs application; };
         repository-hooks = quality.install;
         repository-check = quality.gate;
       };
