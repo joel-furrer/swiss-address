@@ -50,6 +50,45 @@ impl LocalityAliasId {
     }
 }
 
+/// The public address code and the two-digit supplement that distinguishes postal localities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LocalityPostalCode<'a> {
+    public_code: &'a str,
+    supplement: &'a str,
+}
+
+impl<'a> LocalityPostalCode<'a> {
+    fn parse(public_code: &'a str, supplement: &'a str) -> Result<Self, DomainError> {
+        if public_code.len() != 4
+            || public_code.starts_with('0')
+            || !public_code.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Err(DomainError::InvalidField {
+                field: "POSTLEITZAHL",
+                reason: "requires four ASCII digits in the range 1000 to 9999",
+            });
+        }
+        if supplement.len() != 2 || !supplement.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(DomainError::InvalidField {
+                field: "PLZ_ZZ",
+                reason: "requires two ASCII digits",
+            });
+        }
+        Ok(Self {
+            public_code,
+            supplement,
+        })
+    }
+
+    pub fn public_code(self) -> &'a str {
+        self.public_code
+    }
+
+    pub fn supplement(self) -> &'a str {
+        self.supplement
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalityDesignation<'a> {
     /// BEZTYP 2 is permitted in a postal address.
@@ -79,8 +118,7 @@ pub enum RecordProjection<'a> {
     Locality {
         id: PostalLocalityId,
         municipality: MunicipalityId,
-        postal_code: &'a str,
-        supplement: &'a str,
+        postal_code: LocalityPostalCode<'a>,
         base_postal_code: &'a str,
         delivery_office: Option<PostalLocalityId>,
         delivery_office_postal_code: &'a str,
@@ -190,8 +228,7 @@ pub(crate) fn parse_record<'a>(
             RecordProjection::Locality {
                 id: PostalLocalityId(number("ONRP", id, 10)?),
                 municipality: MunicipalityId(number("BFSNR", municipality, 10)?),
-                postal_code,
-                supplement,
+                postal_code: LocalityPostalCode::parse(postal_code, supplement)?,
                 base_postal_code,
                 delivery_office,
                 delivery_office_postal_code,
@@ -317,8 +354,10 @@ mod tests {
             RecordProjection::Locality {
                 id: locality,
                 municipality,
-                postal_code: "1234",
-                supplement: "00",
+                postal_code: LocalityPostalCode {
+                    public_code: "1234",
+                    supplement: "00",
+                },
                 base_postal_code: "1234",
                 delivery_office: Some(locality),
                 delivery_office_postal_code: "123400",
@@ -356,6 +395,43 @@ mod tests {
         ];
         for (kind, expected) in RecordKind::ALL.into_iter().zip(expected) {
             assert_eq!(project(kind, fixture(kind)), expected);
+        }
+    }
+
+    #[test]
+    fn locality_postal_code_keeps_both_lexical_components() {
+        for (public_code, supplement) in [("1000", "00"), ("9999", "09")] {
+            let mut fields = fixture(RecordKind::Locality);
+            fields[4] = public_code;
+            fields[5] = supplement;
+            let RecordProjection::Locality { postal_code, .. } =
+                project(RecordKind::Locality, fields)
+            else {
+                panic!("expected locality")
+            };
+            assert_eq!(postal_code.public_code(), public_code);
+            assert_eq!(postal_code.supplement(), supplement);
+        }
+    }
+
+    #[test]
+    fn locality_rejects_incomplete_out_of_range_and_nondigit_postal_components() {
+        for (index, field, values) in [
+            (
+                4,
+                "POSTLEITZAHL",
+                &["", "0", "999", "0123", "10000", "1é2", "１２３４"][..],
+            ),
+            (5, "PLZ_ZZ", &["", "1", "001", "A1", "é", "０１"][..]),
+        ] {
+            for &value in values {
+                let mut fields = fixture(RecordKind::Locality);
+                fields[index] = value;
+                assert!(matches!(
+                    parse_record(RecordKind::Locality, fields),
+                    Err(DomainError::InvalidField { field: name, .. }) if name == field
+                ));
+            }
         }
     }
 
