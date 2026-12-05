@@ -10,6 +10,7 @@ On x86_64-linux with Nix and the `nix-command` and `flakes` features enabled, en
 - `just setup` installs the pre-commit and commit-msg stages in the current checkout. Rerun it after changes to the gates, their tools, or the root ignore rules. The installed hooks use the pinned tools outside the shell too.
 - `just fmt` formats Nix files. `just lint` rejects tracked paths covered by the project's root `.gitignore` and scans staged changes with Gitleaks.
 - `just test` runs the offline Rust toolchain probe and positive and negative repository tests in disposable Git repositories.
+- `just coverage` runs the application tests with the pinned LLVM coverage tools and reports line and region coverage. The summary includes inline unit tests.
 - `just check` runs the index checks and locked flake checks, including formatting and tests. Stage intended new flake sources before evaluation.
 - `nix develop --no-update-lock-file -c just ci` also audits the history reachable from the checked-out HEAD. Use a full clone.
 
