@@ -53,6 +53,10 @@
       };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
+        discovery = pkgs.runCommand "swiss-address-discovery-tests" { } ''
+          ${pkgs.python3}/bin/python3 -B ${./research/discovery}/test_profile.py
+          touch "$out"
+        '';
         formatting = formatting.check self;
         runner =
           pkgs.runCommand "swiss-address-runner-tests"
