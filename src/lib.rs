@@ -1,4 +1,5 @@
 //! Structural inspection of a Swiss Post sorting-directory member.
+pub mod archive;
 pub mod domain;
 pub mod schema;
 
