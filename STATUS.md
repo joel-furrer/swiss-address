@@ -1,0 +1,6 @@
+# Current checkpoint
+
+- **Active work** — [M00 Repository Foundation](http://localhost:3000/joel/swiss-address/milestone/1), [M00.2 Reproducible Toolchain #1](http://localhost:3000/joel/swiss-address/issues/1), branch `m00/reproducible-toolchain`. Scope covers repository tooling, verification and agent instructions. Application, schema, import and VM work require later approval.
+- **Baseline** — M00.1 published `9ce80825a1eae4041f8da4d7c54d4bd5bb3bbaad` to `origin/main`. Remote HEAD matched. Only the original instructions and ignore rules were committed. Staged and committed Gitleaks scans, Convco, and upstream exclusions passed.
+- **Verified** — Toolchain commit `89bf92a` passed locked metadata, Just test and CI recipes, and formatter idempotence in a clean clone without upstream inputs. The Rust probe built, linted and ran offline. Injected Nix formatting drift failed the local CI recipe. Formatting recovered a clean pass. At `b2d97a6`, the optional nix-direnv entry was tested with a valid, broken and restored flake.
+- **Next** — Review the M00.2 PR linked from issue #1 and obtain user approval to merge. Local checks supply the current evidence. Hosted CI and repository enforcement belong to M00.5 and M00.3 respectively.

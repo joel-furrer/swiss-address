@@ -36,13 +36,13 @@ Changes to these constraints require explicit user approval.
 
 ## 4. Project Governance
 
-Follow the current approved project phase.
+Read the active milestone and authorized work package in STATUS.md.
 
 Do not implement production functionality during foundation, research or architecture phases.
 
 Do not advance to another milestone without approval.
 
-Use Forgejo issues for actionable work and acceptance criteria.
+Use Forgejo milestones, issues and pull requests for actionable work, acceptance criteria and integration evidence. Link approved requirement identifiers in issues and PRs once established. Record proposed requirement changes, impacts and user approval before implementation.
 
 Use ADRs for significant architectural decisions.
 
@@ -77,9 +77,9 @@ Define acceptance criteria before implementing functionality.
 
 Prefer the simplest solution that satisfies the requirements.
 
-Do not expand the task scope without justification and approval when necessary.
+Keep unrelated refactors and speculative abstractions out of task diffs. Seek approval for scope changes.
 
-Investigate root causes instead of applying speculative fixes.
+Investigate root causes. Bound retries by time or attempts. When further attempts lack new evidence, record the failure, its impact and the next diagnostic.
 
 Verify external APIs, tool options and library capabilities against the actual installed versions or authoritative documentation.
 
@@ -105,7 +105,7 @@ At meaningful checkpoints and before ending a task, record:
 - Next concrete action.
 - Decisions requiring user input.
 
-Keep STATUS.md concise and current.
+Keep STATUS.md concise. Include the branch, relevant commit and active issue link. Use the approved scope there to recover after interruption.
 
 Use Git history and Forgejo issues as the durable record of completed work.
 
@@ -291,7 +291,7 @@ Use least-privilege access.
 
 Validate paths and archive entries before extraction.
 
-Do not disable security controls to work around failures.
+Do not disable security controls to work around failures. Weakening a quality or security control requires explicit user approval.
 
 Do not execute untrusted scripts or pipe remote downloads directly into a shell without inspection and authorization.
 
@@ -333,13 +333,13 @@ Do not rewrite shared history or force-push.
 
 Do not bypass hooks, CI or branch protection.
 
-Do not commit, push or merge without explicit authorization or an approved workflow that grants the corresponding permission.
+Within an approved task, agents may branch, implement, verify, commit, push task branches, maintain the active issue and checkpoint, open PRs and address review findings. Merging into main always requires explicit user approval.
 
-Never push directly to a protected main branch.
+Never push directly to a protected main branch. Repository settings, branch protection and runner installation or configuration require separate user approval.
 
 ## 18. Code Review
 
-Review the actual diff before integration.
+Review the actual diff before integration, using a separate review context where practical. Identify agent reviews as such. A second human reviewer is optional.
 
 Check correctness, requirements compliance, failure handling, security, data integrity, test quality, maintainability and resource usage.
 
@@ -379,11 +379,3 @@ A task is complete when:
 - Remaining risks and limitations are documented.
 - The project status and issue state are current.
 - Required integration approvals have been obtained.
-
-## 21. Current Phase
-
-M00 — Repository Foundation.
-
-Currently authorized work is limited to repository discovery, planning, development tooling, project governance, quality infrastructure and documentation foundation.
-
-Application implementation, database schemas, production imports and VM modifications are not yet authorized.
