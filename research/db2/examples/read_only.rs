@@ -17,7 +17,18 @@ fn required(name: &str) -> Result<String, String> {
 fn diagnostic(error: Error) -> String {
     match error {
         Error::Diagnostics { record, function } => {
-            format!("{function} returned SQLSTATE {}", record.state.as_str())
+            let state = record.state.as_str().trim();
+            if state.is_empty() {
+                format!(
+                    "{function} failed without SQLSTATE (native code {})",
+                    record.native_error
+                )
+            } else {
+                format!(
+                    "{function} returned SQLSTATE {state} (native code {})",
+                    record.native_error
+                )
+            }
         }
         _ => "ODBC operation failed without a driver diagnostic".to_owned(),
     }
