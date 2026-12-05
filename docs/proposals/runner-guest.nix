@@ -1,8 +1,9 @@
-# Proposal only. Import into a dedicated controller guest using the project pin.
+# Proposal only. Import into the dedicated runner guest using the project pin.
 {
   forgejoUrl,
   runnerUuid,
   launcherImage,
+  publicCaFile, # Public issuer certificate only.
 }:
 { lib, pkgs, ... }:
 let
@@ -23,7 +24,13 @@ let
       privileged = false;
       valid_volumes = [ ];
       docker_host = "-";
-      options = "--cpus=2 --memory=5g --pids-limit=256";
+      # Fixed mounts on this single-purpose guest. Workflow-supplied mounts stay denied.
+      options = lib.concatStringsSep " " [
+        "--cpus=2 --memory=4g --pids-limit=256"
+        "--security-opt=no-new-privileges"
+        "--volume=/nix/store:/nix/store:ro"
+        "--volume=/nix/var/nix/daemon-socket:/nix/var/nix/daemon-socket:ro"
+      ];
     };
     server.connections.swissaddress = {
       url = forgejoUrl;
@@ -42,6 +49,35 @@ in
       message = "Use x86_64-linux, verified Forgejo HTTPS and a digest-pinned launcher image.";
     }
   ];
+
+  security.pki.certificateFiles = [ publicCaFile ];
+  nix.settings = {
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
+    sandbox = true;
+    sandbox-fallback = false;
+    accept-flake-config = false;
+    require-sigs = true;
+    trusted-users = lib.mkForce [ "root" ];
+    allowed-users = lib.mkForce [
+      "root"
+      "ci-job"
+    ];
+    substituters = lib.mkForce [ "https://cache.nixos.org/" ];
+    max-jobs = 1;
+    cores = 2;
+  };
+
+  # Under the default rootless map, container UID 1000 maps to 200999.
+  # Check /proc/self/uid_map and the daemon's peer identity during the pilot.
+  users.groups.ci-job = { };
+  users.users.ci-job = {
+    isSystemUser = true;
+    uid = 200999;
+    group = "ci-job";
+  };
 
   services.openssh.enable = false;
   networking.firewall.enable = true;
