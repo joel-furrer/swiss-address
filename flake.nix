@@ -50,6 +50,10 @@
       packages.${system}.repository-hooks = quality.install;
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
+        discovery = pkgs.runCommand "swiss-address-discovery-tests" { } ''
+          ${pkgs.python3}/bin/python3 -B ${./research/discovery}/test_profile.py
+          touch "$out"
+        '';
         formatting = formatting.check self;
         repository = quality.test;
         toolchain = import ./nix/toolchain-check.nix { inherit pkgs rustTools; };
