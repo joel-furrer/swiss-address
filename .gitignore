@@ -1,0 +1,22 @@
+# Local upstream datasets and documentation
+/data/
+/docs/upstream/*.pdf
+
+# Rust build artifacts
+/target/
+
+# Nix build artifacts
+/result
+/result-*
+
+# Local development state
+/.direnv/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Temporary files
+*.tmp
+*.log
