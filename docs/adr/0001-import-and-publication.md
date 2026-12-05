@@ -14,6 +14,21 @@ Represent postal localities by ONRP, streets by STRID and buildings/entrances by
 
 Stage rows by delivery and source key. Validate required values, type widths, unique keys and documented references across the complete delivery before exposing it. Preserve explicit zero sentinels where documented. Verify conditional and optional relations against the edition before making them mandatory. Bound memory with batches and database-side key checks or disk-backed discovery indexes.
 
+### Publication decisions for the sorting edition
+
+Apply the following policy during complete-dataset validation. The member inspector performs framing, field and projection checks. Issue #13 contains the independent measurements behind the policy. Every retained exception requires an edition, a rule and an occurrence count in the import audit.
+
+| Condition | Decision and impact on readers |
+| --- | --- |
+| Invalid encoding, layout, required value, key or date; duplicate primary identifier or composite alias identity; missing parent municipality, locality, street or building on a required address relationship | Reject the candidate. Record the first offending location or key and a bounded diagnostic. Retain the previous published edition. |
+| Multiple localities share a postcode, including a postcode/name pair | Preserve all locality identities and return ambiguity where matching cannot distinguish them. |
+| Undocumented locality alias type or territorial code | Preserve the raw code. Exclude aliases of unknown addressability from positive address validation. Allow the territorial code to remain attached to its source entities. |
+| Optional municipality agglomeration reference is zero or unresolved | Record the source value and distinguish sentinel from unresolved parent. The core locality–street–building relationship remains usable. |
+| No house number, suffix without number, or no delivery route for a building | Preserve the building and its optional fields. Treat unavailable routing information as missing. |
+| Route references a missing building, or a nonzero addressing code disagrees with the building's locality | Reject the candidate until the inconsistency is explained. When both sorting postal codes are zero, retain the route with an explicit unavailable-code diagnostic. |
+
+Retain source identity and lexical values for every accepted row. An unforeseen inconsistency affecting address identity blocks publication until its interpretation is established. Validate these decisions against an isolated Db2 staging generation before enabling publication.
+
 ## Logical schema and publication
 
 Model an import attempt (identity, source digest, member, dates, status, diagnostic), edition-scoped entities and a single published-edition reference. Scope source keys and foreign keys by edition. Record a completed validation result before making the edition eligible for publication. Keep staged rows unreachable from search. Retry a failed attempt under a distinct attempt ID tied to the same digest. Treat an already published digest as idempotent. Keep failed attempt evidence and the previous edition.
