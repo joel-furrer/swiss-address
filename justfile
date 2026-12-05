@@ -12,13 +12,14 @@ setup:
     nix build --no-update-lock-file --out-link "$hook_tools" .#repository-hooks
     "$hook_tools/bin/install-repository-hooks"
 
-# Format repository Nix files.
+# Format Nix and Rust sources.
 fmt:
     nix fmt --no-update-lock-file
+    cargo fmt --all
 
 # Exercise the Rust toolchain and repository gates in disposable fixtures.
 test:
-    nix build --no-update-lock-file --no-link .#checks.x86_64-linux.toolchain .#checks.x86_64-linux.repository
+    nix build --no-update-lock-file --no-link .#checks.x86_64-linux.toolchain .#checks.x86_64-linux.repository .#checks.x86_64-linux.application
 
 # Check the index for prohibited paths and scan staged changes for secrets.
 lint:
