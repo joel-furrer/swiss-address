@@ -1,6 +1,7 @@
 //! Structural inspection of a Swiss Post sorting-directory member.
 pub mod archive;
 pub mod domain;
+pub mod record;
 pub mod schema;
 
 use schema::{SchemaError, SortingSchema};
@@ -9,7 +10,8 @@ use std::borrow::Cow;
 use std::fmt;
 use std::io::{self, BufRead, Read};
 
-use domain::{DomainError, parse_building, parse_header};
+use domain::DomainError;
+use record::{DirectoryRecord, RecordProjection, parse_record};
 use thiserror::Error;
 
 /// Includes the terminating CRLF. The observed maximum in the 20261006 archive is 160.
@@ -149,12 +151,12 @@ impl fmt::Display for Inspection {
     }
 }
 
-fn inspect_record(
-    bytes: &[u8],
-    record: u64,
-    report: &mut Inspection,
+fn read_row<'a>(
+    bytes: &'a [u8],
+    decoded: &'a mut String,
+    number: u64,
     schema: &SortingSchema,
-) -> Result<(), RecordError> {
+) -> Result<DirectoryRecord<'a>, RecordError> {
     let body = bytes.strip_suffix(b"\r\n").ok_or(RecordError::LineEnding)?;
     if body.contains(&b'\r') {
         return Err(RecordError::LineEnding);
@@ -162,52 +164,73 @@ fn inspect_record(
     if let Some(i) = body.iter().position(|&b| b == 0) {
         return Err(RecordError::NullByte { column: i + 1 });
     }
-    let text = decode(body)?;
+    let text = match decode(body)? {
+        Cow::Borrowed(text) => text,
+        Cow::Owned(text) => {
+            *decoded = text;
+            decoded.as_str()
+        }
+    };
     let mut fields = Vec::with_capacity(16);
     fields.extend(text.split(';'));
     let kind = fields
         .first()
         .and_then(|tag| RecordKind::from_tag(tag))
         .ok_or(RecordError::UnsupportedTag)?;
-    if (record == 1) != (kind == RecordKind::Header) {
+    if (number == 1) != (kind == RecordKind::Header) {
         return Err(RecordError::HeaderPosition);
     }
     schema.validate(kind, &fields)?;
-    match kind {
-        RecordKind::Header => {
-            let header = parse_header(&fields)?;
-            report.effective_date = header.effective_date.as_str().to_owned();
-            report.edition_code = header.edition_code.to_owned();
-        }
-        RecordKind::Building => {
-            parse_building(&fields)?;
-        }
-        _ => {}
-    }
-    report.counts[kind as usize] += 1;
-    Ok(())
+    Ok(parse_record(kind, fields)?)
 }
 
-/// Inspect exactly one uncompressed sorting-directory member through EOF.
-pub fn inspect(mut input: impl BufRead) -> Result<Inspection, InspectError> {
-    let schema = SortingSchema::load()?;
-    let mut line = Vec::new();
-    let mut report = Inspection {
-        effective_date: String::new(),
-        edition_code: String::new(),
-        counts: [0; 9],
-    };
-    for record in 1..=u64::MAX {
-        line.clear();
-        let read = (&mut input)
+/// Reads one validated record at a time. Returned text borrows the current
+/// input buffer. Consumers must read through EOF before accepting a delivery.
+pub struct SortingReader<R> {
+    input: R,
+    schema: SortingSchema,
+    raw: Vec<u8>,
+    decoded: String,
+    position: u64,
+    finished: bool,
+}
+
+impl<R: BufRead> SortingReader<R> {
+    pub fn new(input: R) -> Result<Self, InspectError> {
+        Ok(Self {
+            input,
+            schema: SortingSchema::load()?,
+            raw: Vec::new(),
+            decoded: String::new(),
+            position: 0,
+            finished: false,
+        })
+    }
+
+    /// Returns the next record, or None at end of input. The first failure
+    /// terminates the reader, so no rows after an invalid one can escape.
+    pub fn next_record(&mut self) -> Result<Option<DirectoryRecord<'_>>, InspectError> {
+        if self.finished {
+            return Ok(None);
+        }
+        self.finished = true;
+        let record = self
+            .position
+            .checked_add(1)
+            .ok_or_else(|| InspectError::Read {
+                record: self.position,
+                source: io::Error::other("record counter exhausted"),
+            })?;
+        self.raw.clear();
+        let read = (&mut self.input)
             .take(MAX_RECORD_BYTES as u64 + 1)
-            .read_until(b'\n', &mut line)
+            .read_until(b'\n', &mut self.raw)
             .map_err(|source| InspectError::Read { record, source })?;
         if read == 0 {
-            let cause = match record {
-                1 => RecordError::HeaderPosition,
-                2 => RecordError::MissingData,
-                _ => return Ok(report),
+            let cause = match self.position {
+                0 => RecordError::HeaderPosition,
+                1 => RecordError::MissingData,
+                _ => return Ok(None),
             };
             return Err(InspectError::Invalid { record, cause });
         }
@@ -217,14 +240,30 @@ pub fn inspect(mut input: impl BufRead) -> Result<Inspection, InspectError> {
                 cause: RecordError::TooLong,
             });
         }
-        inspect_record(&line, record, &mut report, &schema)
+        let row = read_row(&self.raw, &mut self.decoded, record, &self.schema)
             .map_err(|cause| InspectError::Invalid { record, cause })?;
+        self.position = record;
+        self.finished = false;
+        Ok(Some(row))
     }
-    // A BufRead can represent an unending stream. Report counter exhaustion.
-    Err(InspectError::Read {
-        record: u64::MAX,
-        source: io::Error::other("record counter exhausted"),
-    })
+}
+
+/// Inspect exactly one uncompressed sorting-directory member through EOF.
+pub fn inspect(input: impl BufRead) -> Result<Inspection, InspectError> {
+    let mut reader = SortingReader::new(input)?;
+    let mut report = Inspection {
+        effective_date: String::new(),
+        edition_code: String::new(),
+        counts: [0; 9],
+    };
+    while let Some(row) = reader.next_record()? {
+        report.counts[row.kind() as usize] += 1;
+        if let RecordProjection::Header(header) = row.projection() {
+            report.effective_date = header.effective_date.as_str().to_owned();
+            report.edition_code = header.edition_code.to_owned();
+        }
+    }
+    Ok(report)
 }
 
 #[cfg(test)]
