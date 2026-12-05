@@ -25,4 +25,4 @@ Pass the current PR title to `repository-check title` on standard input. Immedia
 
 Run `nix run --no-update-lock-file . -- inspect path/to/member.csv`, or pass `-` to read the original member bytes from standard input. Input is Windows-1252 with semicolons and CRLF. A read or validation failure returns a nonzero status and a one-based record number. The command emits edition metadata and counts after reaching EOF.
 
-The first increment verifies record framing, the leading header and building fields. Use the discovery profile for cross-record relationships. Run `nix develop --no-update-lock-file -c just test` for the application, Rust toolchain and repository checks.
+The inspector validates the lexical shape and required values of all 74 fields, and constructs typed header and building records. Use the discovery profile for cross-record relationships. Run `nix develop --no-update-lock-file -c just test` for the application, Rust toolchain and repository checks.

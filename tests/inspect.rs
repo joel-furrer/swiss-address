@@ -1,5 +1,6 @@
 use std::io::{self, BufReader, Cursor, Read};
 use std::process::{Command, Stdio};
+use swiss_address::schema::SchemaError;
 use swiss_address::{InspectError, MAX_RECORD_BYTES, RecordError, RecordKind, inspect};
 
 const HEADER: &[u8] = b"00;20440229;000007\r\n";
@@ -71,10 +72,10 @@ fn rejects_malformed_records_without_printing_fields() {
         let (_, cause) = invalid(&[HEADER, row].concat());
         assert!(matches!(
             cause,
-            RecordError::Arity {
+            RecordError::Field(SchemaError::FieldCount {
                 kind: RecordKind::BuildingAlias,
                 ..
-            }
+            })
         ));
         assert!(!cause.to_string().contains("private"));
     }
@@ -87,7 +88,7 @@ fn rejects_malformed_records_without_printing_fields() {
         (2, RecordError::Encoding { column: 8 })
     ));
     assert!(matches!(
-        invalid(&[HEADER, b"06;;2;1;;J;N;\r\n"].concat()),
+        invalid(&[HEADER, b"06;1;2;1;;X;N;\r\n"].concat()),
         (2, RecordError::Domain(_))
     ));
 }
@@ -97,12 +98,16 @@ fn record_size_limit_includes_crlf_and_bounds_reads_without_a_delimiter() {
     let mut exact = b"03;1;".to_vec();
     exact.resize(MAX_RECORD_BYTES - b";VD;0\r\n".len(), b'a');
     exact.extend_from_slice(b";VD;0\r\n");
-    assert_eq!(
-        inspect([HEADER, &exact].concat().as_slice())
-            .unwrap()
-            .total(),
-        2
-    );
+    assert!(matches!(
+        invalid(&[HEADER, &exact].concat()),
+        (
+            2,
+            RecordError::Field(SchemaError::Width {
+                field: "GEMEINDENAME",
+                ..
+            })
+        )
+    ));
     exact.insert(5, b'a');
     assert!(matches!(
         invalid(&[HEADER, &exact].concat()),

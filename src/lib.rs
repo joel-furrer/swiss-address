@@ -1,5 +1,8 @@
 //! Structural inspection of a Swiss Post sorting-directory member.
 pub mod domain;
+pub mod schema;
+
+use schema::{SchemaError, SortingSchema};
 
 use std::borrow::Cow;
 use std::fmt;
@@ -48,14 +51,12 @@ impl RecordKind {
     pub fn tag(self) -> &'static str {
         ["00", "01", "02", "03", "04", "05", "06", "07", "08"][self as usize]
     }
-
-    fn field_count(self) -> usize {
-        [3, 16, 7, 5, 12, 10, 8, 5, 8][self as usize]
-    }
 }
 
 #[derive(Debug, Error)]
 pub enum InspectError {
+    #[error(transparent)]
+    Schema(#[from] SchemaError),
     #[error("record {record}: could not read input: {source}")]
     Read {
         record: u64,
@@ -86,12 +87,8 @@ pub enum RecordError {
     HeaderPosition,
     #[error("expected at least one data record after the header")]
     MissingData,
-    #[error("type {} requires {expected} fields, found {actual}", kind.tag())]
-    Arity {
-        kind: RecordKind,
-        expected: usize,
-        actual: usize,
-    },
+    #[error(transparent)]
+    Field(#[from] SchemaError),
     #[error(transparent)]
     Domain(#[from] DomainError),
 }
@@ -151,7 +148,12 @@ impl fmt::Display for Inspection {
     }
 }
 
-fn inspect_record(bytes: &[u8], record: u64, report: &mut Inspection) -> Result<(), RecordError> {
+fn inspect_record(
+    bytes: &[u8],
+    record: u64,
+    report: &mut Inspection,
+    schema: &SortingSchema,
+) -> Result<(), RecordError> {
     let body = bytes.strip_suffix(b"\r\n").ok_or(RecordError::LineEnding)?;
     if body.contains(&b'\r') {
         return Err(RecordError::LineEnding);
@@ -160,32 +162,23 @@ fn inspect_record(bytes: &[u8], record: u64, report: &mut Inspection) -> Result<
         return Err(RecordError::NullByte { column: i + 1 });
     }
     let text = decode(body)?;
-    let mut parts = text.split(';');
-    let kind = parts
-        .next()
-        .and_then(RecordKind::from_tag)
+    let mut fields = Vec::with_capacity(16);
+    fields.extend(text.split(';'));
+    let kind = fields
+        .first()
+        .and_then(|tag| RecordKind::from_tag(tag))
         .ok_or(RecordError::UnsupportedTag)?;
     if (record == 1) != (kind == RecordKind::Header) {
         return Err(RecordError::HeaderPosition);
     }
-    let expected = kind.field_count();
-    let actual = 1 + parts.count();
-    if actual != expected {
-        return Err(RecordError::Arity {
-            kind,
-            expected,
-            actual,
-        });
-    }
+    schema.validate(kind, &fields)?;
     match kind {
         RecordKind::Header => {
-            let fields: Vec<_> = text.split(';').collect();
             let header = parse_header(&fields)?;
             report.effective_date = header.effective_date.as_str().to_owned();
             report.edition_code = header.edition_code.to_owned();
         }
         RecordKind::Building => {
-            let fields: Vec<_> = text.split(';').collect();
             parse_building(&fields)?;
         }
         _ => {}
@@ -196,6 +189,7 @@ fn inspect_record(bytes: &[u8], record: u64, report: &mut Inspection) -> Result<
 
 /// Inspect exactly one uncompressed sorting-directory member through EOF.
 pub fn inspect(mut input: impl BufRead) -> Result<Inspection, InspectError> {
+    let schema = SortingSchema::load()?;
     let mut line = Vec::new();
     let mut report = Inspection {
         effective_date: String::new(),
@@ -222,7 +216,7 @@ pub fn inspect(mut input: impl BufRead) -> Result<Inspection, InspectError> {
                 cause: RecordError::TooLong,
             });
         }
-        inspect_record(&line, record, &mut report)
+        inspect_record(&line, record, &mut report, &schema)
             .map_err(|cause| InspectError::Invalid { record, cause })?;
     }
     // A BufRead can represent an unending stream. Report counter exhaustion.

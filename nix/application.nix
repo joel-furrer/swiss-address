@@ -5,6 +5,8 @@ pkgs.rustPlatform.buildRustPackage {
   src = pkgs.lib.fileset.toSource {
     root = ../.;
     fileset = pkgs.lib.fileset.unions [
+      ../research/discovery/dictionary.tsv
+      ../research/discovery/fixtures/sorting.utf8
       ../Cargo.toml
       ../Cargo.lock
       ../src

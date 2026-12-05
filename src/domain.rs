@@ -104,7 +104,7 @@ fn number(field: &'static str, text: &str, width: usize) -> Result<u64, DomainEr
     text.parse().map_err(|_| error)
 }
 
-fn effective_date(text: &str) -> Result<EffectiveDate<'_>, DomainError> {
+pub(crate) fn effective_date(text: &str) -> Result<EffectiveDate<'_>, DomainError> {
     let value = number("VDAT", text, 8)?;
     let year = value / 10000;
     let month = value / 100 % 100;

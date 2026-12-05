@@ -51,6 +51,7 @@
       packages.${system}.repository-hooks = quality.install;
       apps.${system}.default = {
         type = "app";
+        meta.description = "Inspect Swiss Post sorting-directory records";
         program = "${application}/bin/swiss-address";
       };
       formatter.${system} = formatting.wrapper;
