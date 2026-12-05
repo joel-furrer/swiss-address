@@ -37,6 +37,8 @@ pub enum ArchiveError {
     MemberType,
     #[error("member size is outside 1..={MAX_MEMBER_BYTES} bytes")]
     MemberTooLargeOrEmpty,
+    #[error("ZIP data descriptors are unsupported")]
+    DataDescriptor,
     #[error("member data does not occupy the declared byte range")]
     MemberLayout,
     #[error("member size differs from the ZIP directory")]
@@ -125,6 +127,10 @@ fn check_directory(bytes: &[u8]) -> Result<(usize, &[u8]), ArchiveError> {
         || !directory.starts_with(b"PK\x01\x02")
     {
         return Err(ArchiveError::Directory);
+    }
+    // General-purpose flag bit 3 declares a descriptor after the compressed data.
+    if directory[8] & 0x08 != 0 {
+        return Err(ArchiveError::DataDescriptor);
     }
     let length = |at| usize::from(u16::from_le_bytes([directory[at], directory[at + 1]]));
     let name = length(28);
@@ -352,6 +358,19 @@ mod tests {
                 .copy_from_slice(&value.to_le_bytes());
             assert!(check(&bytes).is_err());
         }
+    }
+
+    #[test]
+    fn rejects_descriptor_flag_even_when_the_payload_and_directory_are_valid() {
+        let mut bytes = stored();
+        assert_eq!(check(&bytes).unwrap().member_bytes, BODY.len() as u64);
+        let (directory, _) = check_directory(&bytes).unwrap();
+        // Mark both headers as streamed. The payload, central CRC and central
+        // sizes remain correct, but the directory follows without a descriptor.
+        bytes[6] |= 0x08;
+        bytes[directory + 8] |= 0x08;
+        bytes[14..26].fill(0);
+        assert!(matches!(check(&bytes), Err(ArchiveError::DataDescriptor)));
     }
 
     #[test]
