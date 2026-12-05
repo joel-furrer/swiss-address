@@ -42,7 +42,9 @@ Do not implement production functionality during foundation, research or archite
 
 Do not advance to another milestone without approval.
 
-Use Forgejo milestones, issues and pull requests for actionable work, acceptance criteria and integration evidence. Link approved requirement identifiers in issues and PRs once established. Record proposed requirement changes, impacts and user approval before implementation.
+Keep work packages in Forgejo milestones. In each issue, link the binding instruction or specification and state what evidence will satisfy its acceptance criteria. Link the issue from the PR.
+
+Starting in M01, assign each approved functional requirement a stable `REQ-NNNN` identifier in the approved specification. Reference that identifier from affected issues and PRs. Retain it through revisions and never reassign a retired identifier. For a proposed change, record the current and proposed behavior, impact and user decision in the issue before updating the specification or implementing the change.
 
 Use ADRs for significant architectural decisions.
 
@@ -60,7 +62,7 @@ Before starting work:
 2. Read STATUS.md when available.
 3. Inspect the current Git branch and working tree.
 4. Review relevant recent commits.
-5. Identify the active issue and approved task.
+5. Identify the approved task from the active issue. Follow any linked PR and verify its state and the target branch SHA in Forgejo before acting on a pending integration or selecting the next task.
 6. Read applicable requirements, specifications and ADRs.
 7. Determine the required verification steps.
 8. Identify blockers and unexpected existing changes.
@@ -105,9 +107,11 @@ At meaningful checkpoints and before ending a task, record:
 - Next concrete action.
 - Decisions requiring user input.
 
-Keep STATUS.md concise. Include the branch, relevant commit and active issue link. Use the approved scope there to recover after interruption.
+Keep STATUS.md concise. Include the branch, relevant commit and active issue link. If the next action depends on an open PR, say what to do if it has already merged.
 
 Use Git history and Forgejo issues as the durable record of completed work.
+
+At integration, record the reviewed head, published commit and verification evidence in the linked issue or PR. For squash merges, compare the integrated tree with the reviewed tree and check the actual message and introduced history. Investigate differences before relying on earlier test results. Close the issue when its acceptance criteria are satisfied.
 
 Do not generate repetitive session transcripts or verbose progress documents.
 
