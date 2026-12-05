@@ -169,3 +169,40 @@ fn cli_reports_only_complete_results() {
     assert!(diagnostic.contains("record 3"));
     assert!(!diagnostic.contains("private"));
 }
+
+#[test]
+fn lending_reader_preserves_lexical_fields_and_ends_after_a_failure() {
+    use swiss_address::{SortingReader, record::RecordProjection};
+    let bytes = [
+        HEADER,
+        b"03;002;Cit\xe9;VD;0\r\n",
+        b"03;;bad;VD;0\r\n",
+        ROUTE,
+    ]
+    .concat();
+    let mut reader = SortingReader::new(bytes.as_slice()).unwrap();
+    assert!(matches!(
+        reader.next_record().unwrap().unwrap().projection(),
+        RecordProjection::Header(_)
+    ));
+    let row = reader.next_record().unwrap().unwrap();
+    assert_eq!(row.fields(), ["03", "002", "Cité", "VD", "0"]);
+    assert!(matches!(row.projection(), RecordProjection::Municipality { id, .. } if id.get() == 2));
+    assert!(matches!(
+        reader.next_record(),
+        Err(InspectError::Invalid { record: 3, .. })
+    ));
+    assert!(reader.next_record().unwrap().is_none());
+}
+
+#[test]
+fn lending_reader_reaches_eof_only_after_the_complete_delivery() {
+    use swiss_address::SortingReader;
+    let bytes = [HEADER, ROUTE].concat();
+    let mut reader = SortingReader::new(bytes.as_slice()).unwrap();
+    for expected in [RecordKind::Header, RecordKind::DeliveryRoute] {
+        assert_eq!(reader.next_record().unwrap().unwrap().kind(), expected);
+    }
+    assert!(reader.next_record().unwrap().is_none());
+    assert!(reader.next_record().unwrap().is_none());
+}

@@ -34,7 +34,7 @@ pub struct DeliveryHeader<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BuildingId(u64);
+pub struct BuildingId(pub(crate) u64);
 
 impl BuildingId {
     pub fn get(self) -> u64 {
@@ -43,7 +43,7 @@ impl BuildingId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StreetId(u64);
+pub struct StreetId(pub(crate) u64);
 
 impl StreetId {
     pub fn get(self) -> u64 {
@@ -52,7 +52,7 @@ impl StreetId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct PostalLocalityId(u64);
+pub struct PostalLocalityId(pub(crate) u64);
 
 impl PostalLocalityId {
     pub fn get(self) -> u64 {
@@ -78,7 +78,7 @@ pub struct Building<'a> {
     pub po_box_office: PoBoxOffice,
 }
 
-fn record_fields<'a, const N: usize>(
+pub(crate) fn record_fields<'a, const N: usize>(
     fields: &[&'a str],
     tag: &'static str,
 ) -> Result<[&'a str; N], DomainError> {
@@ -93,7 +93,7 @@ fn record_fields<'a, const N: usize>(
     Ok(record)
 }
 
-fn number(field: &'static str, text: &str, width: usize) -> Result<u64, DomainError> {
+pub(crate) fn number(field: &'static str, text: &str, width: usize) -> Result<u64, DomainError> {
     let error = DomainError::InvalidField {
         field,
         reason: "requires ASCII digits within the specified width",
@@ -148,6 +148,16 @@ fn flag(field: &'static str, value: &str) -> Result<bool, DomainError> {
     }
 }
 
+pub(crate) fn po_box_office(field: &'static str, text: &str) -> Result<PoBoxOffice, DomainError> {
+    if text.is_empty() {
+        return Ok(PoBoxOffice::Missing);
+    }
+    Ok(match number(field, text, 10)? {
+        0 => PoBoxOffice::ZeroSentinel,
+        id => PoBoxOffice::Locality(PostalLocalityId(id)),
+    })
+}
+
 pub fn parse_building<'a>(fields: &[&'a str]) -> Result<Building<'a>, DomainError> {
     let [_, key, street, house, suffix, official, po_box, office] = record_fields(fields, "06")?;
     let id = BuildingId(number("HAUSKEY", key, 13)?);
@@ -166,13 +176,7 @@ pub fn parse_building<'a>(fields: &[&'a str]) -> Result<Building<'a>, DomainErro
         "" => None,
         value => Some(flag("GANZFACH", value)?),
     };
-    let po_box_office = match office {
-        "" => PoBoxOffice::Missing,
-        text => match number("FACH_ONRP", text, 10)? {
-            0 => PoBoxOffice::ZeroSentinel,
-            id => PoBoxOffice::Locality(PostalLocalityId(id)),
-        },
-    };
+    let po_box_office = po_box_office("FACH_ONRP", office)?;
     Ok(Building {
         id,
         street_id,
