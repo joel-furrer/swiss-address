@@ -1,6 +1,6 @@
 # Rust and Db2 feasibility
 
-Use Rust with `odbc-api`, unixODBC and the IBM Data Server Driver for ODBC and CLI for the first target trial. The local experiment exercised the first two layers. Authenticating to Rocky, loading the IBM driver, executing SQL against an isolated Db2 database and measuring import performance remain open.
+Use Rust with `odbc-api`, unixODBC and the IBM Data Server Driver for ODBC and CLI for the first target trial. Local NixOS and isolated Rocky 9.9 userspace experiments exercised the Rust and driver-manager layers. Access to the school VM, loading the IBM driver, executing SQL against an isolated Db2 database and measuring import performance remain open.
 
 ## Local evidence
 
@@ -19,6 +19,21 @@ cargo test --locked --offline
 ```
 
 ELF inspection of the resulting test executable showed a Nix-store glibc 2.42 interpreter, a dependency on `libodbc.so.2`, and store paths in RUNPATH. Copying that single binary to an ordinary Rocky installation requires a different build or provision of its runtime closure. For the target trial, build with the locked sources and pinned Rust version in userspace matching the verified Rocky release, then inspect the resulting interpreter and required libraries on the target.
+
+## Rocky 9.9 userspace experiment
+
+The test used x86_64 Rocky Linux 9.9 Container Minimal build `20261112.0` on the NixOS host kernel. The downloaded OCI archive SHA-256 was `e212c72f447eddb59fde41d4bac6fe663c00c8c1057cdfdbd323e459e067b8db`. GnuPG verified the checksum signature against Rocky's published release fingerprint `21CB256AE16FC54C6E652949702D426D350D275D`. The linux/amd64 manifest, configuration and single layer matched their OCI descriptor hashes and sizes. [Image and signed checksums](https://dl.rockylinux.org/pub/rocky/9.9/images/x86_64/) · [Rocky signing keys](https://rockylinux.org/resources/gpg-key-info)
+
+A rootless Bubblewrap namespace exposed only the tested binary, a synthetic ZIP, Rocky release metadata and selected Rocky runtime libraries. It had a read-only root, a cleared environment, a private network namespace and no host store or home mounts. The Rocky loader reported glibc 2.34. The default flake app at `e7cc4be` had SHA-256 `d6eac70d26f58d880ec65e0339d0d2f4fb1426c5763d833b0fbe4884b98339d8`.
+
+| Probe | Observed outcome |
+| --- | --- |
+| Directly execute the inspector | Failed at process startup. Its ELF interpreter points into the Nix store, which was absent. |
+| Invoke the same inspector through the Rocky loader | `/lib64/ld-linux-x86-64.so.2 --inhibit-cache --library-path /lib64 /inspector inspect-archive /fixture.zip` exited zero. It decoded the 35-byte synthetic member, counted one header and one building, and returned effective date `20440229`. The loader's `--list` resolved libc and libgcc_s inside the Rocky root. |
+| Launch the locked ODBC test executable through the Rocky loader | Both debug and release Cargo test harnesses failed to start. ELF inspection identified `pidfd_getpid` and `pidfd_spawnp` references requiring GLIBC_2.39. |
+| Launch the same missing-driver check as a standalone Rust binary | Passed with the release build. A disposable copy of the probe used its existing lockfile, moved the ODBC dependency into normal dependencies and made the test function the binary's `main`. The same assertions observed `SQLDriverConnect` and SQLSTATE `01000` using Rocky's `libodbc.so.2`. |
+
+The driver manager came from Rocky AppStream's `unixODBC-2.3.12-2.el9_8.x86_64.rpm`, SHA-256 `21e95420098f6eda0b62337d7b8e95964775cd6df17d4be56fbc84f70212a1cd`. RPM verified the Rocky release-key signature and payload digest in a temporary database before the shared library was read. The loader resolved its libltdl dependency from the OCI image. A deployable build still needs a target-compatible ELF interpreter and libraries. IBM driver loading, network authentication and Db2 semantics require the isolated target trial below. [Rocky AppStream package](https://dl.rockylinux.org/pub/rocky/9.9/AppStream/x86_64/os/Packages/u/unixODBC-2.3.12-2.el9_8.x86_64.rpm)
 
 ## Driver and import choices
 
