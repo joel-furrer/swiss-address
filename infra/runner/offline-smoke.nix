@@ -1,0 +1,51 @@
+# Optional offline check: nix build --impure --no-link --file infra/runner/pilot-check.nix smoke
+{ pkgs, guestModule }:
+pkgs.testers.runNixOSTest {
+  name = "swiss-address-runner-offline";
+  globalTimeout = 240;
+  requiredFeatures.kvm = false;
+  nodes.pilot =
+    { lib, ... }:
+    {
+      imports = [ guestModule ];
+      virtualisation = {
+        useNixStoreImage = true;
+        mountHostNixStore = false;
+        writableStore = true;
+        useHostCerts = false;
+        sharedDirectories = lib.mkForce { };
+        vlans = lib.mkForce [ ];
+        qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+        # The local builder advertises KVM but fails hardware VM entry.
+        qemu.options = [ "-machine accel=tcg" ];
+        memorySize = 2048;
+      };
+      networking.useDHCP = false;
+      environment.etc."pilot-test-build.nix".text = ''
+        derivation {
+          name = "swiss-address-offline-isolation-probe";
+          system = "x86_64-linux";
+          builder = (builtins.storePath "${pkgs.bash}") + "/bin/bash";
+          args = [ "-eu" "-c" "test ! -e /run/swiss-pilot-canary && echo isolated > $out" ];
+        }
+      '';
+    };
+  testScript = ''
+    pilot.wait_for_unit("multi-user.target")
+    assert not pilot.succeed("ip -4 route show default").strip()
+    assert not pilot.succeed("ip -6 route show default").strip()
+    mounts = pilot.succeed("cat /proc/self/mountinfo")
+    assert " - 9p " not in mounts and " - virtiofs " not in mounts
+    assert pilot.succeed("systemctl show --property=LoadState --value swiss-address-runner").strip() == "loaded"
+    pilot.succeed('test "$(systemctl is-active swiss-address-runner || :)" = inactive')
+    pilot.succeed("test ! -e /run/secrets/swiss-address-runner && test ! -S /run/podman/podman.sock")
+    pilot.wait_until_succeeds("test -S /run/user/970/podman/podman.sock")
+    pilot.succeed('test "$(nix config show sandbox)" = true && test "$(nix config show sandbox-fallback)" = false')
+    pilot.succeed("touch /run/swiss-pilot-canary && install -d -m0700 -o ci-job /tmp/pilot-client")
+    result = pilot.succeed(
+        "runuser -u ci-job -- env HOME=/tmp/pilot-client NIX_REMOTE=daemon "
+        "nix build --impure --offline --no-link --print-out-paths --file /etc/pilot-test-build.nix"
+    ).strip()
+    assert pilot.succeed(f"cat {result}").strip() == "isolated"
+  '';
+}
