@@ -1,0 +1,14 @@
+[package]
+name = "swiss-address-odbc-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+odbc-api = { version = "=30.1.0", default-features = false, features = ["odbc_version_3_80"] }
+
+[[test]]
+name = "manager"
+path = "manager.rs"
