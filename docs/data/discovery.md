@@ -27,6 +27,16 @@ The CSV is a tagged union. Each line begins with a two-character record type. Th
 
 The guide also describes georeferences (10), optional household statistics (11) and building/municipality assignments (12). None occurred here. The geographic product uses UTF-8 and has different licensing. A join from a building to its street and postal locality yields the locality's municipality. Type 12 would be the separate source for a building-level political municipality assignment.
 
+### Fields documented only for other products
+
+Guide pp. 16–17 give the following wire order. Every row starts with required `REC_ART VARCHAR(2)` and required `HAUSKEY NUMBER(13)` referencing a building. The local archive has zero rows of all three kinds, so lexical representation, key uniqueness and referential integrity for these products remain untested.
+
+| Type | Remaining fields in guide order |
+| --- | --- |
+| 10 NEW_GEO | Required `RECHTS_KOORD`, `HOCH_KOORD`, `HOEHE_KOORD` are decimal (9,1) easting, northing and height. Required `GBDE_STATUS VARCHAR(1)` describes coordinate status. Required `STR_GEOPOST_ID NUMBER(13)` and `ADR_GEOPOST_ID NUMBER(38)` identify street and address. Optional `LAGE_BEZ VARCHAR(60)` describes a building without a house number. |
+| 11 NEW_HH | All six remaining fields are optional. `HH_TOTAL`, `HH_ZUSTELL` and `HH_STOP` are household counts of width 5. The guide labels the single-family-house indicator `HH_EFH` as NUMBER(1) but describes Y/N values. `ANZ_NAT_PERS` and `ANZ_FIRMEN` are person and legal-entity counts of width 5. Obtain an actual licensed delivery before choosing the indicator type. |
+| 12 NEW_GEB_COM | Both remaining fields are required. `BFSNR NUMBER(10)` references a municipality and `GILT_AB NUMBER(8)` gives the effective date of the assignment. |
+
 ## Relationship model
 
 | Entity | Identity and relationships within one edition |
