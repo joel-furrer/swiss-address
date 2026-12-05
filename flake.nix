@@ -32,6 +32,7 @@
           ;
       };
       formatting = (treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix).config.build;
+      application = import ./nix/application.nix { inherit pkgs; };
       rustTools = with pkgs; [
         rustc
         cargo
@@ -48,8 +49,13 @@
       };
 
       packages.${system}.repository-hooks = quality.install;
+      apps.${system}.default = {
+        type = "app";
+        program = "${application}/bin/swiss-address";
+      };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
+        inherit application;
         formatting = formatting.check self;
         repository = quality.test;
         toolchain = import ./nix/toolchain-check.nix { inherit pkgs rustTools; };

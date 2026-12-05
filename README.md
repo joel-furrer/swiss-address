@@ -20,3 +20,9 @@ These commands work without the local upstream PDF and ZIP. Keep source archives
 Within the locked shell, run `repository-check history --base "$base" --head "$head"` with the reviewed Git revisions. It checks all introduced commits, their tracked paths, and added content, including merge diffs. A full audit reports the single historical bootstrap message at `439b4fb612973ead2fa6964401ee1f3f4668b2e3`. A range audit rejects every invalid message in the range.
 
 Pass the current PR title to `repository-check title` on standard input. Immediately before a user-approved squash merge, validate the exact final subject and body with `repository-check message < message.txt`, then submit that message against the reviewed head. Review scope meaning and imperative English in the diff review. Audit the resulting old-main to new-main range after integration. Forgejo status checks and merge settings are managed separately.
+
+## Inspect a sorting-directory member
+
+Run `nix run --no-update-lock-file . -- inspect path/to/member.csv`, or pass `-` to read the original member bytes from standard input. Input is Windows-1252 with semicolons and CRLF. A read or validation failure returns a nonzero status and a one-based record number. The command emits edition metadata and counts after reaching EOF.
+
+The first increment verifies record framing, the leading header and building fields. Use the discovery profile for cross-record relationships. Run `nix develop --no-update-lock-file -c just test` for the application, Rust toolchain and repository checks.
