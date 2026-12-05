@@ -2,17 +2,32 @@
 default:
     @just --list
 
+# Install the pinned pre-commit and commit-msg stages for this checkout.
+setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Keep the installed hooks' Nix closure alive between development shells.
+    common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+    hook_tools="$common_dir/swiss-address-hook-tools"
+    nix build --no-update-lock-file --out-link "$hook_tools" .#repository-hooks
+    "$hook_tools/bin/install-repository-hooks"
+
 # Format repository Nix files.
 fmt:
     nix fmt --no-update-lock-file
 
-# Build and exercise the pinned Rust toolchain in the Nix build sandbox.
+# Exercise the Rust toolchain and repository gates in disposable fixtures.
 test:
-    nix build --no-update-lock-file --no-link .#checks.x86_64-linux.toolchain
+    nix build --no-update-lock-file --no-link .#checks.x86_64-linux.toolchain .#checks.x86_64-linux.repository
+
+# Check the index for prohibited paths and scan staged changes for secrets.
+lint:
+    repository-check staged
 
 # Check the locked flake, source formatting, and Rust toolchain.
-check:
+check: lint
     nix flake check --no-update-lock-file
 
-# Run the same complete checks on an automation runner.
+# Run the checks and audit all commits reachable from HEAD.
 ci: check
+    repository-check history
