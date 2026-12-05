@@ -1,6 +1,6 @@
 # Rust and Db2 feasibility
 
-Use Rust with `odbc-api`, unixODBC and the IBM Data Server Driver for ODBC and CLI for the first target trial. Local NixOS and isolated Rocky 9.9 userspace experiments exercised the Rust and driver-manager layers. Access to the school VM, loading the IBM driver, executing SQL against an isolated Db2 database and measuring import performance remain open.
+Use Rust with `odbc-api`, unixODBC and the IBM Data Server Driver for ODBC and CLI for the first target trial. Local NixOS and isolated Rocky 9.9 userspace experiments exercised the Rust and driver-manager layers. The offline trial also loaded the IBM CLI driver. Access to the school VM, executing SQL against an isolated Db2 database and measuring import performance remain open.
 
 ## Local evidence
 
@@ -34,6 +34,12 @@ A rootless Bubblewrap namespace exposed only the tested binary, a synthetic ZIP,
 | Launch the same missing-driver check as a standalone Rust binary | Passed with the release build. A disposable copy of the probe used its existing lockfile, moved the ODBC dependency into normal dependencies and made the test function the binary's `main`. The same assertions observed `SQLDriverConnect` and SQLSTATE `01000` using Rocky's `libodbc.so.2`. |
 
 The driver manager came from Rocky AppStream's `unixODBC-2.3.12-2.el9_8.x86_64.rpm`, SHA-256 `21e95420098f6eda0b62337d7b8e95964775cd6df17d4be56fbc84f70212a1cd`. RPM verified the Rocky release-key signature and payload digest in a temporary database before the shared library was read. The loader resolved its libltdl dependency from the OCI image. A deployable build still needs a target-compatible ELF interpreter and libraries. IBM driver loading, network authentication and Db2 semantics require the isolated target trial below. [Rocky AppStream package](https://dl.rockylinux.org/pub/rocky/9.9/AppStream/x86_64/os/Packages/u/unixODBC-2.3.12-2.el9_8.x86_64.rpm)
+
+### IBM client load and disconnected connection trial
+
+In the same isolated Rocky userspace, IBM's 64-bit Linux ODBC/CLI archive for v12.1.2 had SHA-256 `2c10efc71a638cd6b07a5b977b6dbe8aa0408e1dca825bea0d2b63318c9bba2f`. The Rocky Minimal image contains libcrypt.so.2. IBM's ELF required libcrypt.so.1, supplied by the Rocky-signed `libxcrypt-compat-4.4.18-3.el9.x86_64` RPM. Only the disposable test root received the libraries. [IBM client archive](https://public.dhe.ibm.com/ibmdl/export/pub/software/data/db2/drivers/odbc_cli/v12.1.2/) · [Rocky compatibility RPM](https://dl.rockylinux.org/pub/rocky/9.9/AppStream/x86_64/os/Packages/l/libxcrypt-compat-4.4.18-3.el9.x86_64.rpm)
+
+`db2cli validate -dsn SwissOffline` identified DB2 v12.1.2.0 build s2505201240 and validated a synthetic db2dsdriver.cfg for loopback port 9. The namespace had no external network route or database server. The project's Rust read-only probe, started through Rocky's loader, initialized both Rocky libodbc.so.2 and IBM libdb2.so as confirmed by the loader trace. SQLConnect failed with SQLSTATE 08001, with zero successful connections and no SQL executed. This establishes the Rust → unixODBC → IBM client loading path for these exact inputs. Server compatibility, query semantics, bulk loading and transaction recovery remain open.
 
 ## Driver and import choices
 
