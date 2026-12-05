@@ -32,3 +32,7 @@ check: lint
 # Run the checks and audit all commits reachable from HEAD.
 ci: check
     repository-check history
+
+# Measure the application with LLVM tools matched to the pinned Rust compiler.
+coverage:
+    nix shell --no-update-lock-file --inputs-from . nixpkgs#cargo-llvm-cov nixpkgs#llvmPackages_21.llvm -c bash -ec 'export LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)"; cargo llvm-cov --locked --all-targets --summary-only'
