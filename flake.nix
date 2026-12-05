@@ -47,10 +47,23 @@
         ];
       };
 
-      packages.${system}.repository-hooks = quality.install;
+      packages.${system} = {
+        repository-hooks = quality.install;
+        repository-check = quality.gate;
+      };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
         formatting = formatting.check self;
+        runner =
+          pkgs.runCommand "swiss-address-runner-tests"
+            {
+              nativeBuildInputs = [ pkgs.gitMinimal ];
+            }
+            ''
+              ${pkgs.python3}/bin/python3 -B ${./infra/runner}/test.py
+              ${pkgs.forgejo-runner}/bin/forgejo-runner validate --workflow --path ${./.forgejo/workflows/quality.yaml}
+              touch "$out"
+            '';
         repository = quality.test;
         toolchain = import ./nix/toolchain-check.nix { inherit pkgs rustTools; };
       };

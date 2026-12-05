@@ -1,0 +1,20 @@
+name: SwissAddress
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+  push:
+    branches: [main]
+jobs:
+  verify:
+    runs-on: swissaddress-nix-x86_64
+    steps:
+      - name: Check the event revision and history
+        env:
+          SWISS_EVENT: ${{ github.event_name }}
+          SWISS_REF: ${{ github.ref }}
+          SWISS_HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+          SWISS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SWISS_PR: ${{ github.event.number }}
+          SWISS_TITLE: ${{ github.event.pull_request.title }}
+        run: /bin/swiss-address-verify
