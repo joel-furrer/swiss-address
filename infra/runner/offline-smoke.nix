@@ -7,21 +7,24 @@ pkgs.testers.runNixOSTest {
   nodes.pilot =
     { config, lib, ... }:
     {
-      imports = [ guestModule ];
+      imports = [
+        guestModule
+        (import ./restricted-network.nix {
+          relayPort = 34443;
+          relayName = "unused.invalid";
+          seedPaths = [ ];
+        })
+      ];
       virtualisation = {
-        useNixStoreImage = true;
-        mountHostNixStore = false;
-        writableStore = true;
-        useHostCerts = false;
-        sharedDirectories = lib.mkForce { };
         vlans = lib.mkForce [ ];
-        qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+        # Exercise the actual stock storage settings with all network interfaces absent.
+        qemu.networkingOptions = lib.mkOverride 40 [ "-nic none" ];
         # The local builder advertises KVM but fails hardware VM entry.
         qemu.options = [ "-machine accel=tcg" ];
-        memorySize = 2048;
+        memorySize = lib.mkForce 2048;
       };
       environment.etc."pilot-launcher-image".source = config.system.build.swissRunnerImage;
-      networking.useDHCP = false;
+      networking.interfaces = lib.mkForce { };
       environment.etc."pilot-test-build.nix".text = ''
         derivation {
           name = "swiss-address-offline-isolation-probe";
@@ -65,5 +68,10 @@ pkgs.testers.runNixOSTest {
         f"{engine} run --rm --network none --pull=never {image} /bin/swiss-address-verify"
     )
     assert not pilot.succeed(f"{engine} ps -aq").strip()
+    pilot.shutdown()
+    pilot.start()
+    pilot.wait_for_unit("multi-user.target")
+    pilot.succeed(f"nix-store --check-validity {result}")
+    assert pilot.succeed(f"cat {result}").strip() == "isolated"
   '';
 }

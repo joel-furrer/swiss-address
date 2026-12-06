@@ -25,6 +25,8 @@ in
     useNixStoreImage = true;
     mountHostNixStore = false;
     writableStore = true;
+    # Keep built paths and their Nix database together across guest restarts.
+    writableStoreUseTmpfs = false;
     useHostCerts = false;
     sharedDirectories = lib.mkForce { };
     qemu.networkingOptions = lib.mkForce [
