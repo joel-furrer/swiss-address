@@ -33,6 +33,17 @@ jq -er '.uuid' "$session_dir/registration.json"
 
 The POST returns HTTP 201 with the new repository runner's ID, UUID and token. Only the UUID belongs in the guest deployment. Use the local **Settings → Actions → Runners → Create new runner** form instead if the administrator uses a browser session. Never place the API credential on the guest. [Registration and credential handling](https://forgejo.org/docs/v15.0/admin/actions/registration/)
 
+If a workstation reboot lost the only copy of the runner token, stop its VM and wait until Forgejo lists it offline. Read its ID and UUID from the runner list above. At the control workstation, retire only that verified, offline project registration. A successful DELETE returns HTTP 204. Then repeat the new-registration POST in step 1, rebuild the VM with the **new UUID**, and use the new registration response at startup.
+
+```bash
+read -rp 'Offline pilot ID: ' old_id
+read -rp 'Offline pilot UUID: ' old_uuid
+[[ $old_id =~ ^[1-9][0-9]*$ ]]
+admin "$api/actions/runners/$old_id" | jq -e --arg u "$old_uuid" \
+    '.uuid == $u and .name == "swiss-address-pilot" and .status == "offline"'
+admin --request DELETE --write-out '%{http_code}\n' "$api/actions/runners/$old_id"
+```
+
 ### 2. Activate the prepared module — dedicated guest deployment owner and guest root
 
 In the guest deployment flake pin the reviewed project commit in its `swiss-address` Git input and set `inputs.nixpkgs.follows = "swiss-address/nixpkgs";`. Add the following module to the installed guest's existing `nixosConfigurations.swiss-address-runner` modules. Supply the real public origin, its verified public CA, and the returned UUID. For the first build only, substitute 64 zeroes in the digest. Preserve the guest's existing boot, hardware and interface definitions.
@@ -174,11 +185,15 @@ For each clean start, provision the registration token into tmpfs. Stop any earl
 
 ```bash
 install -m 0600 "$cfg/issuer.pem" "$cfg/key.pem" "$cfg/relay.conf" "$run_dir/"
-read -rsp 'Repository runner token: ' runner_token
-echo
-test -n "$runner_token"
-printf '%s' "$runner_token" > "$run_dir/token"
-unset runner_token
+if [[ -n ${session_dir:-} && -s ${session_dir:-}/registration.json ]]; then
+    jq -jer '.token | select(type == "string" and length > 0)' "$session_dir/registration.json" > "$run_dir/token"
+else
+    read -rsp 'Repository runner token: ' runner_token
+    echo
+    test -n "$runner_token"
+    printf '%s' "$runner_token" > "$run_dir/token"
+    unset runner_token
+fi
 "$state/nginx/bin/nginx" -t -p "$run_dir/" -c relay.conf -e "$run_dir/error.log"
 systemd-run --user --collect --unit=swiss-address-relay \
     "$state/nginx/bin/nginx" -p "$run_dir/" -c relay.conf -e "$run_dir/error.log" -g 'daemon off;'
