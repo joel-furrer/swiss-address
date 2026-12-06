@@ -35,7 +35,8 @@ let
         mkdir -p "$out"
         # Exclude both synthetic binary targets, their fingerprints and test harnesses.
         tar --sort=name --mtime=@2 --owner=0 --group=0 --numeric-owner \
-          --exclude=incremental --exclude='*swiss?address?service*' --exclude='*import?control*' \
+          --exclude=incremental --exclude=.rustc_info.json \
+          --exclude='*swiss?address?service*' --exclude='*import?control*' \
           -C target -cf - . | ${pkgs.zstd}/bin/zstd -q -3 -o "$out/dependencies.tar.zst"
       '';
       dontFixup = true;
