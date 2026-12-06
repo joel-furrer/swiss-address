@@ -12,7 +12,7 @@ use thiserror::Error;
 use zip::read::{ArchiveOffset, Config};
 use zip::{CompressionMethod, System, ZipArchive, ZipReadOptions};
 
-use crate::{InspectError, Inspection, inspect};
+use crate::{InspectError, Inspection, inspect_rows, record::DirectoryRecord};
 
 pub const MAX_ARCHIVE_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_MEMBER_BYTES: u64 = 512 * 1024 * 1024;
@@ -96,6 +96,13 @@ impl fmt::Display for ArchiveInspection {
 /// Hash and parse the same bounded copy of the compressed bytes. The expanded
 /// member can be considerably larger and is read through a fixed-size buffer.
 pub fn inspect_archive(path: &Path) -> Result<ArchiveInspection, ArchiveError> {
+    visit_archive(path, &mut |_| Ok(()))
+}
+
+pub(crate) fn visit_archive(
+    path: &Path,
+    visit: &mut impl FnMut(&DirectoryRecord<'_>) -> io::Result<()>,
+) -> Result<ArchiveInspection, ArchiveError> {
     // A FIFO can block inside open(), before the handle's type can be checked.
     let file = OpenOptions::new()
         .read(true)
@@ -114,7 +121,11 @@ pub fn inspect_archive(path: &Path) -> Result<ArchiveInspection, ArchiveError> {
     if bytes.len() as u64 != size {
         return Err(ArchiveError::LengthChanged);
     }
-    inspect_snapshot(path.file_name().ok_or(ArchiveError::NotRegular)?, &bytes)
+    inspect_snapshot(
+        path.file_name().ok_or(ArchiveError::NotRegular)?,
+        &bytes,
+        visit,
+    )
 }
 
 // Check the classic end record before letting the ZIP library allocate its
@@ -252,7 +263,11 @@ impl<R: Read> Read for DigestReader<R> {
     }
 }
 
-fn inspect_snapshot(name: &OsStr, bytes: &[u8]) -> Result<ArchiveInspection, ArchiveError> {
+fn inspect_snapshot(
+    name: &OsStr,
+    bytes: &[u8],
+    visit: &mut impl FnMut(&DirectoryRecord<'_>) -> io::Result<()>,
+) -> Result<ArchiveInspection, ArchiveError> {
     let (start, raw_name) = check_directory(bytes)?;
     let directory = start as u64;
     let mut archive = ZipArchive::with_config(
@@ -312,7 +327,7 @@ fn inspect_snapshot(name: &OsStr, bytes: &[u8]) -> Result<ArchiveInspection, Arc
     let member_name = member.name()?.into_owned();
     let (member_sha256, inspection) = match member.compression() {
         CompressionMethod::Stored if payload.len() as u64 == size => {
-            inspect_payload(payload, size, member.crc32())?
+            inspect_payload(payload, size, member.crc32(), visit)?
         }
         CompressionMethod::Stored => return Err(ArchiveError::MemberLength),
         CompressionMethod::Deflated => inspect_payload(
@@ -323,6 +338,7 @@ fn inspect_snapshot(name: &OsStr, bytes: &[u8]) -> Result<ArchiveInspection, Arc
             },
             size,
             member.crc32(),
+            visit,
         )?,
         _ => return Err(ArchiveError::MemberType),
     };
@@ -341,6 +357,7 @@ fn inspect_payload(
     reader: impl Read,
     size: u64,
     crc32: u32,
+    visit: &mut impl FnMut(&DirectoryRecord<'_>) -> io::Result<()>,
 ) -> Result<(Sha256Digest, Inspection), ArchiveError> {
     let mut reader = DigestReader {
         inner: reader.take(size + 1),
@@ -348,7 +365,7 @@ fn inspect_payload(
         crc: Crc::new(),
         count: 0,
     };
-    let inspection = inspect(BufReader::new(&mut reader))?;
+    let inspection = inspect_rows(BufReader::new(&mut reader), visit)?;
     if reader.count != size {
         return Err(ArchiveError::MemberLength);
     }
@@ -382,7 +399,7 @@ mod tests {
     }
 
     fn check(bytes: &[u8]) -> Result<ArchiveInspection, ArchiveError> {
-        inspect_snapshot(OsStr::new("test\n.zip"), bytes)
+        inspect_snapshot(OsStr::new("test\n.zip"), bytes, &mut |_| Ok(()))
     }
 
     fn stored() -> Vec<u8> {

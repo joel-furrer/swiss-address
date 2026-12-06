@@ -1,7 +1,9 @@
 """Immutable pilot entry point. Checkout uses anonymous HTTPS on the fixed relay."""
 
 import base64
-import os
+import contextlib
+import io
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -56,7 +58,7 @@ def make_bundle(repository, destination, env, head, base, source_ref):
 def run_payload(tools, ca_bundle, payload, identity, bundle, head, base):
     args = [
         f"{tools}/bwrap", "--unshare-user", "--unshare-pid", "--unshare-uts", "--unshare-ipc",
-        "--new-session", "--die-with-parent", "--cap-drop", "ALL", "--clearenv",
+        "--uid", "1000", "--gid", "1000", "--new-session", "--die-with-parent", "--cap-drop", "ALL", "--clearenv",
         "--ro-bind", "/nix/store", "/nix/store",
         "--ro-bind", "/nix/var/nix/daemon-socket", "/nix/var/nix/daemon-socket",
         "--ro-bind", str(bundle), "/input.bundle",
@@ -72,8 +74,8 @@ def run_payload(tools, ca_bundle, payload, identity, bundle, head, base):
         "--setenv", "GIT_CONFIG_NOSYSTEM", "1", "--setenv", "GIT_TERMINAL_PROMPT", "0",
         "--", payload, head, base,
     ]
-    # subprocess changes supplementary groups, GID and UID before executing bwrap.
-    with subprocess.Popen(args, user=1000, group=1000, extra_groups=[], env={},
+    # The systemd worker already runs as the dedicated guest ci-job identity.
+    with subprocess.Popen(args, env={},
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, close_fds=True) as process:
         tail = b""
@@ -86,9 +88,12 @@ def run_payload(tools, ca_bundle, payload, identity, bundle, head, base):
     return code if code >= 0 else 128 - code
 
 
-def main():
-    origin, tools, ca_bundle, payload, identity = sys.argv[1:]
-    head, base, ref, title = revisions(os.environ)
+def check_event(request):
+    origin, tools, ca_bundle, payload, identity, probe = sys.argv[1:]
+    if request == {"probe": True}:
+        with tempfile.NamedTemporaryFile() as fixture:
+            return run_payload(tools, ca_bundle, probe, identity, Path(fixture.name), "", "")
+    head, base, ref, title = revisions(request)
     env = {
         "PATH": tools, "GIT_ALLOW_PROTOCOL": "https", "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_TERMINAL_PROMPT": "0",
@@ -102,13 +107,25 @@ def main():
         path = Path(work)
         bundle = path / "source.bundle"
         make_bundle(origin + "/joel/swiss-address.git", bundle, env, head, base, ref)
-        path.chmod(0o711)
         return run_payload(tools, ca_bundle, payload, identity, bundle, head, base)
 
 
+def serve():
+    log = io.StringIO()
+    code = 1
+    with contextlib.redirect_stdout(log):
+        try:
+            line = sys.stdin.buffer.readline(8193)
+            if len(line) > 8192 or not line.endswith(b"\n"):
+                raise ValueError("invalid worker request length")
+            request = json.loads(line)
+            if not isinstance(request, dict):
+                raise ValueError("expected an event")
+            code = check_event(request)
+        except (ValueError, KeyError, OSError, TypeError, AttributeError, subprocess.SubprocessError) as error:
+            print("Pilot verification failed (" + type(error).__name__ + ")")
+    print(json.dumps({"code": code, "log": log.getvalue()}), flush=True)
+
+
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
-        # Commands and event metadata stay out of the trusted log.
-        sys.exit("Pilot verification failed (" + type(error).__name__ + ")")
+    serve()

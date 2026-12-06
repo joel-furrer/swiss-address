@@ -22,4 +22,4 @@ A separate direct-launch test used a rootless Bubblewrap namespace on the NixOS 
 | `/inspector inspect-archive /valid.zip` | Exit 0. A synthetic deflated ZIP produced two records, effective date 20440229 and member SHA-256 `f3f05398b4baefa96858e59071b80373cf7ae416883512c367ff066bbed36682`. |
 | `/inspector inspect-archive /corrupt.zip` | Exit 1, zero stdout bytes and a checksum diagnostic. One edition-code digit in a stored member had changed after the CRC was written. |
 
-Execution on the school VM and IBM Db2 connectivity are separate outstanding target checks.
+The resulting inspector also ran against the complete archive on Rocky 9.8. The deployed application and Db2 import measurements are in [delivery acceptance](../acceptance.md).

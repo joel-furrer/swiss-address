@@ -36,21 +36,37 @@ let
     echo 'ci-job:x:1000:1000:CI:/tmp/home:/bin/sh' > "$out/passwd"
     echo 'ci-job:x:1000:' > "$out/group"
   '';
-  command = pkgs.writeShellScriptBin "swiss-address-verify" ''
+  probe = pkgs.writeShellScript "swiss-address-worker-probe" ''
+    set -eu
+    test "$(id -u)" = 1000
+    test ! -e /run/credentials
+    test ! -e /run/secrets
+    test ! -e /run/swiss-address-worker
+    test ! -e /run/user/970
+    test ! -e /run/swiss-pilot-canary
+    test -z "''${GITHUB_TOKEN:-}''${FORGEJO_TOKEN:-}''${SSH_AUTH_SOCK:-}"
+    result=$(HOME=/tmp nix store info --json)
+    echo "$result" | ${pkgs.jq}/bin/jq -e '.trusted == false and .url == "daemon"' >/dev/null
+  '';
+  worker = pkgs.writeShellScript "swiss-address-worker" ''
     exec ${pkgs.python3}/bin/python3 -I ${./launch.py} \
-      ${pkgs.lib.escapeShellArg forgejoUrl} ${tools}/bin ${caBundle} ${payload} ${identity}
+      ${pkgs.lib.escapeShellArg forgejoUrl} ${tools}/bin ${caBundle} ${payload} ${identity} ${probe}
+  '';
+  command = pkgs.writeShellScriptBin "swiss-address-verify" ''
+    exec ${pkgs.python3}/bin/python3 -I ${./request.py} "$@"
   '';
   root = pkgs.buildEnv {
     name = "swiss-address-launcher-root";
     paths = [
-      tools
       command
+      pkgs.bash
+      pkgs.coreutils
     ];
     pathsToLink = [ "/bin" ];
   };
 in
 {
-  inherit root;
+  inherit root worker;
   image = pkgs.dockerTools.buildLayeredImage {
     name = "swiss-address-launcher";
     tag = "pilot";

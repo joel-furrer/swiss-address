@@ -2,25 +2,29 @@
 { pkgs, guestModule }:
 pkgs.testers.runNixOSTest {
   name = "swiss-address-runner-offline";
-  globalTimeout = 240;
+  globalTimeout = 360;
   requiredFeatures.kvm = false;
   nodes.pilot =
-    { lib, ... }:
+    { config, lib, ... }:
     {
-      imports = [ guestModule ];
+      imports = [
+        guestModule
+        (import ./restricted-network.nix {
+          relayPort = 34443;
+          relayName = "unused.invalid";
+          seedPaths = [ ];
+        })
+      ];
       virtualisation = {
-        useNixStoreImage = true;
-        mountHostNixStore = false;
-        writableStore = true;
-        useHostCerts = false;
-        sharedDirectories = lib.mkForce { };
         vlans = lib.mkForce [ ];
-        qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+        # Exercise the actual stock storage settings with all network interfaces absent.
+        qemu.networkingOptions = lib.mkOverride 40 [ "-nic none" ];
         # The local builder advertises KVM but fails hardware VM entry.
         qemu.options = [ "-machine accel=tcg" ];
-        memorySize = 2048;
+        memorySize = lib.mkForce 2048;
       };
-      networking.useDHCP = false;
+      environment.etc."pilot-launcher-image".source = config.system.build.swissRunnerImage;
+      networking.interfaces = lib.mkForce { };
       environment.etc."pilot-test-build.nix".text = ''
         derivation {
           name = "swiss-address-offline-isolation-probe";
@@ -46,6 +50,28 @@ pkgs.testers.runNixOSTest {
         "runuser -u ci-job -- env HOME=/tmp/pilot-client NIX_REMOTE=daemon "
         "nix build --impure --offline --no-link --print-out-paths --file /etc/pilot-test-build.nix"
     ).strip()
+    assert pilot.succeed(f"cat {result}").strip() == "isolated"
+
+    # Exercise the guest-local rootless API with the same namespace boundary as a real job.
+    engine = "podman --remote --url unix:///run/user/970/podman/podman.sock"
+    pilot.succeed(f"{engine} load --input /etc/pilot-launcher-image")
+    digest = pilot.succeed(
+        engine + " image inspect localhost/swiss-address-launcher:pilot --format '{{.Digest}}'"
+    ).strip()
+    image = "localhost/swiss-address-launcher@" + digest
+    pilot.succeed(f"{engine} image exists {image}")
+    pilot.succeed(
+        f"{engine} run --rm --network none --pull=never --security-opt=no-new-privileges "
+        f"--env FORGEJO_TOKEN=synthetic --pids-limit=256 {image} /bin/swiss-address-verify --probe"
+    )
+    pilot.fail(
+        f"{engine} run --rm --network none --pull=never {image} /bin/swiss-address-verify"
+    )
+    assert not pilot.succeed(f"{engine} ps -aq").strip()
+    pilot.shutdown()
+    pilot.start()
+    pilot.wait_for_unit("multi-user.target")
+    pilot.succeed(f"nix-store --check-validity {result}")
     assert pilot.succeed(f"cat {result}").strip() == "isolated"
   '';
 }

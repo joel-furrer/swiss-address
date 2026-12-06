@@ -1,7 +1,26 @@
 # SwissAddress
 
-SwissAddress is an analysis-first Rust and IBM Db2 project for Swiss postal address data.
-See [STATUS.md](STATUS.md) for the current task and [AGENTS.md](AGENTS.md) for project instructions.
+SwissAddress imports the Swiss Post sorting directory into IBM Db2 and serves edition-aware address search, autocomplete and validation from Rocky Linux.
+
+## Use the deployed directory
+
+From the workstation, open an SSH tunnel and leave it running while using the directory:
+
+```bash
+ssh -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ExitOnForwardFailure=yes -N -L 8786:127.0.0.1:8786 swiss-address-vm
+```
+
+Open [the postal directory](http://127.0.0.1:8786/). Search by postcode or locality and optionally a street prefix and house number. For exact validation, supply postcode, locality and street. Leave the house field empty to check a building with no house designation. Results include the canonical locality, street and source building ID. The web client pins its first published edition for the page session.
+
+| HTTP GET route | Parameters and result |
+| --- | --- |
+| `/api/v1/ready` | Verifies the database connection and reader identity, and reports whether an edition is published. |
+| `/api/v1/edition` | Current edition metadata. An optional `version` on directory queries selects a previously published archive SHA-256. |
+| `/api/v1/autocomplete` | `kind=locality&prefix=La` or `kind=street&postcode=1000&prefix=Ru`. Returns up to 12 distinct suggestions. |
+| `/api/v1/search` | `postcode` or `locality`, optional `street` and `house`. Returns up to 20 deterministic candidates and a truncation flag. |
+| `/api/v1/validate` | `postcode`, `locality`, `street`, optional `house`. Returns `none`, `unique` or `multiple` and the selected edition. |
+
+Matching is case-insensitive and accent-sensitive. Prefixes treat SQL wildcard characters literally. Exact locality matching includes addressable type-2 aliases. Search can discover alternative street names. Exact validation accepts official street forms and the guide's documented French-language exception in Biel/Bienne. API errors distinguish invalid requests (400), unknown versions (404) and unavailable database/capacity (503). Ordinary consumers have read-only access to published editions. [Import and recovery](ingest/README.md) · [Operations](docs/operator-setup.md) · [Delivery acceptance](docs/acceptance.md) · [Current status](STATUS.md)
 
 ## Development
 

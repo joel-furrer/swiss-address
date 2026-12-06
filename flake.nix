@@ -33,6 +33,7 @@
       };
       formatting = (treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix).config.build;
       application = import ./nix/application.nix { inherit pkgs; };
+      service = import ./nix/service.nix { inherit pkgs; };
       rustTools = with pkgs; [
         rustc
         cargo
@@ -44,11 +45,13 @@
       devShells.${system}.default = pkgs.mkShell {
         packages = rustTools ++ [
           pkgs.just
+          pkgs.unixodbc
           quality.gate
         ];
       };
 
       packages.${system} = {
+        rocky-service = import ./nix/rocky-service.nix { inherit pkgs service; };
         rocky-inspector = import ./nix/rocky-inspector.nix { inherit pkgs application; };
         repository-hooks = quality.install;
         repository-check = quality.gate;
@@ -60,7 +63,11 @@
       };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
-        inherit application;
+        inherit application service;
+        ingestion = pkgs.runCommand "swiss-address-import-tests" { } ''
+          ${pkgs.python3}/bin/python3 -B ${./ingest}/test_import.py
+          touch "$out"
+        '';
         discovery = pkgs.runCommand "swiss-address-discovery-tests" { } ''
           ${pkgs.python3}/bin/python3 -B ${./research/discovery}/test_profile.py
           touch "$out"

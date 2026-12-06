@@ -1,6 +1,6 @@
 # Rust and Db2 feasibility
 
-Use Rust with `odbc-api`, unixODBC and the IBM Data Server Driver for ODBC and CLI for the first target trial. Local NixOS and isolated Rocky 9.9 userspace experiments exercised the Rust and driver-manager layers. The offline trial also loaded the IBM CLI driver. Access to the school VM, executing SQL against an isolated Db2 database and measuring import performance remain open.
+The deployed Rust service connects through `odbc-api`, unixODBC and IBM's ODBC driver-manager library on Rocky Linux 9.8. The earlier NixOS and offline Rocky 9.9 probes below explain how the driver and packaging were selected. Live connection, transaction and full-import evidence is recorded in [target verification](#target-verification) and [delivery acceptance](../acceptance.md).
 
 ## Local evidence
 
@@ -39,7 +39,7 @@ The driver manager came from Rocky AppStream's `unixODBC-2.3.12-2.el9_8.x86_64.r
 
 In the same isolated Rocky userspace, IBM's 64-bit Linux ODBC/CLI archive for v12.1.2 had SHA-256 `2c10efc71a638cd6b07a5b977b6dbe8aa0408e1dca825bea0d2b63318c9bba2f`. The Rocky Minimal image contains libcrypt.so.2. IBM's ELF required libcrypt.so.1, supplied by the Rocky-signed `libxcrypt-compat-4.4.18-3.el9.x86_64` RPM. Only the disposable test root received the libraries. [IBM client archive](https://public.dhe.ibm.com/ibmdl/export/pub/software/data/db2/drivers/odbc_cli/v12.1.2/) · [Rocky compatibility RPM](https://dl.rockylinux.org/pub/rocky/9.9/AppStream/x86_64/os/Packages/l/libxcrypt-compat-4.4.18-3.el9.x86_64.rpm)
 
-`db2cli validate -dsn SwissOffline` identified DB2 v12.1.2.0 build s2505201240 and validated a synthetic db2dsdriver.cfg for loopback port 9. The namespace had no external network route or database server. The project's Rust read-only probe, started through Rocky's loader, initialized both Rocky libodbc.so.2 and IBM libdb2.so as confirmed by the loader trace. SQLConnect failed with SQLSTATE 08001, with zero successful connections and no SQL executed. This establishes the Rust → unixODBC → IBM client loading path for these exact inputs. Server compatibility, query semantics, bulk loading and transaction recovery remain open.
+`db2cli validate -dsn SwissOffline` identified DB2 v12.1.2.0 build s2505201240 and validated a synthetic db2dsdriver.cfg for loopback port 9. The namespace had no external network route or database server. The project's Rust read-only probe, started through Rocky's loader, initialized both Rocky libodbc.so.2 and IBM libdb2.so as confirmed by the loader trace. SQLConnect failed with SQLSTATE 08001, with zero successful connections and no SQL executed. This establishes the Rust → unixODBC → IBM client loading path for these exact inputs. The live target verification below covers server behavior.
 
 ## Driver and import choices
 
@@ -51,10 +51,8 @@ In the same isolated Rocky userspace, IBM's 64-bit Linux ODBC/CLI archive for v1
 | Db2 IMPORT | This utility performs inserts and can commit groups of rows. Compare utility messages, rejected counts and the contents of a private staging generation before considering publication. It also introduces a conversion step from the upstream format. [Import locking and commits](https://www.ibm.com/docs/en/db2/12.1.x?topic=import-table-locking-during) |
 | Db2 LOAD | Direct page loading changes logging and recovery behavior. IBM documents implicit commits and row-level rejections for CLI LOAD. Test privileges, integrity checking, interruption and recovery on an isolated database before considering it. [Load overview](https://www.ibm.com/docs/en/db2/12.1.x?topic=utility-load-overview) · [CLI LOAD](https://www.ibm.com/docs/en/db2/11.1.0?topic=data-importing-cli-load) |
 
-## Operator setup for CHADDRT
+## Target verification
 
-Follow the [discovery, provisioning and probe commands](../operator-setup.md#ibm-db2-test-database).
+Rocky Linux 9.8 runs 64-bit Db2 Community Edition 12.1.5.0 under db2inst1. The project uses two restrictive UTF-8 databases, local IPC authentication, dedicated migration/import/read identities and a private unixODBC configuration. On this release unixODBC reports eight-byte SQLLEN. IBM's ODBC-manager library `libdb2o.so` correctly returns scalar lengths. The direct CLI library `libdb2.so` produced an invalid length in the Rust probe. [IBM unixODBC configuration](https://www.ibm.com/docs/en/db2/12.1.x?topic=unix-sample-configurations)
 
-**Verification performed here.** The locked Rust probe compiled in release mode. Rust formatting, strict all-target Clippy, and the driver-manager test passed. In a network-isolated Rocky 9.9 userspace, the exact launcher and release probe loaded IBM CLI 12.1.2, validated the private XML profile (TLS, certificate and hostname validation) and returned SQLSTATE 08001, native -30081, against unreachable loopback port 9. No server authenticated or executed SQL. The provisioning SQL has been checked against IBM's LUW documentation and awaits execution on the discovered target version.
-
-**Next live experiment.** Record the successful read-only run in issue #14. Then have the DBA create one project-owned test schema and staging table under a separate migration principal. Give the test writer only the needed table privileges. Compare a bound single-row insert with a bounded parameter array, inject a duplicate inside a batch, and verify the exact SQLSTATE, committed rows and rolled-back rows from a second session. Interrupt a writer between batches and reopen the connection before checking the previous published generation and retry idempotency. These real-server results gate migration execution, bulk ingestion, commit/rollback, error mapping and recovery claims.
+On CHADDRT the reader reused a prepared statement for accented text, the empty string and SQL NULL. An independent server-side HEX query confirmed UTF-8 bytes. A second connection observed committed inserts, the absence of uncommitted rows and rollback on explicit rollback and killed writer. Versioned migrations, SQLSTATE tests, publication guards and production deployment are linked from [STATUS](../../STATUS.md). [Operator commands](../operator-setup.md#ibm-db2-test-database)
