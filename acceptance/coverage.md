@@ -6,7 +6,7 @@ Use CHADDRT with a published real edition and the deployed project roles. The Ro
 
 ```bash
 set -euo pipefail
-sshopt=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no)
+sshopt=(-F "$HOME/.ssh/config" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no)
 D=$(ssh "${sshopt[@]}" swiss-address-vm 'mktemp -d /tmp/swiss-address-measure.XXXXXXXX')
 V=$(mktemp -d)
 nix develop --no-update-lock-file -c cargo vendor --locked --manifest-path service/Cargo.toml "$V/vendor" >/dev/null
@@ -34,7 +34,7 @@ sudo systemd-run --unit=swiss-address-coverage --property=User=chaddrr \
 printf 'Rocky live profile directory: %s\n' "$LIVE"
 ```
 
-**NixOS developer.** Forward local port 18787 to the test server in a separate terminal with `ssh -N -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no -L 127.0.0.1:18787:127.0.0.1:8787 swiss-address-vm`. Run the API and Chromium commands from the [delivery acceptance](../docs/acceptance.md) with `http://127.0.0.1:18787`. For repeatable reader coverage, exercise the known historical unique/ambiguous fixtures when available.
+**NixOS developer.** Forward local port 18787 to the test server in a separate terminal with `ssh -F "$HOME/.ssh/config" -N -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no -L 127.0.0.1:18787:127.0.0.1:8787 swiss-address-vm`. Run the API and Chromium commands from the [delivery acceptance](../docs/acceptance.md) with `http://127.0.0.1:18787`. For repeatable reader coverage, exercise the known historical unique/ambiguous fixtures when available.
 
 **Rocky administrator.** Set `ZIP` to an original archive readable by `chaddrw` whose digest is already published on CHADDRT. Recovery exercises a new, deliberately ineligible synthetic attempt. Replay exercises the existing published digest. Stop the test unit gracefully to let LLVM flush its reader profile.
 
@@ -44,12 +44,36 @@ sudo -u chaddrw bash -se -- "$LIVE" "$ZIP" <<'RUN'
 set -a
 source /etc/swiss-address/runtime.env
 set +a
+set -o pipefail
 export PATH="$1/bin:/opt/swiss-address/current/bin:/opt/ibm/db2/V12.1/bin:/usr/bin:/bin"
 export LLVM_PROFILE_FILE="$1/writer/writer-%m-%p.profraw"
 share=/opt/swiss-address/current
-python3 -B "$share/ingest/test_interruption.py" --work-parent /var/lib/swiss-address/imports --dictionary "$share/share/dictionary.tsv"
+python3 -B "$share/ingest/test_interruption.py" --work-parent "$1/writer" --dictionary "$share/share/dictionary.tsv"
+# A fresh LIVE directory contains exactly one receipt for the test's closed, synthetic attempt.
+python3 -B - "$1/writer" <<'PROBE'
+from pathlib import Path
+import subprocess, sys
+receipt, = Path(sys.argv[1]).glob("recovery-test-*/import-*/attempt")
+database, attempt = receipt.read_text().split()
+assert database == "CHADDRT" and attempt.isdigit()
+control = ["import-control", database]
+assert subprocess.check_output(control + ["state", attempt], text=True).strip() == "FAILED"
+manifest = dict(line.split("=", 1) for line in (receipt.parent / "stage/manifest").read_text().splitlines())
+subprocess.run(control + ["provenance", attempt, *(manifest[k] for k in
+    ("archive_sha256", "member_sha256", "archive_name", "archive_bytes", "member_bytes"))], check=True)
+result = subprocess.run(control + ["publish", attempt], capture_output=True, text=True)
+assert result.returncode == 1 and "SQLSTATE 75012" in result.stderr
+PROBE
 python3 -B "$share/ingest/import.py" CHADDRT "$2" --work-parent /var/lib/swiss-address/imports --dictionary "$share/share/dictionary.tsv"
 RUN
+sudo -u chaddrr bash -se -- "$LIVE" <<'ROLE'
+set -a
+source /etc/swiss-address/runtime.env
+set +a
+export LLVM_PROFILE_FILE="$1/reader/writer-wrong-reader-%m-%p.profraw"
+if "$1/bin/import-control" CHADDRT state 1 >"$1/reader/role.log" 2>&1; then exit 1; fi
+grep -Fx 'import-control: unexpected database or importer identity' "$1/reader/role.log"
+ROLE
 sudo systemctl stop swiss-address-coverage.service
 sudo bash -se -- "$LIVE" "$D" <<'COLLECT'
 for file in "$1"/{reader,writer}/*.profraw; do
