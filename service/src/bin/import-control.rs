@@ -98,25 +98,30 @@ fn control() -> Result<(), String> {
                 _ => return Err("unexpected attempt creation result".into()),
             }
         }
-        ("publish" | "fail" | "state", [id]) => {
+        ("fail", [id, diagnostic_text]) => {
+            let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
+            if diagnostic_text.len() > 512
+                || diagnostic_text.is_empty()
+                || !diagnostic_text
+                    .bytes()
+                    .all(|byte| byte.is_ascii_graphic() || byte == b' ')
+            {
+                return Err("invalid failure diagnostic".into());
+            }
+            connection
+                .execute(
+                    "CALL CHADDR.FAIL_IMPORT(?,?)",
+                    (&id, &diagnostic_text.as_str().into_parameter()),
+                    Some(30),
+                )
+                .map_err(diagnostic)?;
+        }
+        ("publish" | "state", [id]) => {
             let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
             match op.as_str() {
                 "publish" => {
                     connection
                         .execute("CALL CHADDR.PUBLISH(?)", &id, Some(1800))
-                        .map_err(diagnostic)?;
-                }
-                "fail" => {
-                    connection
-                        .execute(
-                            "CALL CHADDR.FAIL_IMPORT(?,?)",
-                            (
-                                &id,
-                                &"Import interrupted or rejected. Inspect the private import logs."
-                                    .into_parameter(),
-                            ),
-                            Some(30),
-                        )
                         .map_err(diagnostic)?;
                 }
                 _ => println!(
