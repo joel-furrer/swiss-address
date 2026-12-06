@@ -16,6 +16,7 @@ setup:
 fmt:
     nix fmt --no-update-lock-file
     cargo fmt --all
+    cargo fmt --manifest-path service/Cargo.toml --all
 
 # Exercise the Rust toolchain and repository gates in disposable fixtures.
 test:

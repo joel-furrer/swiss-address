@@ -4,6 +4,8 @@
 
 # Rust build artifacts
 /target/
+/service/target/
+/research/db2/target/
 
 # Nix build artifacts
 /result
