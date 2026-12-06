@@ -45,6 +45,7 @@
       devShells.${system}.default = pkgs.mkShell {
         packages = rustTools ++ [
           pkgs.just
+          pkgs.unixodbc
           quality.gate
         ];
       };
@@ -63,6 +64,10 @@
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
         inherit application service;
+        ingestion = pkgs.runCommand "swiss-address-import-tests" { } ''
+          ${pkgs.python3}/bin/python3 -B ${./ingest}/test_import.py
+          touch "$out"
+        '';
         discovery = pkgs.runCommand "swiss-address-discovery-tests" { } ''
           ${pkgs.python3}/bin/python3 -B ${./research/discovery}/test_profile.py
           touch "$out"
