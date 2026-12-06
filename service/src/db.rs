@@ -53,7 +53,7 @@ pub struct Edition {
     pub id: String,
     pub effective_date: String,
     pub code: String,
-    pub records: String,
+    pub records: u64,
     #[serde(skip)]
     attempt: String,
 }
@@ -79,7 +79,7 @@ pub fn edition(db: &Connection<'_>, digest: Option<&str>) -> Result<Edition, Api
         id,
         effective_date,
         code,
-        records,
+        records: records.parse().map_err(|_| ApiError::Result)?,
         attempt,
     })
 }

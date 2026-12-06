@@ -1,5 +1,6 @@
 mod db;
 
+use axum::extract::rejection::QueryRejection;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -7,9 +8,11 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::get,
 };
+use hyper_util::{rt::TokioIo, service::TowerToHyperService};
 use odbc_api::{Connection, ConnectionOptions, environment};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::time::Duration;
 use std::{env, net::SocketAddr, sync::Arc};
 use thiserror::Error;
 use tokio::sync::Semaphore;
@@ -219,8 +222,13 @@ fn router(app: Arc<Directory>) -> Router {
         routes = routes.route(
             path,
             get(
-                move |State(app): State<Arc<Directory>>, Query(f): Query<Filters>| {
-                    perform(app, f, op)
+                move |State(app): State<Arc<Directory>>,
+                      params: Result<Query<Filters>, QueryRejection>| {
+                    async move {
+                        let Query(f) =
+                            params.map_err(|_| ApiError::Input("Invalid query parameters."))?;
+                        perform(app, f, op).await
+                    }
                 },
             ),
         );
@@ -250,7 +258,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("SwissAddress listening on {}", listener.local_addr()?);
-    axum::serve(listener, router(app)).await?;
+    let routes = router(app);
+    let sockets = Arc::new(Semaphore::new(32));
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    loop {
+        let incoming = async {
+            let permit = sockets.clone().acquire_owned().await?;
+            let (stream, _) = listener.accept().await?;
+            Ok::<_, Box<dyn std::error::Error>>((permit, stream))
+        };
+        let (permit, stream) = tokio::select! {
+            _ = terminate.recv() => break,
+            result = incoming => result?,
+        };
+        let handler = TowerToHyperService::new(routes.clone());
+        tokio::spawn(async move {
+            let _permit = permit;
+            let mut http = hyper::server::conn::http1::Builder::new();
+            http.keep_alive(false)
+                .max_buf_size(16 * 1024)
+                .max_headers(64);
+            let connection = http.serve_connection(TokioIo::new(stream), handler);
+            // Bound partial requests and client writes even after a read-only query finishes.
+            let _ = tokio::time::timeout(Duration::from_secs(30), connection).await;
+        });
+    }
+    // Let accepted requests finish before systemd retires this release.
+    let _drained = tokio::time::timeout(Duration::from_secs(31), sockets.acquire_many(32)).await?;
     Ok(())
 }
 

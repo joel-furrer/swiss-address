@@ -1,27 +1,81 @@
 <!doctype html>
 <html lang="en">
-<head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>SwissAddress · Postal directory</title><link rel="stylesheet" href="/directory.css">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SwissAddress · Postal directory</title>
+    <link rel="stylesheet" href="/directory.css" />
     <script defer src="/directory.js"></script>
-</head>
-<body>
-    <header><div class="brand"><span class="cross" aria-hidden="true"></span>SwissAddress</div><span class="section">Postal directory</span></header>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="cross" aria-hidden="true"></span>SwissAddress
+      </div>
+      <span class="section">Postal directory</span>
+    </header>
     <main>
-        <h1>Find a Swiss address<span>.</span></h1>
-        <p class="intro">Search the published postal directory or check an exact address.</p>
-        <form id="lookup">
-            <div class="fields">
-                <label>Postal code<input id="postcode" name="postcode" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="3000" pattern="[1-9][0-9]{3}"></label>
-                <label>Locality<input id="locality" name="locality" maxlength="80" autocomplete="off" placeholder="Bern" list="places"></label>
-                <label>Street<input id="street" name="street" maxlength="100" autocomplete="off" placeholder="Street name" list="streets"></label>
-                <label>House number<input id="house" name="house" maxlength="24" autocomplete="off" placeholder="12a"></label>
-            </div>
-            <datalist id="places"></datalist><datalist id="streets"></datalist>
-            <div class="actions"><button type="submit" value="search">Search directory</button><button type="submit" value="validate" class="secondary">Validate exact address</button></div>
-        </form>
-        <section aria-labelledby="results-title"><div class="result-head"><h2 id="results-title">Results</h2><span id="edition">Loading edition…</span></div>
-            <p id="status" role="status">Enter a postal code or locality to search.</p><ul id="results"></ul>
-        </section>
+      <h1>Find a Swiss address<span>.</span></h1>
+      <p class="intro">
+        Search the published postal directory or check an exact address.
+      </p>
+      <form id="lookup">
+        <div class="fields">
+          <label
+            >Postal code<input
+              id="postcode"
+              name="postcode"
+              maxlength="4"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="3000"
+              pattern="[1-9][0-9]{3}"
+          /></label>
+          <label
+            >Locality<input
+              id="locality"
+              name="locality"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="Bern"
+              list="places"
+          /></label>
+          <label
+            >Street<input
+              id="street"
+              name="street"
+              maxlength="100"
+              autocomplete="off"
+              placeholder="Street name"
+              list="streets"
+          /></label>
+          <label
+            >House number<input
+              id="house"
+              name="house"
+              maxlength="24"
+              autocomplete="off"
+              placeholder="12a"
+          /></label>
+        </div>
+        <datalist id="places"></datalist><datalist id="streets"></datalist>
+        <div class="actions">
+          <button type="submit" value="search">Search directory</button
+          ><button type="submit" value="validate" class="secondary">
+            Validate exact address
+          </button>
+        </div>
+      </form>
+      <section aria-labelledby="results-title">
+        <div class="result-head">
+          <h2 id="results-title">Results</h2>
+          <span id="edition">Loading edition…</span>
+        </div>
+        <p id="status" role="status">
+          Enter a postal code or locality to search.
+        </p>
+        <ul id="results"></ul>
+      </section>
     </main>
-</body></html>
+  </body>
+</html>
