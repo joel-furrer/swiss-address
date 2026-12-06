@@ -58,8 +58,14 @@ fn probe() -> Result<(), String> {
     if dsn != "CHADDRT" || server != "CHADDRT" {
         return Err("both the test DSN and expected database must be CHADDRT".to_owned());
     }
-    let user = required("SWISSADDRESS_TEST_USER")?;
-    let password = required("SWISSADDRESS_TEST_PASSWORD")?;
+    let (user, password) = if env::var("SWISSADDRESS_LOCAL_AUTH").as_deref() == Ok("1") {
+        (String::new(), String::new())
+    } else {
+        (
+            required("SWISSADDRESS_TEST_USER")?,
+            required("SWISSADDRESS_TEST_PASSWORD")?,
+        )
+    };
     let environment = Environment::new().map_err(diagnostic)?;
     let connection = environment
         .connect(

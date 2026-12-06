@@ -1,0 +1,149 @@
+//! Bound control-plane calls for the SwissAddress import utilities on Rocky.
+use odbc_api::parameter::{Out, VarCharArray};
+use odbc_api::{ConnectionOptions, Cursor, Environment, Error, IntoParameter};
+use std::env;
+use std::process::ExitCode;
+
+fn diagnostic(error: Error) -> String {
+    match error {
+        Error::Diagnostics { record, function } => format!(
+            "{function}: SQLSTATE {} (native {})",
+            record.state.as_str(),
+            record.native_error
+        ),
+        error => format!("ODBC: {error}"),
+    }
+}
+
+fn scalar(result: Option<impl Cursor>) -> Result<String, String> {
+    let mut cursor = result.ok_or("missing result set")?;
+    let mut value = VarCharArray::<32>::default();
+    cursor
+        .next_row()
+        .map_err(diagnostic)?
+        .ok_or("expected one result row")?
+        .get_data(1, &mut value)
+        .map_err(diagnostic)?;
+    if !value.is_complete() || cursor.next_row().map_err(diagnostic)?.is_some() {
+        return Err("unexpected scalar result".into());
+    }
+    let bytes = value.as_bytes().ok_or("unexpected NULL result")?;
+    Ok(std::str::from_utf8(bytes)
+        .map_err(|_| "non-UTF8 scalar result")?
+        .trim_end()
+        .to_owned())
+}
+
+fn control() -> Result<(), String> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let [db, op, rest @ ..] = args.as_slice() else {
+        return Err("expected database and operation".into());
+    };
+    if !matches!(db.as_str(), "CHADDR" | "CHADDRT") {
+        return Err("expected an isolated SwissAddress database".into());
+    }
+    let env = Environment::new().map_err(diagnostic)?;
+    let connection = env
+        .connect(
+            db,
+            "",
+            "",
+            ConnectionOptions {
+                login_timeout_sec: Some(10),
+                ..Default::default()
+            },
+        )
+        .map_err(diagnostic)?;
+    if scalar(
+        connection
+            .execute("VALUES CURRENT SERVER", (), Some(10))
+            .map_err(diagnostic)?,
+    )? != *db
+        || scalar(
+            connection
+                .execute("VALUES SESSION_USER", (), Some(10))
+                .map_err(diagnostic)?,
+        )? != "CHADDRW"
+    {
+        return Err("unexpected database or importer identity".into());
+    }
+    match (op.as_str(), rest) {
+        ("begin", [archive, member, name, date, code, count]) => {
+            let count: i64 = count.parse().map_err(|_| "invalid record count")?;
+            let mut attempt_id = 0_i64;
+            let mut disposition = VarCharArray::<32>::default();
+            let mut stmt = connection
+                .prepare("CALL CHADDR.BEGIN_IMPORT(?,?,?,?,?,?,?,?)")
+                .map_err(diagnostic)?;
+            stmt.set_query_timeout_sec(60).map_err(diagnostic)?;
+            stmt.execute((
+                &archive.as_str().into_parameter(),
+                &member.as_str().into_parameter(),
+                &name.as_str().into_parameter(),
+                &date.as_str().into_parameter(),
+                &code.as_str().into_parameter(),
+                &count,
+                Out(&mut attempt_id),
+                Out(&mut disposition),
+            ))
+            .map_err(diagnostic)?;
+            let disposition = disposition
+                .as_bytes()
+                .and_then(|b| std::str::from_utf8(b).ok())
+                .map(str::trim_end);
+            match disposition {
+                Some(value @ ("NEW" | "PUBLISHED")) if attempt_id > 0 => {
+                    println!("{attempt_id} {value}")
+                }
+                _ => return Err("unexpected attempt creation result".into()),
+            }
+        }
+        ("publish" | "fail" | "state", [id]) => {
+            let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
+            match op.as_str() {
+                "publish" => {
+                    connection
+                        .execute("CALL CHADDR.PUBLISH(?)", &id, Some(1800))
+                        .map_err(diagnostic)?;
+                }
+                "fail" => {
+                    connection
+                        .execute(
+                            "CALL CHADDR.FAIL_IMPORT(?,?)",
+                            (
+                                &id,
+                                &"Import interrupted or rejected. Inspect the private import logs."
+                                    .into_parameter(),
+                            ),
+                            Some(30),
+                        )
+                        .map_err(diagnostic)?;
+                }
+                _ => println!(
+                    "{}",
+                    scalar(
+                        connection
+                            .execute(
+                                "SELECT STATE FROM CHADDR.ATTEMPT WHERE ATTEMPT_ID=?",
+                                &id,
+                                Some(15)
+                            )
+                            .map_err(diagnostic)?
+                    )?
+                ),
+            }
+        }
+        _ => return Err("unknown import-control operation or arguments".into()),
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    match control() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("import-control: {message}");
+            ExitCode::FAILURE
+        }
+    }
+}

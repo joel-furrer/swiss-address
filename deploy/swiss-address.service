@@ -1,0 +1,24 @@
+[Unit]
+Description=SwissAddress postal directory
+After=network.target
+
+[Service]
+Type=simple
+User=chaddrr
+EnvironmentFile=/etc/swiss-address/runtime.env
+Environment=SWISS_ADDRESS_DATABASE=CHADDR
+Environment=SWISS_ADDRESS_LISTEN=127.0.0.1:8786
+ExecStart=/opt/swiss-address/current/bin/swiss-address-service
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+UMask=0077
+TasksMax=64
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

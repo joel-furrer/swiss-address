@@ -10,7 +10,7 @@ umask 077
 : "${CHADDR_CA:?path to a verified CA or pinned self-signed server certificate}"
 : "${SWISSADDRESS_TEST_USER:?dedicated unprivileged CHADDRT login}"
 probe=${1:?path to the compiled read_only executable}
-if [[ ! -x "$probe" || ! -r "$CHADDR_CA" || ! -r "$CHADDR_CLI_ROOT/lib/libdb2.so" ||
+if [[ ! -x "$probe" || ! -r "$CHADDR_CA" || ! -r "$CHADDR_CLI_ROOT/lib/libdb2o.so" ||
       ! -x "$CHADDR_CLI_ROOT/bin/db2cli" || "$CHADDR_CLI_ROOT" != /* ||
       "$CHADDR_CLI_ROOT" == *$'\n'* || "$CHADDR_CLI_ROOT" == *$'\r'* ||
       ! "$CHADDR_TLS_HOST" =~ ^[[:alnum:]][[:alnum:].-]*$ ||
@@ -41,7 +41,7 @@ cat > "$config_dir/db2dsdriver.cfg" <<XML
 </configuration>
 XML
 touch "$config_dir/db2cli.ini"
-printf '[CHADDRT]\nDriver=%s/lib/libdb2.so\n' "$CHADDR_CLI_ROOT" > "$config_dir/odbc.ini"
+printf '[CHADDRT]\nDriver=%s/lib/libdb2o.so\n' "$CHADDR_CLI_ROOT" > "$config_dir/odbc.ini"
 export DB2DSDRIVER_CFG_PATH="$config_dir/db2dsdriver.cfg" DB2CLIINIPATH="$config_dir"
 export ODBCSYSINI="$config_dir" ODBCINI="$config_dir/odbc.ini"
 export DB2_CLI_DRIVER_INSTALL_PATH="$CHADDR_CLI_ROOT" LD_LIBRARY_PATH="$CHADDR_CLI_ROOT/lib:/usr/lib64"
