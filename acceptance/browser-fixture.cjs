@@ -53,7 +53,7 @@ async function exerciseFixture(page, base) {
     const street = page.getByRole("combobox", { name: "Street" });
     const house = page.getByRole("combobox", { name: "House number" });
     const validate = page.getByRole("button", { name: "Validate address" });
-    const oldLookup = deferred(), oldStarted = deferred(), oldValidation = deferred(), validationStarted = deferred();
+    const oldLookup = deferred(), oldValidation = deferred();
     const calls = [];
     let failEdition = true;
     let stallValidation = false;
@@ -84,7 +84,7 @@ async function exerciseFixture(page, base) {
             if (failEdition) { status = 503; body = { error: "Test directory temporarily unavailable." }; }
             else body = edition;
         } else if (endpoint === "localities") {
-            if (q.prefix === "late") { oldStarted.resolve(); await oldLookup.promise; body = suggestions([unique]); }
+            if (q.prefix === "late") { await oldLookup.promise; body = suggestions([unique]); }
             else if (q.prefix === "fail") { status = 503; body = { error: "Unable to load suggestions." }; }
             else if (q.prefix === "none") body = suggestions([]);
             else if (q.prefix === "9011") body = suggestions([unique], { auto_select: true });
@@ -104,7 +104,7 @@ async function exerciseFixture(page, base) {
         } else if (endpoint === "selection") {
             assert(["300", "303"].includes(q.house_id));
             assert.deepEqual(q, { locality_id: "101", street_id: "200", house_id: q.house_id, version: edition.id });
-            if (stallValidation) { validationStarted.resolve(); await oldValidation.promise; }
+            if (stallValidation) await oldValidation.promise;
             if (validationOutcome === "error") { status = 503; body = { error: "Test validation service unavailable." }; }
             else body = matches(validationOutcome === "none" ? [] : [{ ...address, id: q.house_id, house: q.house_id === "300" ? "" : address.house }]);
         } else throw new Error("Unexpected fixture route " + endpoint);
@@ -122,8 +122,9 @@ async function exerciseFixture(page, base) {
     await page.locator(".popup-note:visible").getByText("No matches. Try another entry.").waitFor();
     await locality.fill("fail");
     await page.locator(".popup-note:visible").getByText("Unable to load suggestions.").waitFor();
+    const oldStarted = page.waitForRequest((r) => new URL(r.url()).searchParams.get("prefix") === "late");
     await locality.fill("late");
-    await oldStarted.promise;
+    await oldStarted;
     await page.locator(".popup-note:visible").getByText("Loading suggestions…").waitFor();
     await locality.fill("");
     await locality.pressSequentially("9000", { delay: 1 });
@@ -179,7 +180,8 @@ async function exerciseFixture(page, base) {
     validationOutcome = "none"; await validate.click(); await page.getByText("Address not found.").waitFor();
     validationOutcome = "error"; await validate.click(); await page.getByText("Test validation service unavailable.").waitFor();
     validationOutcome = "unique"; stallValidation = true;
-    await validate.click(); await validationStarted.promise;
+    const validationStarted = page.waitForRequest((r) => new URL(r.url()).pathname.endsWith("/selection"));
+    await validate.click(); await validationStarted;
     await street.fill("none");
     await page.locator(".popup-note:visible").getByText("No matches. Try another entry.").waitFor();
     assert.equal(await house.inputValue(), ""); assert(await house.isDisabled()); assert(await validate.isDisabled());
