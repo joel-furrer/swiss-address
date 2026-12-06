@@ -31,6 +31,9 @@ def verify(base, postcode, expected_digest, history):
     # The public fixture and original archive can both exercise this path without logging addresses.
     sample = rows["addresses"][0]
     exact = {k: sample[k] for k in ("postcode", "locality", "street", "house")}
+    narrowed = get("search", {"locality": sample["locality"], "street": sample["street"], **version})
+    assert narrowed["outcome"] in {"unique", "multiple"} and narrowed["edition"] == edition
+    assert not get("search", {"postcode": postcode, "street": "🧭" * 100})["addresses"]
     found = get("validate", {**exact, **version})
     assert found["outcome"] in {"unique", "multiple"}
     assert any(a["id"] == sample["id"] for a in found["addresses"])
