@@ -1,81 +1,81 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>SwissAddress · Postal directory</title>
-    <link rel="stylesheet" href="/directory.css" />
-    <script defer src="/directory.js"></script>
-  </head>
-  <body>
-    <header>
-      <div class="brand">
-        <span class="cross" aria-hidden="true"></span>SwissAddress
-      </div>
-      <span class="section">Postal directory</span>
-    </header>
-    <main>
-      <h1>Find a Swiss address<span>.</span></h1>
-      <p class="intro">
-        Search the published postal directory or check an exact address.
-      </p>
-      <form id="lookup">
-        <div class="fields">
-          <label
-            >Postal code<input
-              id="postcode"
-              name="postcode"
-              maxlength="4"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder="3000"
-              pattern="[1-9][0-9]{3}"
-          /></label>
-          <label
-            >Locality<input
-              id="locality"
-              name="locality"
-              maxlength="80"
-              autocomplete="off"
-              placeholder="Bern"
-              list="places"
-          /></label>
-          <label
-            >Street<input
-              id="street"
-              name="street"
-              maxlength="100"
-              autocomplete="off"
-              placeholder="Street name"
-              list="streets"
-          /></label>
-          <label
-            >House number<input
-              id="house"
-              name="house"
-              maxlength="24"
-              autocomplete="off"
-              placeholder="12a"
-          /></label>
-        </div>
-        <datalist id="places"></datalist><datalist id="streets"></datalist>
-        <div class="actions">
-          <button type="submit" value="search">Search directory</button
-          ><button type="submit" value="validate" class="secondary">
-            Validate exact address
-          </button>
-        </div>
-      </form>
-      <section aria-labelledby="results-title">
-        <div class="result-head">
-          <h2 id="results-title">Results</h2>
-          <span id="edition">Loading edition…</span>
-        </div>
-        <p id="status" role="status">
-          Enter a postal code or locality to search.
-        </p>
-        <ul id="results"></ul>
-      </section>
-    </main>
-  </body>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#f6f6f2">
+        <title>Address finder · SwissAddress</title>
+        <link rel="stylesheet" href="/directory.css">
+        <script defer src="/directory.js"></script>
+    </head>
+    <body>
+        <header class="masthead">
+            <div class="masthead-inner">
+                <div class="brand"><span class="cross" aria-hidden="true"></span>SwissAddress</div>
+                <span class="masthead-context">Postal directory</span>
+            </div>
+        </header>
+        <main>
+            <div class="intro">
+                <h1>Address finder<span aria-hidden="true">.</span></h1>
+                <p>Find and validate a Swiss postal address in the published directory.</p>
+            </div>
+            <div class="workspace">
+                <div class="lookup-column">
+                    <section class="search-panel" aria-labelledby="search-title">
+                        <div class="panel-heading">
+                            <h2 id="search-title">Address lookup</h2>
+                            <button id="reset" class="reset" type="button">Reset</button>
+                        </div>
+                        <form id="lookup">
+                            <p id="keyboard-help" class="sr-only">Use the arrow keys to browse suggestions, Enter to select, or Escape to close.</p>
+                            <div id="fields"></div>
+                            <template id="field-template">
+                                <div class="field">
+                                    <label></label>
+                                    <div class="control">
+                                        <input type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false" disabled>
+                                        <div class="popup" hidden>
+                                            <ul class="options" role="listbox"></ul>
+                                            <p class="popup-note"></p>
+                                        </div>
+                                    </div>
+                                    <p class="hint" hidden></p>
+                                </div>
+                            </template>
+                            <div class="actions">
+                                <button id="validate" class="primary" type="submit" value="selection" disabled>Validate address <span aria-hidden="true">→</span></button>
+                                <button id="search" class="secondary" type="submit" value="search" disabled>Search directory</button>
+                            </div>
+                        </form>
+                        <noscript>Enable JavaScript to search the directory.</noscript>
+                    </section>
+                    <section id="result-panel" class="result-panel" aria-labelledby="results-title" hidden>
+                        <h2 id="results-title">Results</h2>
+                        <p id="status" role="status"></p>
+                        <ul id="results"></ul>
+                    </section>
+                </div>
+                <aside class="side" aria-labelledby="preview-title">
+                    <div class="preview">
+                        <div class="preview-top">
+                            <h2 id="preview-title">Address preview</h2>
+                            <div class="postage" aria-hidden="true"><i></i><b></b></div>
+                        </div>
+                        <div class="address-lines empty" id="preview">
+                            <p id="preview-street">No address selected</p>
+                            <p id="preview-place">Choose a postcode or locality to begin.</p>
+                        </div>
+                    </div>
+                    <section class="edition-panel" aria-labelledby="edition-title">
+                        <h2 id="edition-title">Directory edition</h2>
+                        <p id="edition" role="status">Loading edition…</p>
+                        <p id="records"></p>
+                        <button id="reload" class="secondary" type="button" hidden>Retry connection</button>
+                    </section>
+                </aside>
+            </div>
+            <div id="announcement" class="sr-only" role="status" aria-atomic="true"></div>
+        </main>
+    </body>
 </html>
