@@ -103,6 +103,15 @@ def verify(base, history, timings, blank_case):
         ("search", {**scoped, "street": "conflict"}, 400),
     ]:
         assert "error" in get(route, params, status)
+    # This building is 22nd by source key on a 44-building street. A per-street
+    # limit applied before the house predicate would make its exact lookup fail.
+    later = choices("houses", {**scoped, "prefix": "43"})["suggestions"][0]
+    label = {"postcode": place["postcode"], "locality": place["locality"], "street": street["street"], **version}
+    unfiltered = get("search", label)
+    assert unfiltered["truncated"] and all(a["id"] != later["id"] for a in unfiltered["addresses"])
+    for route in ["search", "validate"]:
+        matched = get(route, {**label, "house": later["house"]})
+        assert matched["outcome"] == "unique" and matched["addresses"][0]["id"] == later["id"]
     if history:
         assert get("ready")["database"] == "CHADDRT"
         old = {"version": HISTORY}
