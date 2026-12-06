@@ -137,7 +137,7 @@ pub fn parse_header<'a>(fields: &[&'a str]) -> Result<DeliveryHeader<'a>, Domain
     })
 }
 
-fn flag(field: &'static str, value: &str) -> Result<bool, DomainError> {
+pub(crate) fn flag(field: &'static str, value: &str) -> Result<bool, DomainError> {
     match value {
         "J" => Ok(true),
         "N" => Ok(false),

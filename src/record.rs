@@ -6,7 +6,7 @@ use std::fmt;
 use crate::RecordKind;
 use crate::domain::{
     Building, BuildingId, DeliveryHeader, DomainError, PoBoxOffice, PostalLocalityId, StreetId,
-    number, parse_building, parse_header, po_box_office, record_fields,
+    flag, number, parse_building, parse_header, po_box_office, record_fields,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -206,7 +206,7 @@ pub(crate) fn parse_record<'a>(
                 _,
                 id,
                 municipality,
-                _,
+                category,
                 postal_code,
                 supplement,
                 base_postal_code,
@@ -218,8 +218,23 @@ pub(crate) fn parse_record<'a>(
                 office,
                 _,
                 delivery_office_postal_code,
-                _,
+                official,
             ] = record_fields(&fields, kind.tag())?;
+            if delivery_office_postal_code.len() != 6 {
+                return Err(DomainError::InvalidField {
+                    field: "PLZ_BRIEFZUST",
+                    reason: "requires six ASCII digits",
+                });
+            }
+            if !official.is_empty() {
+                flag("PLZ_COFF", official)?;
+                if !matches!(category, "10" | "20") {
+                    return Err(DomainError::InvalidField {
+                        field: "PLZ_COFF",
+                        reason: "must be empty outside postal types 10 and 20",
+                    });
+                }
+            }
             let delivery_office = if office.is_empty() {
                 None
             } else {
@@ -271,8 +286,30 @@ pub(crate) fn parse_record<'a>(
             }
         }
         RecordKind::Street => {
-            let [_, id, parent, _, _, _, _, _, _, _, _, office] =
-                record_fields(&fields, kind.tag())?;
+            let [
+                _,
+                id,
+                parent,
+                _,
+                _,
+                _,
+                _,
+                location,
+                _,
+                official,
+                all_po_box,
+                office,
+            ] = record_fields(&fields, kind.tag())?;
+            flag("STRBEZ_COFF", official)?;
+            if !all_po_box.is_empty() {
+                flag("STR_GANZFACH", all_po_box)?;
+                if number("STR_LOK_TYP", location, 2)? == 1 {
+                    return Err(DomainError::InvalidField {
+                        field: "STR_GANZFACH",
+                        reason: "must be empty for street names",
+                    });
+                }
+            }
             RecordProjection::Street {
                 id: StreetId(number("STRID", id, 13)?),
                 locality: PostalLocalityId(number("ONRP", parent, 10)?),

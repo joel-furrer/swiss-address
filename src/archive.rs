@@ -6,6 +6,7 @@ use std::io::{self, BufReader, Cursor, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
+use flate2::{Crc, Decompress, FlushDecompress, Status};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 use zip::read::{ArchiveOffset, Config};
@@ -29,7 +30,9 @@ pub enum ArchiveError {
     LengthChanged,
     #[error("expected a single-entry ZIP32 directory with no archive comment")]
     Directory,
-    #[error("invalid ZIP structure")]
+    #[error("ZIP64 member metadata is outside the supported ZIP32 profile")]
+    Zip64,
+    #[error("invalid or unsupported ZIP structure")]
     Zip(#[from] zip::result::ZipError),
     #[error("expected a flat Post_AdressdatenYYYYMMDD.csv member")]
     MemberName,
@@ -37,12 +40,16 @@ pub enum ArchiveError {
     MemberType,
     #[error("member size is outside 1..={MAX_MEMBER_BYTES} bytes")]
     MemberTooLargeOrEmpty,
+    #[error("unsupported ZIP member flags")]
+    MemberFlags,
     #[error("ZIP data descriptors are unsupported")]
     DataDescriptor,
     #[error("member data does not occupy the declared byte range")]
     MemberLayout,
     #[error("member size differs from the ZIP directory")]
     MemberLength,
+    #[error("expanded member CRC-32 differs from the ZIP directory")]
+    MemberChecksum,
     #[error(transparent)]
     Record(#[from] InspectError),
 }
@@ -128,9 +135,19 @@ fn check_directory(bytes: &[u8]) -> Result<(usize, &[u8]), ArchiveError> {
     {
         return Err(ArchiveError::Directory);
     }
-    // General-purpose flag bit 3 declares a descriptor after the compressed data.
-    if directory[8] & 0x08 != 0 {
-        return Err(ArchiveError::DataDescriptor);
+    // The library compares flags that affect its own decoder. Our narrower
+    // profile must also exclude other formats such as compressed patch data.
+    for header in [&bytes[6..10], &directory[8..12]] {
+        let flags = u16::from_le_bytes([header[0], header[1]]);
+        let method = u16::from_le_bytes([header[2], header[3]]);
+        if flags & 0x08 != 0 {
+            return Err(ArchiveError::DataDescriptor);
+        }
+        // A UTF-8 name and DEFLATE's two compression-level bits are supported.
+        let allowed = if method == 8 { 0x0806 } else { 0x0800 };
+        if flags & !allowed != 0 {
+            return Err(ArchiveError::MemberFlags);
+        }
     }
     let length = |at| usize::from(u16::from_le_bytes([directory[at], directory[at + 1]]));
     let name = length(28);
@@ -142,6 +159,7 @@ fn check_directory(bytes: &[u8]) -> Result<(usize, &[u8]), ArchiveError> {
     {
         return Err(ArchiveError::Directory);
     }
+    check_zip32_extra(&directory[46 + name..46 + name + extra])?;
     let name = &directory[46..46 + name];
     if !matches_member_name(name) {
         return Err(ArchiveError::MemberName);
@@ -149,15 +167,78 @@ fn check_directory(bytes: &[u8]) -> Result<(usize, &[u8]), ArchiveError> {
     Ok((start, name))
 }
 
+// A small ZIP64 member can still have a classic end-of-directory record.
+fn check_zip32_extra(mut extra: &[u8]) -> Result<(), ArchiveError> {
+    while !extra.is_empty() {
+        let (header, fields) = extra
+            .split_first_chunk::<4>()
+            .ok_or(ArchiveError::Directory)?;
+        if u16::from_le_bytes([header[0], header[1]]) == 1 {
+            return Err(ArchiveError::Zip64);
+        }
+        let size = usize::from(u16::from_le_bytes([header[2], header[3]]));
+        extra = fields.get(size..).ok_or(ArchiveError::Directory)?;
+    }
+    Ok(())
+}
+
 fn matches_member_name(name: &[u8]) -> bool {
     name.strip_prefix(b"Post_Adressdaten")
         .and_then(|tail| tail.strip_suffix(b".csv"))
-        .is_some_and(|date| date.len() == 8 && date.iter().all(u8::is_ascii_digit))
+        .and_then(|date| std::str::from_utf8(date).ok())
+        .is_some_and(|date| crate::domain::effective_date(date).is_ok())
+}
+
+// The high-level ZIP reader checks expanded data but does not expose whether
+// the final DEFLATE block consumed the entire declared compressed range.
+struct DeflateMember<'a> {
+    input: &'a [u8],
+    decoder: Decompress,
+    finished: bool,
+}
+
+impl Read for DeflateMember<'_> {
+    fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+        if self.finished || output.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            let before_in = self.decoder.total_in();
+            let before_out = self.decoder.total_out();
+            let status = self
+                .decoder
+                .decompress(self.input, output, FlushDecompress::None)?;
+            // The deltas fit the input and output slices passed to this call.
+            let consumed = (self.decoder.total_in() - before_in) as usize;
+            let produced = (self.decoder.total_out() - before_out) as usize;
+            self.input = &self.input[consumed..];
+            if status == Status::StreamEnd {
+                if !self.input.is_empty() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "bytes follow the final DEFLATE block",
+                    ));
+                }
+                self.finished = true;
+                return Ok(produced);
+            }
+            if produced != 0 {
+                return Ok(produced);
+            }
+            if consumed == 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "incomplete DEFLATE stream",
+                ));
+            }
+        }
+    }
 }
 
 struct DigestReader<R> {
     inner: R,
     digest: Sha256,
+    crc: Crc,
     count: u64,
 }
 
@@ -165,6 +246,7 @@ impl<R: Read> Read for DigestReader<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let count = self.inner.read(buf)?;
         self.digest.update(&buf[..count]);
+        self.crc.update(&buf[..count]);
         self.count += count as u64;
         Ok(count)
     }
@@ -195,14 +277,7 @@ fn inspect_snapshot(name: &OsStr, bytes: &[u8]) -> Result<ArchiveInspection, Arc
             .is_some_and(|mode| matches!(mode & 0o170000, 0 | 0o100000)),
         _ => false,
     };
-    if !regular
-        || !member.is_file()
-        || member.encrypted()
-        || !matches!(
-            member.compression(),
-            CompressionMethod::Stored | CompressionMethod::Deflated
-        )
-    {
+    if !regular || !member.is_file() || member.encrypted() {
         return Err(ArchiveError::MemberType);
     }
     let size = member.size();
@@ -211,34 +286,76 @@ fn inspect_snapshot(name: &OsStr, bytes: &[u8]) -> Result<ArchiveInspection, Arc
     }
     // Only one local entry, followed immediately by the directory. Reject
     // prefixes, unindexed members, overlaps and trailing descriptors.
+    let data_start = member.data_start().ok_or(ArchiveError::MemberLayout)?;
     if member.header_start() != 0
-        || member
-            .data_start()
-            .and_then(|s| s.checked_add(member.compressed_size()))
-            != Some(directory)
+        || data_start.checked_add(member.compressed_size()) != Some(directory)
     {
         return Err(ArchiveError::MemberLayout);
     }
-    let member_name = member.name()?.into_owned();
-    let mut reader = DigestReader {
-        inner: member.take(size + 1),
-        digest: Sha256::new(),
-        count: 0,
-    };
-    // inspect reads through EOF on success, triggering the ZIP reader's CRC check.
-    let inspection = inspect(BufReader::new(&mut reader))?;
-    if reader.count != size {
-        return Err(ArchiveError::MemberLength);
+    let data_start = usize::try_from(data_start).map_err(|_| ArchiveError::MemberLayout)?;
+    // Header consistency was checked above. Confirm the literal local name too,
+    // then inspect its local-only extra fields before interpreting the payload.
+    let name_end = 30 + raw_name.len();
+    if bytes.get(30..name_end) != Some(raw_name)
+        || bytes.get(26..28) != Some(&(raw_name.len() as u16).to_le_bytes())
+    {
+        return Err(ArchiveError::MemberName);
     }
+    check_zip32_extra(
+        bytes
+            .get(name_end..data_start)
+            .ok_or(ArchiveError::MemberLayout)?,
+    )?;
+    let payload = bytes
+        .get(data_start..start)
+        .ok_or(ArchiveError::MemberLayout)?;
+    let member_name = member.name()?.into_owned();
+    let (member_sha256, inspection) = match member.compression() {
+        CompressionMethod::Stored if payload.len() as u64 == size => {
+            inspect_payload(payload, size, member.crc32())?
+        }
+        CompressionMethod::Stored => return Err(ArchiveError::MemberLength),
+        CompressionMethod::Deflated => inspect_payload(
+            DeflateMember {
+                input: payload,
+                decoder: Decompress::new(false),
+                finished: false,
+            },
+            size,
+            member.crc32(),
+        )?,
+        _ => return Err(ArchiveError::MemberType),
+    };
     Ok(ArchiveInspection {
         archive_name: name.to_owned(),
         archive_bytes: bytes.len() as u64,
         archive_sha256: Sha256Digest(Sha256::digest(bytes).into()),
         member_name,
-        member_bytes: reader.count,
-        member_sha256: Sha256Digest(reader.digest.finalize().into()),
+        member_bytes: size,
+        member_sha256,
         inspection,
     })
+}
+
+fn inspect_payload(
+    reader: impl Read,
+    size: u64,
+    crc32: u32,
+) -> Result<(Sha256Digest, Inspection), ArchiveError> {
+    let mut reader = DigestReader {
+        inner: reader.take(size + 1),
+        digest: Sha256::new(),
+        crc: Crc::new(),
+        count: 0,
+    };
+    let inspection = inspect(BufReader::new(&mut reader))?;
+    if reader.count != size {
+        return Err(ArchiveError::MemberLength);
+    }
+    if reader.crc.sum() != crc32 {
+        return Err(ArchiveError::MemberChecksum);
+    }
+    Ok((Sha256Digest(reader.digest.finalize().into()), inspection))
 }
 
 #[cfg(test)]
@@ -315,6 +432,65 @@ mod tests {
     }
 
     #[test]
+    fn member_name_has_a_calendar_date_independent_of_the_effective_date() {
+        for (name, valid) in [
+            ("Post_Adressdaten20000229.csv", true),
+            ("Post_Adressdaten19000229.csv", false),
+            ("Post_Adressdaten20261302.csv", false),
+        ] {
+            let bytes = fixture(&[(name, BODY)], CompressionMethod::Stored);
+            if valid {
+                assert_eq!(check(&bytes).unwrap().inspection.effective_date, "20440229");
+            } else {
+                assert!(matches!(check(&bytes), Err(ArchiveError::MemberName)));
+            }
+        }
+    }
+
+    #[test]
+    fn deflate_eof_requires_a_complete_member_and_accepts_padding_bits() {
+        // A single stored DEFLATE block with one literal and unused alignment bits.
+        let valid = [0xf9, 1, 0, 0xfe, 0xff, b'x'];
+        for (input, expected) in [
+            (valid.as_slice(), None),
+            (&valid[..5], Some(io::ErrorKind::UnexpectedEof)),
+            (
+                &[valid.as_slice(), &[0]].concat(),
+                Some(io::ErrorKind::InvalidData),
+            ),
+        ] {
+            let mut decoder = DeflateMember {
+                input,
+                decoder: Decompress::new(false),
+                finished: false,
+            };
+            let mut plain = Vec::new();
+            let result = decoder.read_to_end(&mut plain);
+            assert_eq!(result.err().map(|err| err.kind()), expected);
+            if expected.is_none() {
+                assert_eq!(plain, b"x");
+                assert_eq!(decoder.read(&mut [0]).unwrap(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn zip32_excludes_per_entry_zip64_even_for_a_small_file() {
+        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+        writer
+            .start_file(
+                NAME,
+                SimpleFileOptions::default()
+                    .compression_method(CompressionMethod::Stored)
+                    .large_file(true),
+            )
+            .unwrap();
+        writer.write_all(BODY).unwrap();
+        let bytes = writer.finish().unwrap().into_inner();
+        assert!(matches!(check(&bytes), Err(ArchiveError::Zip64)));
+    }
+
+    #[test]
     fn rejects_ambiguous_or_unrecognized_directory() {
         for bytes in [
             fixture(&[], CompressionMethod::Stored),
@@ -361,6 +537,16 @@ mod tests {
     }
 
     #[test]
+    fn checks_general_purpose_flags_in_both_member_headers() {
+        for patch_local in [false, true] {
+            let mut bytes = stored();
+            let (directory, _) = check_directory(&bytes).unwrap();
+            bytes[if patch_local { 6 } else { directory + 8 }] |= 0x20;
+            assert!(matches!(check(&bytes), Err(ArchiveError::MemberFlags)));
+        }
+    }
+
+    #[test]
     fn rejects_descriptor_flag_even_when_the_payload_and_directory_are_valid() {
         let mut bytes = stored();
         assert_eq!(check(&bytes).unwrap().member_bytes, BODY.len() as u64);
@@ -378,10 +564,7 @@ mod tests {
         let mut bytes = stored();
         let body_offset = bytes.windows(BODY.len()).position(|w| w == BODY).unwrap();
         bytes[body_offset + 15] = b'9'; // The modified header still parses.
-        assert!(matches!(
-            check(&bytes),
-            Err(ArchiveError::Record(InspectError::Read { .. }))
-        ));
+        assert!(matches!(check(&bytes), Err(ArchiveError::MemberChecksum)));
         let mut bytes = stored();
         bytes[30] = b'X'; // Local file name disagrees with the directory.
         assert!(matches!(check(&bytes), Err(ArchiveError::Zip(_))));
@@ -398,8 +581,12 @@ mod tests {
 
     #[test]
     fn enforces_declared_expanded_lengths_and_member_validation() {
-        for length in [BODY.len() - 1, BODY.len() + 1] {
-            let mut bytes = fixture(&[(NAME, BODY)], CompressionMethod::Deflated);
+        for (method, length) in [
+            (CompressionMethod::Deflated, BODY.len() - 1),
+            (CompressionMethod::Deflated, BODY.len() + 1),
+            (CompressionMethod::Stored, BODY.len() + 1),
+        ] {
+            let mut bytes = fixture(&[(NAME, BODY)], method);
             let (dir, _) = check_directory(&bytes).unwrap();
             let size = (length as u32).to_le_bytes();
             bytes[22..26].copy_from_slice(&size);

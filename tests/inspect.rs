@@ -206,3 +206,37 @@ fn lending_reader_reaches_eof_only_after_the_complete_delivery() {
     assert!(reader.next_record().unwrap().is_none());
     assert!(reader.next_record().unwrap().is_none());
 }
+
+#[test]
+fn postal_office_width_and_official_flags_follow_the_sorting_guide() {
+    let locality = "01;1;2;10;1234;00;1234;Test;Test;VD;2;;;20440229;123400;J";
+    let street = "04;3;1;Rue;Rue;Rue;Rue;1;2;J;;";
+    for (record, field) in [
+        (locality.replace(";123400;", ";1;"), "PLZ_BRIEFZUST"),
+        (locality.replace(";J", ";X"), "PLZ_COFF"),
+        (locality.replace(";10;", ";80;"), "PLZ_COFF"),
+        (street.replace(";J;;", ";X;;"), "STRBEZ_COFF"),
+        (street.replace(";J;;", ";J;N;"), "STR_GANZFACH"),
+        (street.replace(";1;2;J;;", ";2;2;J;X;"), "STR_GANZFACH"),
+    ] {
+        let (number, error) = invalid(&[HEADER, record.as_bytes(), b"\r\n"].concat());
+        assert_eq!(number, 2);
+        assert!(
+            matches!(error, RecordError::Domain(swiss_address::domain::DomainError::InvalidField { field: actual, .. }) if actual == field)
+        );
+    }
+    for record in [
+        locality
+            .replace(";10;", ";80;")
+            .trim_end_matches('J')
+            .to_owned(),
+        street.replace(";1;2;J;;", ";2;2;N;J;"),
+    ] {
+        assert_eq!(
+            inspect([HEADER, record.as_bytes(), b"\r\n"].concat().as_slice())
+                .unwrap()
+                .total(),
+            2
+        );
+    }
+}

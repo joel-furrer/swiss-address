@@ -23,6 +23,8 @@ The fixture in `research/discovery/fixtures/sorting.utf8` uses invented names an
 
 ## Wire format and edition scope
 
+Page 7 lists eight base record kinds, 00 through 07 including the edition header. The sorting product adds 08 NEW_BOT_B. Its nine observed kinds therefore agree with the guide. Page 4 specifies Windows-1252 and semicolons for this product. The guide supplies no line-ending rule. CRLF is the verified edition profile; other framing needs a separately evidenced profile.
+
 The CSV is a tagged union. Each line begins with a two-character record type. There is no column-name row. Windows-1252 strict decoding, semicolon splitting without trimming, and preserving trailing empties produced the documented arity on every row. All physical lines ended in CRLF. The two double quote bytes occurred inside one alternative building name. The supplied data does not establish an escaping convention for an embedded semicolon or a newline in a name. Diagnose unexpected arity or framing before applying field semantics.
 
 The guide also describes georeferences (10), optional household statistics (11) and building/municipality assignments (12). None occurred here. The geographic product uses UTF-8 and has different licensing. A join from a building to its street and postal locality yields the locality's municipality. Type 12 would be the separate source for a building-level political municipality assignment.
@@ -36,6 +38,12 @@ Guide pp. 16–17 give the following wire order. Every row starts with required 
 | 10 NEW_GEO | Required `RECHTS_KOORD`, `HOCH_KOORD`, `HOEHE_KOORD` are decimal (9,1) easting, northing and height. Required `GBDE_STATUS VARCHAR(1)` describes coordinate status. Required `STR_GEOPOST_ID NUMBER(13)` and `ADR_GEOPOST_ID NUMBER(38)` identify street and address. Optional `LAGE_BEZ VARCHAR(60)` describes a building without a house number. |
 | 11 NEW_HH | All six remaining fields are optional. `HH_TOTAL`, `HH_ZUSTELL` and `HH_STOP` are household counts of width 5. The guide labels the single-family-house indicator `HH_EFH` as NUMBER(1) but describes Y/N values. `ANZ_NAT_PERS` and `ANZ_FIRMEN` are person and legal-entity counts of width 5. Obtain an actual licensed delivery before choosing the indicator type. |
 | 12 NEW_GEB_COM | Both remaining fields are required. `BFSNR NUMBER(10)` references a municipality and `GILT_AB NUMBER(8)` gives the effective date of the assignment. |
+
+## Inspector review against the guide
+
+The reader checks one leading header, field counts and widths, required values, numeric form and dates, typed identities, the six-digit delivery-office code and the documented official/PO-box flags. The archive path reads a capped snapshot and streams the member without extracting it. The compressed budget is 64 MiB, expanded budget 512 MiB, directory budget 4 KiB and record budget 4 KiB including CRLF. Declared offsets and lengths are checked before slicing. The decompressor must reach its final block at the declared boundary and match byte count and CRC. The member and archive digests cover the actual bytes read. For an uncompressed stream, `inspect` limits each record; its total input can continue until EOF. Library errors retain their cause, including the record number or field for row failures.
+
+Remaining publication checks include unique source keys, required parent links and agreement of routing codes with their building's locality. Width-valid classifications such as postal type, language, street location, street alias type and building designation still need edition-level disposition for unknown values. The guide and prior editions alone cannot establish the meaning of a new code. The release policy for visible addresses is in [ADR 0001](../adr/0001-import-and-publication.md).
 
 ## Relationship model
 

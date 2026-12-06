@@ -213,6 +213,7 @@ dependencies = [
 name = "swiss-address"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "libc",
  "sha2",
  "thiserror",
