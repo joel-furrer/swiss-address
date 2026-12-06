@@ -55,6 +55,9 @@ fn check_scalar(result: Option<impl Cursor>, expected: Option<&str>) -> Result<(
 fn probe() -> Result<(), String> {
     let dsn = required("SWISSADDRESS_TEST_DSN")?;
     let server = required("SWISSADDRESS_TEST_SERVER")?;
+    if dsn != "CHADDRT" || server != "CHADDRT" {
+        return Err("both the test DSN and expected database must be CHADDRT".to_owned());
+    }
     let user = required("SWISSADDRESS_TEST_USER")?;
     let password = required("SWISSADDRESS_TEST_PASSWORD")?;
     let environment = Environment::new().map_err(diagnostic)?;
@@ -82,16 +85,24 @@ fn probe() -> Result<(), String> {
         Some(&server),
     )
     .map_err(|e| format!("dedicated test server identity: {e}"))?;
+    let mut statement = connection
+        .prepare("VALUES CAST(? AS VARCHAR(128))")
+        .map_err(diagnostic)?;
+    statement.set_query_timeout_sec(5).map_err(diagnostic)?;
     for sample in [Some("Testrüe d'École"), Some(""), None] {
         let parameter = sample.into_parameter();
-        check_scalar(
-            connection
-                .execute("VALUES CAST(? AS VARCHAR(128))", &parameter, Some(5))
-                .map_err(diagnostic)?,
-            sample,
-        )?;
+        check_scalar(statement.execute(&parameter).map_err(diagnostic)?, sample)?;
     }
-    println!("Verified the test server identity and bound text, empty string and NULL.");
+    // An echo alone can hide a symmetric client/server encoding error.
+    let accented = "é".into_parameter();
+    check_scalar(
+        connection
+            .execute("VALUES HEX(CAST(? AS VARCHAR(16)))", &accented, Some(5))
+            .map_err(diagnostic)?,
+        Some("C3A9"),
+    )
+    .map_err(|e| format!("server UTF-8 bytes: {e}"))?;
+    println!("Verified CHADDRT and prepared round trips of bound text, empty string and NULL.");
     Ok(())
 }
 

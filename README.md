@@ -16,6 +16,8 @@ On x86_64-linux with Nix and the `nix-command` and `flakes` features enabled, en
 
 These commands work without the local upstream PDF and ZIP. Keep source archives under the ignored `data/` directory.
 
+Both operational procedures are in the [runner and CHADDRT operator setup](docs/operator-setup.md).
+
 ## Reviewing a change
 
 Within the locked shell, run `repository-check history --base "$base" --head "$head"` with the reviewed Git revisions. It checks all introduced commits, their tracked paths, and added content, including merge diffs. A full audit reports the single historical bootstrap message at `439b4fb612973ead2fa6964401ee1f3f4668b2e3`. A range audit rejects every invalid message in the range.

@@ -33,7 +33,7 @@ A rootless Bubblewrap namespace exposed only the tested binary, a synthetic ZIP,
 | Launch the locked ODBC test executable through the Rocky loader | Both debug and release Cargo test harnesses failed to start. ELF inspection identified `pidfd_getpid` and `pidfd_spawnp` references requiring GLIBC_2.39. |
 | Launch the same missing-driver check as a standalone Rust binary | Passed with the release build. A disposable copy of the probe used its existing lockfile, moved the ODBC dependency into normal dependencies and made the test function the binary's `main`. The same assertions observed `SQLDriverConnect` and SQLSTATE `01000` using Rocky's `libodbc.so.2`. |
 
-The driver manager came from Rocky AppStream's `unixODBC-2.3.12-2.el9_8.x86_64.rpm`, SHA-256 `21e95420098f6eda0b62337d7b8e95964775cd6df17d4be56fbc84f70212a1cd`. RPM verified the Rocky release-key signature and payload digest in a temporary database before the shared library was read. The loader resolved its libltdl dependency from the OCI image. A deployable build still needs a target-compatible ELF interpreter and libraries. IBM driver loading, network authentication and Db2 semantics require the isolated target trial below. [Rocky AppStream package](https://dl.rockylinux.org/pub/rocky/9.9/AppStream/x86_64/os/Packages/u/unixODBC-2.3.12-2.el9_8.x86_64.rpm)
+The driver manager came from Rocky AppStream's `unixODBC-2.3.12-2.el9_8.x86_64.rpm`, SHA-256 `21e95420098f6eda0b62337d7b8e95964775cd6df17d4be56fbc84f70212a1cd`. RPM verified the Rocky release-key signature and payload digest in a temporary database before the shared library was read. The loader resolved its libltdl dependency from the OCI image. A deployable build still needs a target-compatible ELF interpreter and libraries. The next experiment exercised the IBM driver. Network authentication and Db2 semantics require the isolated target trial below. [Rocky AppStream package](https://dl.rockylinux.org/pub/rocky/9.9/AppStream/x86_64/os/Packages/u/unixODBC-2.3.12-2.el9_8.x86_64.rpm)
 
 ### IBM client load and disconnected connection trial
 
@@ -51,29 +51,10 @@ In the same isolated Rocky userspace, IBM's 64-bit Linux ODBC/CLI archive for v1
 | Db2 IMPORT | This utility performs inserts and can commit groups of rows. Compare utility messages, rejected counts and the contents of a private staging generation before considering publication. It also introduces a conversion step from the upstream format. [Import locking and commits](https://www.ibm.com/docs/en/db2/12.1.x?topic=import-table-locking-during) |
 | Db2 LOAD | Direct page loading changes logging and recovery behavior. IBM documents implicit commits and row-level rejections for CLI LOAD. Test privileges, integrity checking, interruption and recovery on an isolated database before considering it. [Load overview](https://www.ibm.com/docs/en/db2/12.1.x?topic=utility-load-overview) · [CLI LOAD](https://www.ibm.com/docs/en/db2/11.1.0?topic=data-importing-cli-load) |
 
-## Target verification
+## Operator setup for CHADDRT
 
-The VM answered SSH at the instructed address with strict known-host verification. Unattended authentication for `bbwuser` was denied. No remote commands ran. The development host had neither `db2` nor `db2cli` on PATH. The VM release, IBM driver/server edition and fix packs, isolated database endpoint and database role remain unverified.
+Follow the [discovery, provisioning and probe commands](../operator-setup.md#ibm-db2-test-database).
 
-1. Provide working existing project SSH access or have the VM operator run the following read-only inventory. Report missing commands separately. A local client version from `db2level` identifies that installation. Obtain the server version from the project database administrator or connection metadata.
+**Verification performed here.** The locked Rust probe compiled in release mode. Rust formatting, strict all-target Clippy, and the driver-manager test passed. In a network-isolated Rocky 9.9 userspace, the exact launcher and release probe loaded IBM CLI 12.1.2, validated the private XML profile (TLS, certificate and hostname validation) and returned SQLSTATE 08001, native -30081, against unreachable loopback port 9. No server authenticated or executed SQL. The provisioning SQL has been checked against IBM's LUW documentation and awaits execution on the discovered target version.
 
-   ```sh
-   cat /etc/os-release
-   uname -m
-   getconf GNU_LIBC_VERSION
-   rpm -q unixODBC
-   command -v db2level && db2level
-   command -v db2cli
-   ```
-
-2. Match the precise edition, fix pack, architecture and client component to IBM's platform report. Record the listed OS and any restrictions. A successful runtime test and IBM support status are separate findings. Provide a project-only DSN, server certificate trust configuration and a least-privilege role for an isolated test database. Keep credentials out of arguments, logs and Git. [IBM platform reports](https://www.ibm.com/support/pages/node/612045) · [IBM CLI connectivity](https://www.ibm.com/docs/en/db2/12.1.x?topic=systems-testing-cli-connectivity-database)
-3. In that database, record negotiated driver and DBMS versions, database identity and a read-only round trip with a bound parameter. Test Unicode, a literal apostrophe, NULL, an empty string, a truncated output buffer and a failed login. Use only synthetic inputs and record redacted diagnostics.
-4. In project-owned staging tables, compare single-row inserts and arrays at a fixed row count. Record committed counts, elapsed time, memory, truncation warnings and SQLSTATE. Use a duplicate inside a batch, an explicit rollback, an interrupt between batches and concurrent readers. Check committed contents from a second connection, including survival of the previous published generation. Keep all schema, publication and bulk-loader decisions provisional until these observations exist.
-
-### Run the read-only target trial
-
-From `research/db2`, run `cargo run --locked --example read_only` on the isolated target after the operator provisions an IBM CLI DSN with verified server certificate settings. Supply `SWISSADDRESS_TEST_DSN`, the expected actual database name in `SWISSADDRESS_TEST_SERVER`, and the dedicated least-privilege role via `SWISSADDRESS_TEST_USER` and `SWISSADDRESS_TEST_PASSWORD` in the probe's process environment. Use the site's existing secret provisioner or private session with history and shell tracing disabled. Keep credentials out of command arguments and checked-in files.
-
-The probe verifies the DBMS name and the `CURRENT SERVER` value, then binds synthetic accented text containing an apostrophe, an empty string and NULL. It requires exactly one complete expected result for each query. Login and statements request five-second timeouts. The program performs read-only scalar queries and emits a success message only after all checks pass. IBM documents the server identity register and typed parameter-marker syntax. [CURRENT SERVER](https://www.ibm.com/docs/en/db2/11.5.x?topic=statements-connect-type-1) · [Typed parameter markers](https://www.ibm.com/docs/en/db2/11.5.x?topic=ess-providing-variable-input-dynamically-executed-sql-statements-by-using-parameter-markers)
-
-The example compiled and passed strict Clippy locally. A missing configuration failed before allocating an ODBC environment. An empty, isolated driver-manager configuration failed with SQLSTATE IM002 and empty stdout. Successful IBM connectivity and those SQL results still require the dedicated target.
+**Next live experiment.** Record the successful read-only run in issue #14. Then have the DBA create one project-owned test schema and staging table under a separate migration principal. Give the test writer only the needed table privileges. Compare a bound single-row insert with a bounded parameter array, inject a duplicate inside a batch, and verify the exact SQLSTATE, committed rows and rolled-back rows from a second session. Interrupt a writer between batches and reopen the connection before checking the previous published generation and retry idempotency. These real-server results gate migration execution, bulk ingestion, commit/rollback, error mapping and recovery claims.
