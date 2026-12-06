@@ -41,6 +41,19 @@ The import writer uses `BEGIN_IMPORT` to capture the previous edition. Per-kind 
 
 The publisher checks the manifest/header, row count, gapless unique source positions, business codes, municipality/locality/street/building dependencies, office postcodes and routing alignment. Source entity and alias identities have unique edition-scoped keys. Documented exceptions have per-attempt counts in `CHADDR.AUDIT`. The insert utility uses logged transactions and separately verifies row counts, source checksums and publication status.
 
+## Refresh optimizer statistics
+
+Each new import runs online `RUNSTATS` on R00 through R08 and their indexes after bulk insertion and before validation/publication. A failure fails that attempt and preserves the previous published edition. Replay of an already published archive skips the load. The owner can repeat this maintenance after an interruption. From Rocky, using the project admin login:
+
+```bash
+sudo -n -Hu chaddrw /usr/bin/sudo -n -u chaddrm -- /opt/swiss-address/libexec/refresh-stats.py CHADDRT
+sudo -n -Hu chaddrw /usr/bin/sudo -n -u chaddrm -- /opt/swiss-address/libexec/refresh-stats.py CHADDR
+```
+
+Each command reports nine refreshed tables. Deployment installs the root-owned executable and a validated sudoers rule permitting exactly those two invocations as the migration owner. The helper verifies the connected database and identity, serializes refreshes by database, and bounds its lock and execution times. The writer retains its limited Db2 grants.
+
+On the first production import R06/R08 cardinalities were unknown. The exact-address query read about two million rows per call. With the same postcode, sample and four concurrent clients, 32 exact validations measured 12,135 ms p95 before refreshing and 86 ms p95 afterward.
+
 ## Test on CHADDRT
 
 `db/test-live.py` is a real database integration test. Run the publication test before importing an original delivery on CHADDRT. It intentionally publishes a small synthetic edition with two building identities sharing one address. Each execution leaves its explicitly labeled attempts available for inspection. It requires the repository layout including `research/discovery/dictionary.tsv` and `research/discovery/fixtures/sorting.utf8`. The transaction test also needs the Rocky-compatible `transaction_writer` binary built with the locked `research/db2` Cargo manifest, plus the project's deployed unixODBC environment.

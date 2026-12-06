@@ -11,6 +11,8 @@ trap 'rm -rf -- "$bundle"' EXIT
 mkdir -p "$bundle"/{bin,deploy,share,ingest,db/migrations}
 install -m755 "$inspector/bin/swiss-address" "$service/bin/"{swiss-address-service,import-control} "$bundle/bin"
 install -m644 deploy/{odbc.ini,runtime.env,swiss-address.service} "$bundle/deploy"
+install -m644 deploy/swiss-address-runstats.sudoers "$bundle/deploy"
+install -m755 db/refresh-stats.py "$bundle/db"
 install -m644 research/discovery/dictionary.tsv "$bundle/share"
 install -m755 ingest/{import,test_interruption,verify_edition}.py "$bundle/ingest"
 install -m755 db/{migrate,provision}.sh "$bundle/db"
@@ -53,6 +55,37 @@ else
     test ! -e "$base/current" && test ! -L "$base/current"
     test ! -e /etc/systemd/system/swiss-address.service
 fi
+# The only delegated operation has a fixed, root-owned executable and two exact targets.
+# Validate collisions and both staged files before allowing the writer to execute it.
+(
+    helper_dir="$base/libexec"
+    helper="$helper_dir/refresh-stats.py"
+    policy=/etc/sudoers.d/swiss-address-runstats
+    [[ $(stat -c '%u:%g:%a' "$base") == 0:0:755 ]]
+    [[ ! -L $helper_dir && ! -L $helper && ! -L $policy ]]
+    if [[ -d $helper_dir ]]; then
+        [[ $(stat -c '%u:%g:%a' "$helper_dir") == 0:0:755 ]]
+    else
+        install -d -m0755 -o root -g root "$helper_dir"
+    fi
+    if [[ -e $helper ]]; then
+        [[ -f $helper && $(stat -c '%u:%g:%a' "$helper") == 0:0:755 ]]
+        cmp -s db/refresh-stats.py "$helper" ||
+            { [[ -n $old ]] && cmp -s "$base/$old/db/refresh-stats.py" "$helper"; }
+    fi
+    if [[ -e $policy ]]; then
+        [[ -f $policy && $(stat -c '%u:%g:%a' "$policy") == 0:0:440 ]]
+        cmp -s deploy/swiss-address-runstats.sudoers "$policy"
+    fi
+    helper_tmp=$(mktemp "$helper_dir/.refresh-stats.XXXXXXXX")
+    trap 'rm -f -- "$helper_tmp" "${policy_tmp:-}"' EXIT
+    policy_tmp=$(mktemp /etc/sudoers.d/.swiss-address-runstats.XXXXXXXX)
+    install -m0755 -o root -g root db/refresh-stats.py "$helper_tmp"
+    install -m0440 -o root -g root deploy/swiss-address-runstats.sudoers "$policy_tmp"
+    /usr/sbin/visudo -cf "$policy_tmp"
+    mv -Tf "$helper_tmp" "$helper"
+    mv -Tf "$policy_tmp" "$policy"
+)
 install -d -m0755 /etc/swiss-address
 install -m0644 deploy/{runtime.env,odbc.ini} /etc/swiss-address/
 install -m0644 deploy/swiss-address.service /etc/systemd/system/swiss-address.service

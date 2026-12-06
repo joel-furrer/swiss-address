@@ -1,0 +1,1 @@
+chaddrw ALL=(chaddrm) NOPASSWD: NOSETENV: /opt/swiss-address/libexec/refresh-stats.py CHADDR, /opt/swiss-address/libexec/refresh-stats.py CHADDRT

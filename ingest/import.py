@@ -121,6 +121,17 @@ def confirm_partition(work, tag):
         raise ImportFailure(f"SQL27981W partition-state verification failed for R{tag}")
 
 
+def refresh_stats(database, work):
+    # The fixed, root-owned helper runs as the table owner. Its two allowed
+    # command lines contain no source data, paths, SQL or user-selected tables.
+    command = ["/usr/bin/sudo", "-n", "-u", "chaddrm", "--",
+               "/opt/swiss-address/libexec/refresh-stats.py", database]
+    with (work / "stats.log").open("xb") as log:
+        result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=600)
+    if result.returncode:
+        raise ImportFailure(f"optimizer statistics failed with exit {result.returncode} in stats.log")
+
+
 def ingest(database, archive, work, dictionary):
     stage = work / "stage"
     with (work / "stage.log").open("xb") as log:
@@ -169,6 +180,7 @@ def ingest(database, archive, work, dictionary):
                     confirm_partition(work, tag)
                 print(f"R{tag} committed={expected} seconds={time.monotonic()-started:.2f}", flush=True)
             payload.unlink()  # Only the private derivative created above.
+        refresh_stats(database, work)
         control(database, "publish", attempt)
         if control(database, "state", attempt) != "PUBLISHED":
             raise ImportFailure("database did not confirm publication")

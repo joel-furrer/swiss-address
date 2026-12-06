@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("ingestion", Path(__file__).with_name("import.py"))
 ingestion = importlib.util.module_from_spec(spec)
@@ -29,6 +30,15 @@ class ImportChecks(unittest.TestCase):
             log.write_text("Number of rows read = 5\n")
             with self.assertRaises(ingestion.ImportFailure):
                 ingestion.check_summary(log, msg, 5)
+
+    def test_statistics_failure_is_reported_before_publication(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(ingestion.subprocess, "run") as execute:
+                execute.return_value.returncode = 4
+                with self.assertRaisesRegex(ingestion.ImportFailure, "statistics failed"):
+                    ingestion.refresh_stats("CHADDRT", Path(directory))
+                self.assertEqual(execute.call_args.args[0], ["/usr/bin/sudo", "-n", "-u", "chaddrm", "--",
+                    "/opt/swiss-address/libexec/refresh-stats.py", "CHADDRT"])
 
     def test_prefix_preserves_exact_del_and_hashes_before_use(self):
         with tempfile.TemporaryDirectory() as directory:
