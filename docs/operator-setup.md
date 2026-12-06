@@ -7,7 +7,7 @@ Start in the active project checkout. The runner and database use separate machi
 
 ## Forgejo runner
 
-Use Bash. The control workstation needs Git, curl and jq. If jq is missing, enter `nix shell --no-update-lock-file --inputs-from . nixpkgs#jq` from the project checkout. The existing guest deployment must supply an installed NixOS baseline, its hardware configuration, 2 vCPUs, 6 GiB RAM, a 40 GiB capped disk, its own store and a clean recovery snapshot. The hypervisor/network operator must supply the dedicated interface, default-deny IPv4/IPv6 rules, a guest-reachable Forgejo HTTPS relay and filtered dependency gateway described in the [pilot acceptance tests](proposals/runner.md#hosted-pilot-acceptance). These site values and a deployed online guest have not been established in this checkout. The workstation API below is loopback-only. The guest uses the TLS relay.
+Use Bash. The control workstation needs Git, curl and jq. If jq is missing, enter `nix shell --no-update-lock-file --inputs-from . nixpkgs#jq` from the project checkout. For the external-guest option, the deployment must supply an installed NixOS baseline, its hardware configuration, 2 vCPUs, 6 GiB RAM, a 40 GiB capped disk, its own store and a clean recovery snapshot. The hypervisor/network operator must supply the dedicated interface, default-deny IPv4/IPv6 rules, a guest-reachable Forgejo HTTPS relay and filtered dependency gateway described in the [pilot acceptance tests](proposals/runner.md#hosted-pilot-acceptance). For workstation Forgejo, the [local QEMU option](#local-qemu-on-the-nixos-workstation) needs no external VM or routing changes. The workstation API below is loopback-only. The guest uses the TLS relay.
 
 ### 1. Register once on the control workstation — repository administrator
 
@@ -133,6 +133,63 @@ admin "$api/actions/runs/$run" | jq -e --arg h "$reviewed_head" --arg b "$review
 ```
 
 Check the run log shows `Checking <base>..<head>`, the actual status and diagnostics. The repository runner should advertise only `swissaddress-nix-x86_64`. Use a current PR for hosted acceptance if the original candidate has already merged.
+
+### Local QEMU on the NixOS workstation
+
+For a project-only pilot using the workstation's loopback Forgejo, the [QEMU VM](../infra/runner/local-vm.nix) and [nginx configuration](../infra/runner/relay.conf) provide an alternative to provisioning an external guest and dependency gateway in steps 2–3. Complete repository registration in step 1. Use the following commands as the **ordinary workstation user**. They need a running user systemd manager. All guest and proxy settings apply only to this project.
+
+The guest has its own store image, a capped 16 GiB writable disk and zero shared filesystems. Static networking has no default route. QEMU restricted networking exposes a single guest port through a fixed `socat` forward to a loopback TLS listener. The listener permits anonymous Git reads for SwissAddress and the stock runner RPCs. Builds use locally realized locked inputs. Refresh the seed manifest and VM when a dependency changes.
+
+```bash
+set -euo pipefail
+set +x
+umask 077
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/swiss-address-runner"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/swiss-address-runner"
+run_dir="$XDG_RUNTIME_DIR/swiss-address-runner"
+install -d -m 0700 "$cfg" "$state" "$run_dir"
+test "$(findmnt -nro FSTYPE -T "$run_dir")" = tmpfs
+# Once per deployment. Keep the key local and the registered UUID in the project configuration.
+if ! test -e "$cfg/issuer.pem" && ! test -e "$cfg/key.pem"; then
+    openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+        -subj /CN=forgejo.swiss-address.invalid -addext subjectAltName=DNS:forgejo.swiss-address.invalid \
+        -keyout "$cfg/key.pem" -out "$cfg/issuer.pem"
+fi
+read -rp 'Registered repository runner UUID: ' uuid
+printf '%s\n' "$uuid" > "$cfg/uuid"
+# Run the locked checks on the local revisions first. Include any pending PR revision to be tested.
+python3 -B infra/runner/seed.py origin/main HEAD > "$state/inputs.json"
+args=(--impure --file infra/runner/local-vm.nix --argstr runnerUuid "$uuid"
+      --arg publicCaFile "$cfg/issuer.pem" --arg seedManifest "$state/inputs.json"
+      --arg softwareEmulation true)
+image=$(nix build --no-link --print-out-paths "${args[@]}" image)
+digest=$(nix shell --no-update-lock-file --inputs-from . nixpkgs#skopeo -c \
+    skopeo --tmpdir "$state" inspect --format '{{.Digest}}' docker-archive:"$image")
+nix build --out-link "$state/vm" "${args[@]}" --argstr launcherDigest "$digest" vm
+nix build --no-update-lock-file --inputs-from . --out-link "$state/nginx" nixpkgs#nginx
+install -m 0600 infra/runner/relay.conf "$cfg/relay.conf"
+```
+
+For each clean start, provision the registration token into tmpfs. Stop any earlier instance of the same registration before starting this pair. Use the existing registration response in step 1 or enter its token at the hidden prompt. Keep its trusted original in the operator's existing secret store. The only secret passed on the QEMU command line is a file **path**. The guest kernel restricts the firmware data to guest root, which places the token on guest tmpfs before activation.
+
+```bash
+install -m 0600 "$cfg/issuer.pem" "$cfg/key.pem" "$cfg/relay.conf" "$run_dir/"
+read -rsp 'Repository runner token: ' runner_token
+echo
+test -n "$runner_token"
+printf '%s' "$runner_token" > "$run_dir/token"
+unset runner_token
+"$state/nginx/bin/nginx" -t -p "$run_dir/" -c relay.conf -e "$run_dir/error.log"
+systemd-run --user --collect --unit=swiss-address-relay \
+    "$state/nginx/bin/nginx" -p "$run_dir/" -c relay.conf -e "$run_dir/error.log" -g 'daemon off;'
+systemd-run --user --collect --unit=swiss-address-vm \
+    --property="WorkingDirectory=$state" --property=CPUQuota=200% --property=MemoryMax=9G \
+    --setenv="QEMU_OPTS=-fw_cfg name=opt/swiss-address-token,file=$run_dir/token" \
+    "$state/vm/bin/run-swiss-address-runner-vm"
+systemctl --user status swiss-address-vm swiss-address-relay --no-pager
+```
+
+Expect an online repository runner with its sole project label, then check the hosted SHA using step 3. For shutdown, wait for the active run to finish and use `systemctl --user stop swiss-address-vm swiss-address-relay`. The configuration, capped VM disk and Nix GC roots survive reboot. The two transient services and tmpfs credentials last for the user-manager session. Repeat the clean-start block after reboot. Inspect the previous guest before resuming after an unclean shutdown. A VM without access to KVM can use the software-emulation setting shown above.
 
 ### 4. Require the observed passing context — repository administrator
 

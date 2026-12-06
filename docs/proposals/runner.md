@@ -1,6 +1,6 @@
 # SwissAddress Actions runner decision
 
-**Pilot one dedicated x86_64 NixOS VM.** The owner approved this design. The [guest module, immutable launcher, workflow and activation steps](../../infra/runner/README.md) implement the local pilot. M00.5 still requires hosted evidence. The owner confirmed there is no runner. The local server reports Forgejo 15.0.7; the project pin supplies Forgejo Runner 12.13.2. The API currently reports `private: false` and anonymous Git ref discovery returned HTTP 200. Design for private checkout as well. [Issue #9](http://localhost:3000/joel/swiss-address/issues/9)
+**Pilot one dedicated x86_64 NixOS VM.** The owner approved this design. The [guest module, immutable launcher, workflow and activation steps](../../infra/runner/README.md) implement the local pilot. Repository runner 1 processed the [verified main push](http://localhost:3000/joel/swiss-address/actions/runs/5) on the isolated guest. The M00.5 issue tracks protection and drill evidence. The local server reports Forgejo 15.0.7; the project pin supplies Forgejo Runner 12.13.2. The API currently reports `private: false` and anonymous Git ref discovery returned HTTP 200. Design for private checkout as well. [Issue #9](http://localhost:3000/joel/swiss-address/issues/9)
 
 ## What each architecture buys
 
