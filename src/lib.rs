@@ -4,6 +4,7 @@ pub mod domain;
 pub mod observations;
 pub mod record;
 pub mod schema;
+pub mod stage;
 
 use schema::{SchemaError, SortingSchema};
 
@@ -64,6 +65,12 @@ pub enum InspectError {
     Schema(#[from] SchemaError),
     #[error("record {record}: could not read input: {source}")]
     Read {
+        record: u64,
+        #[source]
+        source: io::Error,
+    },
+    #[error("record {record}: could not stage output: {source}")]
+    Stage {
         record: u64,
         #[source]
         source: io::Error,
@@ -253,6 +260,13 @@ impl<R: BufRead> SortingReader<R> {
 
 /// Inspect exactly one uncompressed sorting-directory member through EOF.
 pub fn inspect(input: impl BufRead) -> Result<Inspection, InspectError> {
+    inspect_rows(input, &mut |_| Ok(()))
+}
+
+fn inspect_rows(
+    input: impl BufRead,
+    visit: &mut impl FnMut(&DirectoryRecord<'_>) -> io::Result<()>,
+) -> Result<Inspection, InspectError> {
     let mut reader = SortingReader::new(input)?;
     let mut report = Inspection {
         effective_date: String::new(),
@@ -262,6 +276,10 @@ pub fn inspect(input: impl BufRead) -> Result<Inspection, InspectError> {
     };
     while let Some(row) = reader.next_record()? {
         report.counts[row.kind() as usize] += 1;
+        visit(&row).map_err(|source| InspectError::Stage {
+            record: report.total(),
+            source,
+        })?;
         report.observations.observe(row.projection());
         if let RecordProjection::Header(header) = row.projection() {
             report.effective_date = header.effective_date.as_str().to_owned();
