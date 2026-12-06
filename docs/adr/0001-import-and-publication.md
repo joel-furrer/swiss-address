@@ -1,6 +1,6 @@
 # ADR 0001 — Process deliveries in a modular Rust application
 
-Accepted for input inspection and the logical design. [ADR 0002](0002-db2-delivery.md) records the subsequently implemented Db2 and service decisions. Database realization depends on the isolated IBM Db2 pilot in issue #14. Implements the design for REQ-0001 through REQ-0007.
+Accepted for input inspection and the logical design. [ADR 0002](0002-db2-delivery.md) records the subsequently implemented Db2 and service decisions. The database pilot in issue #14 subsequently verified the storage design. Implements the design for REQ-0001 through REQ-0007.
 
 ## Input boundary
 

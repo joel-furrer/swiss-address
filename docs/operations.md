@@ -1,0 +1,58 @@
+# Operating the Rocky service
+
+The workstation builds the binaries. The Rocky VM stores the database and runs the service. All commands below use the project SSH aliases with verified host keys and no agent forwarding. Use the ordinary account for the tunnel. The named administrative actions require project VM sudo. [Tunnel and API quick start](../README.md#use-the-deployed-directory) · [Initial database setup](../db/README.md) · [Runner activation and status checks](operator-setup.md)
+
+## Inspect the running release
+
+Run these read-only commands in a Rocky Bash session. Unit metadata, the release link and both HTTP checks together identify the software, reader and data currently in use.
+
+```bash
+systemctl is-enabled swiss-address.service
+systemctl show swiss-address.service -p ActiveState -p User -p MainPID -p MemoryMax
+readlink /opt/swiss-address/current
+curl -fsS http://127.0.0.1:8786/api/v1/ready
+curl -fsS http://127.0.0.1:8786/api/v1/edition
+```
+
+The normal state is enabled and active under `chaddrr`. Readiness reports `ready` and `published` separately. A reachable empty database can be ready for its first import. The edition response identifies the published archive by digest. Directory requests can pin that identifier.
+
+## Start, stop and update
+
+On Rocky, an administrator can start or stop just the project service with `sudo -n systemctl start swiss-address.service` or `sudo -n systemctl stop swiss-address.service`. Connections stop while the service is down. Inspect recent messages with `sudo -n journalctl -u swiss-address.service -b -n 30 --no-pager`. Rerun the readiness and edition checks after a restart.
+
+On the workstation, run `bash deploy/install.sh` from the reviewed checkout in the pinned development environment. The installer builds the Rocky artifacts and transfers a manifest and files into a private temporary directory. On the verified VM it compares checksums, installs the unit and fixed maintenance policy, switches `/opt/swiss-address/current`, restarts and probes CHADDR. Previous releases remain under `/opt/swiss-address/releases`. On restart/readiness failure the installer restores the previous link, configuration and unit when available. Inspect the journal and published digest before accepting any rollout. Schema and dataset changes have separate lifecycles. Redeploy a previously verified compatible Git revision to revert application behavior. [Installer](../deploy/install.sh) · [Unit](../deploy/swiss-address.service) · [ODBC DSNs](../deploy/odbc.ini)
+
+## Diagnose a failed lookup
+
+| Observation | Check |
+| --- | --- |
+| Browser cannot connect | Keep the SSH tunnel open. Check for a local port conflict, verified SSH host key and an active service on Rocky loopback. |
+| Ready, no publication | Inspect the target database and the private receipt of the last import. A failed attempt leaves the current pointer alone. |
+| A suggestion disappears after editing a parent | The child ID belongs to its earlier parent. Select the new locality or street and choose a child from its options. |
+| HTTP 400 or 404 | Inspect the fields, parent identifiers and requested edition. Load the edition endpoint to start a fresh chain. |
+| HTTP 503 | Check target DSN, reader identity, IBM driver and database availability. Check connection pressure and retry later. Eight database operations can run concurrently. |
+| Exact lookups suddenly take seconds | Inspect cardinalities and the actual plan for this edition. Refresh only the project statistics using the owner helper in the Db2 runbook. |
+| A process stopped during import | Retain its private directory. Follow the receipt-based recovery command, then replay the original archive. |
+
+Keep utility output private. It may contain source values. The deployed system authenticates ODBC through the local OS account, with the environment in `/etc/swiss-address/runtime.env`. The browser cannot access a writer identity. [Database runbook](../db/README.md) · [Attempt recovery](../ingest/README.md)
+
+## Backup and disaster recovery
+
+Retain the immutable source ZIP, independent checksums, source permission records, release manifest, migrations and private import receipts. An import replay reconstructs a directory from source. It does not reconstruct the original attempt history. The latter requires a database backup. Keep a protected copy on a separately managed volume for protection against VM or disk loss.
+
+On this VM both CHADDRT log archive methods were OFF. A successful offline backup of **CHADDRT** on 2026-12-06 produced a 782 MiB image with timestamp `20261206185102`. `db2ckbkp` read the image and reported successful verification. This backup was made during an idle test interval. The production service stayed online. The following commands run in a Bash login environment as the instance owner on the approved Rocky VM. Schedule a test maintenance interval, check free space and active connections first, and let a busy database refuse the operation. Preserve existing connections.
+
+```bash
+set -eu
+test "$(hostname -s)" = BBW141VB01
+test "$(id -un)" = db2inst1
+df -h /data/dbstorage/swiss-address
+umask 077
+backup=$(mktemp -d /data/dbstorage/swiss-address/backup-CHADDRT.XXXXXXXX)
+db2 "BACKUP DATABASE CHADDRT TO $backup"
+image=("$backup"/CHADDRT.*)
+test "${#image[@]}" -eq 1
+db2ckbkp "${image[0]}"
+```
+
+The recorded check verified the image format and contents at the backup location. A physical restore to replacement storage and an off-VM backup copy have not been exercised. For a disaster drill, use a separately authorized, isolated replacement instance, verify the saved image, restore there, check the edition digest and counts, reapply migration checksum checks and run the reader acceptance before switching traffic. Overwriting a live database would destroy its current state. The tested recovery for interrupted imports is independent of physical disaster recovery. [Interruption and replay](../ingest/README.md) · [Verification evidence](acceptance.md)

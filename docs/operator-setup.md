@@ -1,5 +1,7 @@
 # Operator setup
 
+For normal application operation, release health, backups and troubleshooting, use the [Rocky service runbook](operations.md). This guide covers CI activation and initial database access.
+
 Start in the active project checkout. The runner and database use separate machines and credentials. Either sequence can be completed first.
 
 - [Forgejo and NixOS](#forgejo-runner) — register the guest, activate the pinned module, verify isolation, start automatic CI, require its status and demonstrate failure and correction on a disposable PR.
