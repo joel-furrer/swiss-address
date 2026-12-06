@@ -4,7 +4,7 @@ use serde::Serialize;
 use crate::{ApiError, Filters};
 
 /// These queries select fixed-width source columns. A truncation is a server fault.
-fn query<const N: usize>(
+pub(crate) fn query<const N: usize>(
     db: &Connection<'_>,
     statement: &str,
     parameters: &[String],
@@ -55,7 +55,7 @@ pub struct Edition {
     pub code: String,
     pub records: u64,
     #[serde(skip)]
-    attempt: String,
+    pub(crate) attempt: String,
 }
 
 pub fn edition(db: &Connection<'_>, digest: Option<&str>) -> Result<Edition, ApiError> {
@@ -84,7 +84,7 @@ pub fn edition(db: &Connection<'_>, digest: Option<&str>) -> Result<Edition, Api
     })
 }
 
-fn prefix(value: &str) -> String {
+pub(crate) fn prefix(value: &str) -> String {
     let mut pattern = String::new();
     for c in value.chars() {
         if matches!(c, '%' | '_' | '!') {
@@ -174,7 +174,10 @@ pub fn lookup(db: &Connection<'_>, f: &Filters, exact: bool) -> Result<Matches, 
         args.push(f.house.clone());
     }
     sql.push_str(" ORDER BY l.POSTLEITZAHL,l.K_ONRP,s.STRBEZL,s.K_STRID,b.K_HAUSKEY FETCH FIRST 21 ROWS ONLY");
-    let mut rows = query::<6>(db, &sql, &args, 21)?;
+    Ok(matches(edition, query(db, &sql, &args, 21)?))
+}
+
+pub(crate) fn matches(edition: Edition, mut rows: Vec<[String; 6]>) -> Matches {
     let truncated = rows.len() > 20;
     let outcome = match rows.len() {
         0 => "none",
@@ -193,12 +196,12 @@ pub fn lookup(db: &Connection<'_>, f: &Filters, exact: bool) -> Result<Matches, 
             canton,
         })
         .collect();
-    Ok(Matches {
+    Matches {
         edition,
         outcome,
         truncated,
         addresses,
-    })
+    }
 }
 
 #[derive(Serialize)]
