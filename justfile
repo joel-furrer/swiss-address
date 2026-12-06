@@ -35,4 +35,10 @@ ci: check
 
 # Measure the application with LLVM tools matched to the pinned Rust compiler.
 coverage:
-    nix shell --no-update-lock-file --inputs-from . nixpkgs#cargo-llvm-cov nixpkgs#llvmPackages_21.llvm -c bash -ec 'export LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)"; cargo llvm-cov --locked --all-targets --summary-only'
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(mktemp)
+    trap 'rm -f "$out"' EXIT
+    nix shell --no-update-lock-file --inputs-from . nixpkgs#cargo-llvm-cov nixpkgs#llvmPackages_21.llvm nixpkgs#python3 -c bash -ec 'export LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)"; cargo llvm-cov --locked --all-targets --lcov --output-path "$1"
+        cargo llvm-cov report --summary-only
+        python3 scripts/coverage-lines.py < "$1"' _ "$out"
