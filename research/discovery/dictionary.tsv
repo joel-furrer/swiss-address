@@ -1,0 +1,75 @@
+tag	field	type	required	meaning
+00	REC_ART	V2	yes	Record discriminator
+00	VDAT	D8	yes	Edition effective date, published as NUMBER(8)
+00	ZCODE	N6	yes	Publisher's random edition code
+01	REC_ART	V2	yes	Record discriminator
+01	ONRP	N10	yes	Postal locality identifier, primary key
+01	BFSNR	N10	yes	Municipality identifier
+01	PLZ_TYP	N2	yes	Postal-code category (10, 20, 30, 40, 80)
+01	POSTLEITZAHL	N4	yes	Four-digit public postal code (1000–9999)
+01	PLZ_ZZ	V2	yes	Supplement distinguishing postal localities sharing a code
+01	GPLZ	N4	yes	Base postal code
+01	ORTBEZ18	V18	yes	Official short locality name
+01	ORTBEZ27	V27	yes	Official long locality name
+01	KANTON	V2	yes	Territorial code (guide appendix includes FL and DE)
+01	SPRACHCODE	N2	yes	Majority language (1 German, 2 French, 3 Italian, 4 Romansh)
+01	SPRACHCODE_ABW	N2	no	Additional locality language
+01	BRIEFZ_DURCH	N10	no	Postal locality identifier of predominant delivery office
+01	GILT_AB_DAT	D8	yes	Locality effective date
+01	PLZ_BRIEFZUST	N6	yes	Six-digit delivery office postal code
+01	PLZ_COFF	V1	no	Official status of addresses for postal types 10 and 20 (J or N)
+02	REC_ART	V2	yes	Record discriminator
+02	ONRP	N10	yes	Parent postal locality identifier
+02	LAUFNUMMER	N6	yes	Alternative-name sequence within the locality (1–999)
+02	BEZTYP	N1	yes	Alternative locality designation type
+02	SPRACHCODE	N2	yes	Alternative locality name language
+02	ORTBEZ18	V18	yes	Short alternative locality name
+02	ORTBEZ27	V27	yes	Long alternative locality name
+03	REC_ART	V2	yes	Record discriminator
+03	BFSNR	N10	yes	Federal municipality identifier
+03	GEMEINDENAME	V30	yes	Official municipality name
+03	KANTON	V2	yes	Territorial code (guide appendix includes FL and DE)
+03	AGGLONR	N5	no	Agglomeration centre municipality identifier
+04	REC_ART	V2	yes	Record discriminator
+04	STRID	N13	yes	Official street or named-location identifier, primary key
+04	ONRP	N10	yes	Parent postal locality identifier
+04	STRBEZK	V35	yes	Short official street or location name
+04	STRBEZL	V60	yes	Long official street or location name
+04	STRBEZ2K	V35	yes	Short official name in reordered form
+04	STRBEZ2L	V60	yes	Long official name in reordered form
+04	STR_LOK_TYP	N2	yes	Location type (1 street, 2 named building)
+04	STRBEZ_SPC	N2	yes	Street name language
+04	STRBEZ_COFF	V1	yes	Official status of street name (J or N)
+04	STR_GANZFACH	V1	no	Entire-address PO box delivery flag for named buildings
+04	STR_FACH_ONRP	N10	no	PO box office locality identifier, zero may denote absence
+05	REC_ART	V2	yes	Record discriminator
+05	STRID_ALT	N13	yes	Alternative street name identifier, primary key
+05	STRID	N13	yes	Parent official street identifier
+05	STRTYP	N2	yes	Alternative street type (2 alternate, 3 translated, 4 historical)
+05	STRBEZAK	V35	yes	Short alternative street name
+05	STRBEZAL	V60	yes	Long alternative street name
+05	STRBEZA2K	V35	yes	Short alternative name in reordered form
+05	STRBEZA2L	V60	yes	Long alternative name in reordered form
+05	STR_LOK_TYP	N2	yes	Location type
+05	STRBEZ_SPC	N2	yes	Alternative street name language
+06	REC_ART	V2	yes	Record discriminator
+06	HAUSKEY	N13	yes	Address or entrance identifier, primary key
+06	STRID	N13	yes	Parent official street identifier
+06	HNR	N4	no	Numeric house or building insurance number
+06	HNRA	V6	no	Alphanumeric house number part
+06	HNR_COFF	V1	yes	Official status of house number (J or N)
+06	GANZFACH	V1	no	Entire-address PO box delivery flag (J or N)
+06	FACH_ONRP	N10	no	PO box office locality identifier, zero may denote absence
+07	REC_ART	V2	yes	Record discriminator
+07	HAUSKEY_ALT	N13	yes	Alternative building name identifier, primary key
+07	HAUSKEY	N13	yes	Parent address identifier
+07	GEB_BEZ_ALT	V25	yes	Additional building name
+07	GEBTYP	N4	yes	Address designation type (2 for alternate building name)
+08	REC_ART	V2	yes	Record discriminator
+08	HAUSKEY	N13	yes	Parent address identifier
+08	APLZ	N6	yes	Addressing postal code including supplement
+08	BBZ-PLZ	N6	yes	Postal code of delivery district or PO box office
+08	BOTENBEZ	N6	yes	Delivery district number
+08	ETAPPEN-NR	N3	yes	Stage within district
+08	LAUF-NR	N6	yes	Sequence within stage
+08	NDEPOT	V60	no	Reload depot

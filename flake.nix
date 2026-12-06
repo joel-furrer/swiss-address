@@ -32,6 +32,7 @@
           ;
       };
       formatting = (treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix).config.build;
+      application = import ./nix/application.nix { inherit pkgs; };
       rustTools = with pkgs; [
         rustc
         cargo
@@ -47,10 +48,34 @@
         ];
       };
 
-      packages.${system}.repository-hooks = quality.install;
+      packages.${system} = {
+        rocky-inspector = import ./nix/rocky-inspector.nix { inherit pkgs application; };
+        repository-hooks = quality.install;
+        repository-check = quality.gate;
+      };
+      apps.${system}.default = {
+        type = "app";
+        meta.description = "Inspect Swiss Post sorting-directory records";
+        program = "${application}/bin/swiss-address";
+      };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
+        inherit application;
+        discovery = pkgs.runCommand "swiss-address-discovery-tests" { } ''
+          ${pkgs.python3}/bin/python3 -B ${./research/discovery}/test_profile.py
+          touch "$out"
+        '';
         formatting = formatting.check self;
+        runner =
+          pkgs.runCommand "swiss-address-runner-tests"
+            {
+              nativeBuildInputs = [ pkgs.gitMinimal ];
+            }
+            ''
+              ${pkgs.python3}/bin/python3 -B ${./infra/runner}/test.py
+              ${pkgs.forgejo-runner}/bin/forgejo-runner validate --workflow --path ${./.forgejo/workflows/quality.yaml}
+              touch "$out"
+            '';
         repository = quality.test;
         toolchain = import ./nix/toolchain-check.nix { inherit pkgs rustTools; };
       };

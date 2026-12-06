@@ -38,13 +38,11 @@ Changes to these constraints require explicit user approval.
 
 Read the active milestone and authorized work package in STATUS.md.
 
-Do not implement production functionality during foundation, research or architecture phases.
-
-Do not advance to another milestone without approval.
+Within a user-authorized autonomous session, prioritize verified working software. Advance in dependency order as the evidence permits. Keep blocked acceptance criteria open and continue independently verifiable work in later milestones. Implement only components whose prerequisites are established. Outside that authorization, follow the approved milestone and work package.
 
 Keep work packages in Forgejo milestones. In each issue, link the binding instruction or specification and state what evidence will satisfy its acceptance criteria. Link the issue from the PR.
 
-Starting in M01, assign each approved functional requirement a stable `REQ-NNNN` identifier in the approved specification. Reference that identifier from affected issues and PRs. Retain it through revisions and never reassign a retired identifier. For a proposed change, record the current and proposed behavior, impact and user decision in the issue before updating the specification or implementing the change.
+Starting in M01, assign each approved functional requirement a stable `REQ-NNNN` identifier in the approved specification. Reference that identifier from affected issues and PRs. Retain it through revisions and never reassign a retired identifier. For a proposed change, record the current and proposed behavior, impact and decision (including delegated authority) in the issue before updating the specification or implementing the change.
 
 Use ADRs for significant architectural decisions.
 
@@ -89,7 +87,7 @@ Do not introduce placeholder implementations that report success without perform
 
 Do not hide incomplete functionality.
 
-Ask for clarification when a decision materially affects requirements, security, architecture, data integrity or irreversible operations.
+Use delegated authority for project decisions within the approved scope. Record significant decisions and their evidence. Defer work that needs unavailable privileges, credentials, or authorization. Always preserve the user’s safety boundaries.
 
 Routine reversible implementation details may be decided autonomously within the approved scope.
 
@@ -337,9 +335,9 @@ Do not rewrite shared history or force-push.
 
 Do not bypass hooks, CI or branch protection.
 
-Within an approved task, agents may branch, implement, verify, commit, push task branches, maintain the active issue and checkpoint, open PRs and address review findings. Merging into main always requires explicit user approval.
+Within an approved task, agents may branch, implement, verify, commit, push task branches, maintain the active issue and checkpoint, open PRs and address review findings. An explicit autonomous-session authorization covers merging reviewed PRs after verification, closing satisfied issues and advancing milestones. Otherwise obtain user approval for integration.
 
-Never push directly to a protected main branch. Repository settings, branch protection and runner installation or configuration require separate user approval.
+Never push directly to a protected main branch. Use only expressly authorized repository settings and project-specific runner configuration within existing permissions. Preserve required checks. Never expand credential scopes or perform privileged host changes unattended. Record exact operator steps when activation is blocked.
 
 ## 18. Code Review
 

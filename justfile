@@ -12,13 +12,14 @@ setup:
     nix build --no-update-lock-file --out-link "$hook_tools" .#repository-hooks
     "$hook_tools/bin/install-repository-hooks"
 
-# Format repository Nix files.
+# Format Nix and Rust sources.
 fmt:
     nix fmt --no-update-lock-file
+    cargo fmt --all
 
 # Exercise the Rust toolchain and repository gates in disposable fixtures.
 test:
-    nix build --no-update-lock-file --no-link .#checks.x86_64-linux.toolchain .#checks.x86_64-linux.repository
+    nix build --no-update-lock-file --no-link .#checks.x86_64-linux.toolchain .#checks.x86_64-linux.repository .#checks.x86_64-linux.application
 
 # Check the index for prohibited paths and scan staged changes for secrets.
 lint:
@@ -31,3 +32,13 @@ check: lint
 # Run the checks and audit all commits reachable from HEAD.
 ci: check
     repository-check history
+
+# Measure the application with LLVM tools matched to the pinned Rust compiler.
+coverage:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(mktemp)
+    trap 'rm -f "$out"' EXIT
+    nix shell --no-update-lock-file --inputs-from . nixpkgs#cargo-llvm-cov nixpkgs#llvmPackages_21.llvm nixpkgs#python3 -c bash -ec 'export LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)"; cargo llvm-cov --locked --all-targets --lcov --output-path "$1"
+        cargo llvm-cov report --summary-only
+        python3 scripts/coverage-lines.py < "$1"' _ "$out"
