@@ -317,7 +317,7 @@ Prefer version-controlled Ansible or equivalent declarative configuration for re
 
 Do not modify unrelated services, databases, users, network settings or firewall rules.
 
-Do not assume sudo privileges are available.
+The complete-project authorization covers reversible provisioning on the Rocky VM for CHADDRT (tests), CHADDR (published data), dedicated project identities, dependencies and the application service. Verify host keys, actual access, capacity and name collisions before changes. Use the ordinary SSH alias swiss-address-vm for unprivileged work and swiss-address-vm-admin for necessary project administration. DBBW001 through DBBW008 and DBBWPR2 are outside project scope. Personal host administration and credential expansion remain outside this authorization.
 
 ## 17. Git Workflow
 
