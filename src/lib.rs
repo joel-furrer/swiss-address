@@ -1,6 +1,7 @@
 //! Structural inspection of a Swiss Post sorting-directory member.
 pub mod archive;
 pub mod domain;
+pub mod observations;
 pub mod record;
 pub mod schema;
 
@@ -11,6 +12,7 @@ use std::fmt;
 use std::io::{self, BufRead, Read};
 
 use domain::DomainError;
+use observations::EditionObservations;
 use record::{DirectoryRecord, RecordProjection, parse_record};
 use thiserror::Error;
 
@@ -126,6 +128,7 @@ fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, RecordError> {
 pub struct Inspection {
     pub effective_date: String,
     pub edition_code: String,
+    pub observations: EditionObservations,
     counts: [u64; 9],
 }
 
@@ -147,7 +150,7 @@ impl fmt::Display for Inspection {
         for kind in RecordKind::ALL {
             writeln!(f, "{}={}", kind.tag(), self.count(kind))?;
         }
-        Ok(())
+        self.observations.fmt(f)
     }
 }
 
@@ -255,9 +258,11 @@ pub fn inspect(input: impl BufRead) -> Result<Inspection, InspectError> {
         effective_date: String::new(),
         edition_code: String::new(),
         counts: [0; 9],
+        observations: EditionObservations::default(),
     };
     while let Some(row) = reader.next_record()? {
         report.counts[row.kind() as usize] += 1;
+        report.observations.observe(row.projection());
         if let RecordProjection::Header(header) = row.projection() {
             report.effective_date = header.effective_date.as_str().to_owned();
             report.edition_code = header.edition_code.to_owned();
