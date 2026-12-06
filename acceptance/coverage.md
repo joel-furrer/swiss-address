@@ -91,4 +91,6 @@ nix shell --no-update-lock-file --inputs-from . nixpkgs#llvmPackages_21.llvm -c 
     python3 -B acceptance/native_coverage.py report "$bundle/coverage"
 ```
 
-The December 6 acceptance run covered 489 of 517 mapped production lines (94.58%) and all 34 mapped inline-test lines. It included live browser/API requests, rejected publication of a failed attempt, a repeated provenance registration and refusal of the reader identity at the writer entry point. Each report depends on the scenarios actually exercised.
+The original M06 acceptance run covered 489 of 517 mapped production lines (94.58%) and all 34 mapped inline-test lines. It included live browser/API requests, rejected publication of a failed attempt, a repeated provenance registration and refusal of the reader identity at the writer entry point. Each report depends on the scenarios actually exercised.
+
+For M07, run both the [guided API suite](cascade_api.py) with `--history` and the browser suite against the instrumented CHADDRT service before stopping it. The [release acceptance](../docs/acceptance.md#guided-directory-m07) records the measured production and inline-test totals.

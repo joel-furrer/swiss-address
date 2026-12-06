@@ -289,7 +289,7 @@ For an actual integration, audit the separate main push run at its published SHA
 
 The project runs on Rocky 9.8 with Db2 LUW 12.1.5.0, instance `db2inst1`. CHADDRT is the test database and CHADDR serves the deployed application. Connections on this VM use IBM's 64-bit ODBC driver `libdb2o.so` through unixODBC 2.3.12, a project-local DSN and local OS authentication. This installation needs no Db2 network password or listener change. The distinct Unix identities are `chaddrm` for migrations, `chaddrw` for import and `chaddrr` for reads. The same roles and database checks apply after a restart.
 
-From the active workstation checkout, `bash deploy/install.sh` builds the locked Rocky binaries, verifies the transferred release checksums and activates the project systemd unit. On the approved VM, the following commands check the target and re-verify migrations. First-time provisioning on this VM as its authorized administrator uses `sudo bash /opt/swiss-address/current/db/provision.sh CHADDRT` and the same command for CHADDR. The script checks the catalog, identities and capacity before creating project resources.
+For a fresh installation, stage the reviewed provisioning and migration scripts directly from the checkout and provision both project databases first. Then run `bash deploy/install.sh` on the workstation. The installer needs the reader identity and a connectable CHADDR database for its health check. On an existing deployment, the following commands verify the target and migrations. [Initial database commands](../db/README.md#apply-a-reviewed-release) · [Service operations](operations.md)
 
 ```bash
 ssh -o StrictHostKeyChecking=yes -o ForwardAgent=no swiss-address-vm-admin

@@ -1,6 +1,6 @@
 # Vortragsablauf für 18 Minuten
 
-Ein Bildschirm mit dem Browser, ein Terminal mit dem [Demoablauf](demo.md) und das Beziehungsbild aus dem [technischen Rundgang](technik.md) genügen. Die Zeitfenster sind Sprechzeiten. Die vier Minuten für die Live-Demo sind darin enthalten.
+Ein Bildschirm mit dem Browser, ein Terminal mit dem [Demoablauf](demo.md) und das [Beziehungsdiagramm der Datenbank](../architecture.md#db2-relationships) genügen. Die Zeitfenster sind Sprechzeiten. Die vier Minuten für die Live-Demo sind darin enthalten.
 
 | Zeit | Bild oder Handlung | Sprechhinweise |
 | --- | --- | --- |
