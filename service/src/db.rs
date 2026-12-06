@@ -4,7 +4,7 @@ use serde::Serialize;
 use crate::{ApiError, Filters};
 
 /// These queries select fixed-width source columns. A truncation is a server fault.
-fn query<const N: usize>(
+pub(crate) fn query<const N: usize>(
     db: &Connection<'_>,
     statement: &str,
     parameters: &[String],
@@ -55,7 +55,7 @@ pub struct Edition {
     pub code: String,
     pub records: u64,
     #[serde(skip)]
-    attempt: String,
+    pub(crate) attempt: String,
 }
 
 pub fn edition(db: &Connection<'_>, digest: Option<&str>) -> Result<Edition, ApiError> {
@@ -84,7 +84,7 @@ pub fn edition(db: &Connection<'_>, digest: Option<&str>) -> Result<Edition, Api
     })
 }
 
-fn prefix(value: &str) -> String {
+pub(crate) fn prefix(value: &str) -> String {
     let mut pattern = String::new();
     for c in value.chars() {
         if matches!(c, '%' | '_' | '!') {
@@ -134,9 +134,19 @@ pub struct Matches {
 pub fn lookup(db: &Connection<'_>, f: &Filters, exact: bool) -> Result<Matches, ApiError> {
     let edition = edition(db, f.version.as_deref())?;
     let mut sql = String::from(
-        "SELECT b.HAUSKEY,l.POSTLEITZAHL,l.ORTBEZ27,s.STRBEZL,COALESCE(b.HNR,'')||COALESCE(b.HNRA,''),l.KANTON FROM CHADDR.H01 l JOIN CHADDR.H04 s ON s.ATTEMPT_ID=l.ATTEMPT_ID AND s.K_ONRP=l.K_ONRP JOIN CHADDR.H06 b ON b.ATTEMPT_ID=s.ATTEMPT_ID AND b.K_STRID=s.K_STRID WHERE l.ATTEMPT_ID=CAST(? AS BIGINT)",
+        "SELECT b.HAUSKEY,l.POSTLEITZAHL,l.ORTBEZ27,s.STRBEZL,COALESCE(b.HNR,'')||COALESCE(b.HNRA,''),l.KANTON FROM CHADDR.H01 l JOIN CHADDR.H04 s ON s.ATTEMPT_ID=l.ATTEMPT_ID AND s.K_ONRP=l.K_ONRP JOIN LATERAL (SELECT b.HAUSKEY,b.K_HAUSKEY,b.HNR,b.HNRA FROM CHADDR.H06 b WHERE b.ATTEMPT_ID=s.ATTEMPT_ID AND b.K_STRID=s.K_STRID",
     );
-    let mut args = vec![edition.attempt.clone()];
+    let mut args = Vec::new();
+    // The global order groups each street before ordering by building ID. Filter
+    // the house first, then retain at most the global limit for each street.
+    if exact || !f.house.is_empty() {
+        sql.push_str(
+            " AND UPPER(COALESCE(b.HNR,'')||COALESCE(b.HNRA,''))=UPPER(CAST(? AS VARCHAR(96)))",
+        );
+        args.push(f.house.clone());
+    }
+    sql.push_str(" ORDER BY b.K_HAUSKEY FETCH FIRST 21 ROWS ONLY) b ON 1=1 WHERE l.ATTEMPT_ID=CAST(? AS BIGINT)");
+    args.push(edition.attempt.clone());
     if !f.postcode.is_empty() {
         sql.push_str(" AND l.POSTLEITZAHL=CAST(? AS VARCHAR(4))");
         args.push(f.postcode.clone());
@@ -167,14 +177,11 @@ pub fn lookup(db: &Connection<'_>, f: &Filters, exact: bool) -> Result<Matches, 
         };
         sql.push_str(&format!(" AND ({canonical} OR EXISTS (SELECT 1 FROM CHADDR.H05 a WHERE a.ATTEMPT_ID=s.ATTEMPT_ID AND a.K_STRID=s.K_STRID{eligible} AND {alias}))"));
     }
-    if exact || !f.house.is_empty() {
-        sql.push_str(
-            " AND UPPER(COALESCE(b.HNR,'')||COALESCE(b.HNRA,''))=UPPER(CAST(? AS VARCHAR(96)))",
-        );
-        args.push(f.house.clone());
-    }
     sql.push_str(" ORDER BY l.POSTLEITZAHL,l.K_ONRP,s.STRBEZL,s.K_STRID,b.K_HAUSKEY FETCH FIRST 21 ROWS ONLY");
-    let mut rows = query::<6>(db, &sql, &args, 21)?;
+    Ok(matches(edition, query(db, &sql, &args, 21)?))
+}
+
+pub(crate) fn matches(edition: Edition, mut rows: Vec<[String; 6]>) -> Matches {
     let truncated = rows.len() > 20;
     let outcome = match rows.len() {
         0 => "none",
@@ -193,12 +200,12 @@ pub fn lookup(db: &Connection<'_>, f: &Filters, exact: bool) -> Result<Matches, 
             canton,
         })
         .collect();
-    Ok(Matches {
+    Matches {
         edition,
         outcome,
         truncated,
         addresses,
-    })
+    }
 }
 
 #[derive(Serialize)]

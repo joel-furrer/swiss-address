@@ -1,4 +1,27 @@
-# Deployed directory acceptance
+# Directory acceptance evidence
+
+## Guided directory (M07)
+
+The final Rust API and embedded interface were tested with the full CHADDRT edition. The seven Db2 query plans and warm latency measurements are in the [API reference](api.md#db2-plans-and-timings). No migration or new index was required. The October edition has 4,072 eligible postal localities.
+
+| Criterion | Verification |
+| --- | --- |
+| REQ-0011 | On the published edition, `80` hit the twelve-result cap, `840` narrowed it to eight, and `8406` selected exactly one eligible locality. `8135` returned three and required a choice. Both `Winterthur` and the misspelling `Wintertur` yielded six eligible combinations, without automatic selection. A retained CHADDRT edition verified an accented addressable alias. |
+| REQ-0012 | The real [cascade test](../acceptance/cascade_api.py) checked parent mismatch, natural order, alphanumeric designations, nonexistent and unnumbered buildings, duplicate visible labels with distinct IDs, malformed IDs, historical editions, search and final validation. A query against the actual Db2 views independently identified the unnumbered case. |
+| REQ-0013 | Chromium exercised partial input, keyboard selection, editing a selected parent, server validation, an empty result and mobile layout. A touch swipe scrolled a long list and selected the visible option. A deterministic [browser fixture](../acceptance/browser-fixture.cjs) exercised cancellation, out-of-order responses, backend errors, ambiguous labels, reset and retry. |
+| REQ-0014 | Eight Mermaid definitions rendered with the pinned Mermaid CLI and Chromium. The [German demo](presentation/demo.md) resolved a real building at runtime and verified it by direct SQL. The learning guide contains an 18-minute talk and 45 answered questions. |
+
+On the pinned Nix toolchain the inspector covered **822/881** mapped production lines and **512/518** inline-test lines. The service package's isolated unit tests covered **124/703** production lines and **71/71** inline-test lines. Native Rocky LLVM instrumentation with the real reader, browser, HTTP tests and importer control covered **667/703 (94.88%)** production lines and **70/70** inline-test lines. The compilers have slightly different line mappings. All reported denominators come from their own build. [Measurement procedure](../acceptance/coverage.md)
+
+Production rollout verified the checksummed manifest `e9b0d4624f567a1ffc33ba46d08f454c8bd1758beac21cbcde29c976979850dc` under systemd. The initial candidate timed out during legacy search because its production plan scanned the building table. The final bounded query passed the deployed search, all four source-derived addressing cases, postcode/house suggestions, exact validation and the browser suite. A browser selected a real unnumbered entrance by ID. Tables V00–V08 matched all original counts before and after rollout on both project databases. The instance catalog retained all nine school aliases. The raw ZIP and PDF hashes matched the original measurements and the complete independent discovery report reproduced byte-for-byte.
+
+The documentation audit resolved all relative Markdown targets and heading references. Twenty-nine distinct HTTP links returned success and the local application URL was exercised through its tunnel. Seven IBM documentation URLs returned HTTP 403 to automated requests. Their live availability to a browser was not verified.
+
+The workstation browser suite accepts a screenshot directory after the postcode. For the successful-validation illustration, run the same browser tool with `--historical-screenshot http://127.0.0.1:19787 docs/images/directory-validation.png` against the test tunnel. It resolves only the initial edition request to the published synthetic fixture. All suggestions and the final validation come from CHADDRT.
+
+A fresh CHADDRT interruption exercise marked partially committed attempt 442 failed. The published pointer stayed at attempt 362. A repeat of the original archive returned that same publication. The writer entry point refused the reader identity. CHADDRT was backed up and the image verified before the final tests. [Operational evidence](operations.md#backup-and-disaster-recovery)
+
+## Initial complete release (M01–M06)
 
 Verification used the supplied local ZIP, Rocky Linux 9.8, IBM Db2 Community Edition 12.1.5.0, unixODBC 2.3.12 and the deployed Rust service. The requirement identifiers refer to the [approved requirements](requirements.md). No school assignment or grading rubric accompanied the project.
 

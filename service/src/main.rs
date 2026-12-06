@@ -1,3 +1,4 @@
+mod cascade;
 mod db;
 
 use axum::extract::rejection::QueryRejection;
@@ -62,6 +63,10 @@ struct Filters {
     kind: String,
     prefix: String,
     version: Option<String>,
+    locality_id: Option<cascade::LocalityId>,
+    street_id: Option<cascade::StreetId>,
+    house_id: Option<cascade::HouseId>,
+    unnumbered: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -69,6 +74,10 @@ enum Operation {
     Ready,
     Edition,
     Suggest,
+    Localities,
+    Streets,
+    Houses,
+    Selection,
     Search,
     Validate,
 }
@@ -104,6 +113,58 @@ impl Filters {
         }
         if let Some(v) = self.version.as_mut() {
             v.make_ascii_lowercase();
+        }
+        if self.unnumbered && (operation != Operation::Houses || !self.prefix.is_empty()) {
+            return Err(ApiError::Input(
+                "Unnumbered lookup requires a selected street and an empty prefix.",
+            ));
+        }
+        let has_ids =
+            self.locality_id.is_some() || self.street_id.is_some() || self.house_id.is_some();
+        let legacy_fields = !self.postcode.is_empty()
+            || !self.locality.is_empty()
+            || !self.street.is_empty()
+            || !self.house.is_empty()
+            || !self.kind.is_empty();
+        if operation == Operation::Localities && legacy_fields {
+            return Err(ApiError::Input("Enter a postal code or locality prefix."));
+        }
+        if has_ids
+            || matches!(
+                operation,
+                Operation::Streets | Operation::Houses | Operation::Selection
+            )
+        {
+            if self.version.is_none() || self.locality_id.is_none() {
+                return Err(ApiError::Input(
+                    "Select a postal locality and supply its edition.",
+                ));
+            }
+            if legacy_fields {
+                return Err(ApiError::Input("Use identifiers for a selected address."));
+            }
+            let valid = match operation {
+                Operation::Search => self.house_id.is_none() && self.prefix.is_empty(),
+                Operation::Streets => self.street_id.is_none() && self.house_id.is_none(),
+                Operation::Houses => self.street_id.is_some() && self.house_id.is_none(),
+                Operation::Selection => {
+                    self.street_id.is_some() && self.house_id.is_some() && self.prefix.is_empty()
+                }
+                _ => false,
+            };
+            return if valid {
+                Ok(())
+            } else {
+                Err(ApiError::Input("Invalid address selection."))
+            };
+        }
+        if operation == Operation::Localities
+            && (self.prefix.is_empty()
+                || (self.prefix.bytes().all(|c| c.is_ascii_digit()) && self.prefix.len() > 4))
+        {
+            return Err(ApiError::Input(
+                "Enter a locality name or up to four postcode digits.",
+            ));
         }
         match operation {
             Operation::Suggest
@@ -183,6 +244,13 @@ async fn perform(
             },
             Operation::Edition => db::edition(&conn, f.version.as_deref()).map(|v| json!(v)),
             Operation::Suggest => db::suggest(&conn, &f).map(|v| json!(v)),
+            Operation::Localities => cascade::localities(&conn, &f),
+            Operation::Streets => cascade::streets(&conn, &f),
+            Operation::Houses => cascade::houses(&conn, &f),
+            Operation::Selection => cascade::addresses(&conn, &f).map(|v| json!(v)),
+            Operation::Search if f.locality_id.is_some() => {
+                cascade::addresses(&conn, &f).map(|v| json!(v))
+            }
             Operation::Search | Operation::Validate => {
                 db::lookup(&conn, &f, op == Operation::Validate).map(|v| json!(v))
             }
@@ -225,6 +293,10 @@ fn router(app: Arc<Directory>) -> Router {
         ("/api/v1/ready", Operation::Ready),
         ("/api/v1/edition", Operation::Edition),
         ("/api/v1/search", Operation::Search),
+        ("/api/v1/localities", Operation::Localities),
+        ("/api/v1/streets", Operation::Streets),
+        ("/api/v1/houses", Operation::Houses),
+        ("/api/v1/selection", Operation::Selection),
         ("/api/v1/validate", Operation::Validate),
         ("/api/v1/autocomplete", Operation::Suggest),
     ] {
@@ -313,6 +385,26 @@ mod tests {
         f.postcode = "１000".into();
         assert!(f.validate(Operation::Search).is_err());
     }
+    #[test]
+    fn scoped_routes_require_the_entire_pinned_parent_selection() {
+        let mut f = Filters {
+            version: Some("a".repeat(64)),
+            locality_id: cascade::LocalityId::try_from("11".to_owned()).ok(),
+            ..Filters::default()
+        };
+        assert!(f.validate(Operation::Streets).is_ok());
+        assert!(f.validate(Operation::Houses).is_err());
+        f.street_id = cascade::StreetId::try_from("31".to_owned()).ok();
+        assert!(f.validate(Operation::Search).is_ok());
+        assert!(f.validate(Operation::Houses).is_ok());
+        assert!(f.validate(Operation::Selection).is_err());
+        f.house_id = cascade::HouseId::try_from("51".to_owned()).ok();
+        assert!(f.validate(Operation::Selection).is_ok());
+        assert!(f.validate(Operation::Search).is_err());
+        f.version = None;
+        assert!(f.validate(Operation::Selection).is_err());
+    }
+
     #[test]
     fn enforces_text_and_version_limits() {
         let mut f = Filters {

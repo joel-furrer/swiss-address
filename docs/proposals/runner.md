@@ -2,7 +2,11 @@
 
 **Pilot one dedicated x86_64 NixOS VM.** The owner approved this design. The [guest module, immutable launcher, workflow and activation steps](../../infra/runner/README.md) implement the local pilot. Repository runner 1 processed the [verified main push](http://localhost:3000/joel/swiss-address/actions/runs/5) on the isolated guest. The M00.5 issue tracks protection and drill evidence. The local server reports Forgejo 15.0.7; the project pin supplies Forgejo Runner 12.13.2. The API currently reports `private: false` and anonymous Git ref discovery returned HTTP 200. Design for private checkout as well. [Issue #9](http://localhost:3000/joel/swiss-address/issues/9)
 
-## What each architecture buys
+## Original design comparison
+
+The comparison and acceptance matrix below preserve the pre-activation design review. The running local pilot uses QEMU, a restricted Forgejo TLS relay and pre-seeded pinned inputs. Dependency gateways and a second VM were considered for other deployments. Use the [local activation procedure](../operator-setup.md#local-qemu-on-the-nixos-workstation) to reproduce the implemented configuration. Current hosted evidence and outstanding protection checks are in the [release checkpoint](../../STATUS.md).
+
+### What each architecture buys
 
 Trust the infrastructure operator, hypervisor, reviewed runner configuration, workflow dispatcher and approved binary-cache keys. Treat PR source, workflows proposed by contributors, build scripts, dependencies, Git metadata and stdout as untrusted. Protect the developer's files, identities, other machines and the integrity of later runs. A compromised Forgejo administrator or hypervisor is outside this pilot's threat model.
 
@@ -53,4 +57,4 @@ The existing `http://localhost:3000` resolves inside the guest to the guest itse
 | 7. Size and tune | Start provisionally at 2 vCPUs, 6 GiB guest RAM, 40 GiB **total** capped writable storage, one Nix build, two cores and 30 minutes per job. Cap host VMM memory/CPU, disk growth, tasks and swap independently. Measure one cold run from a clean guest baseline and three warm runs on the same SHA. Record queue/start/build times, wall time, peak VM and job cgroup memory, CPU use, disk peak/delta, download bytes, OOM/timeouts and cleanup time. Use cgroup v2 `memory.peak`, `cpu.stat` and `memory.events`, disk usage before/after plus peak sampling, gateway byte counts and Forgejo run timestamps. Compare cold and warm results and allow explicit headroom for a cold build and cleanup. Change one limit at a time via reviewed Nix and rerun the same workload. |
 | 8. Roll back | Drain/cancel, stop the service, revoke just this registration and remove its runtime secret. Shut down the guest; revert its interface, relay/ACL and dedicated VM declaration to the previous approved generation. Verify offline/absent status, no routing residue and unaffected workloads. Preserve sanitized evidence; any branch-protection change is a separate decision. |
 
-The pilot succeeds only with observed isolation, recovery and hosted failure/success evidence. If the launcher grows into a scheduler, a custom network proxy or an image-distribution system, stop and reassess cost before adding it. Issue #9 remains open for hosted evidence and the observed merge gate.
+Use the matrix to distinguish observed isolation, recovery and hosted failure/success evidence from unexecuted scenarios. If the launcher grows into a scheduler, a custom network proxy or an image-distribution system, stop and reassess cost before adding it. Issue #9 remains open for hosted evidence and the observed merge gate.

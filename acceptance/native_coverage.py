@@ -20,6 +20,14 @@ def hashes(service):
             for path in sorted((service / "src").rglob("*.rs"))}
 
 
+def build_input_hashes(service):
+    # SQL and web assets are embedded by include_str! and affect live behavior.
+    paths = [service / "Cargo.toml", service / "Cargo.lock",
+             *(service / "src").rglob("*.sql"), *(service / "web").rglob("*")]
+    return {str(path.relative_to(service)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(paths) if path.is_file()}
+
+
 def build(work):
     service = work / "service"
     result = work / "coverage"
@@ -36,7 +44,8 @@ def build(work):
     if not llvm:
         raise ValueError("native compiler did not report its LLVM version")
     (result / "mapping.json").write_text(json.dumps({
-        "source": str(service), "llvm": llvm.group(1), "files": hashes(service)
+        "source": str(service), "llvm": llvm.group(1), "files": hashes(service),
+        "build_inputs": build_input_hashes(service)
     }, indent=2))
     environment = dict(os.environ, CARGO_HOME=str(work / "cache"), CARGO_TARGET_DIR=str(work / "target"),
                        RUSTFLAGS=f"-C instrument-coverage -L native={lib}",
@@ -66,6 +75,11 @@ def report(bundle):
     meta = json.loads((bundle / "mapping.json").read_text())
     if hashes(service) != meta["files"]:
         raise ValueError("native and local Rust sources differ")
+    if "build_inputs" in meta:
+        if build_input_hashes(service) != meta["build_inputs"]:
+            raise ValueError("native and local Cargo manifests or embedded assets differ")
+    else:
+        print("Historical bundle contains Rust source hashes only.", file=sys.stderr)
     for tool in ["llvm-cov", "llvm-profdata"]:
         if meta["llvm"] not in subprocess.check_output([tool, "--version"], text=True):
             raise ValueError(f"{tool} must match the native compiler's LLVM version")
