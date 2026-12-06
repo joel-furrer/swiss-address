@@ -12,7 +12,7 @@ mkdir -p "$bundle"/{bin,deploy,share,ingest,db/migrations}
 install -m755 "$inspector/bin/swiss-address" "$service/bin/"{swiss-address-service,import-control} "$bundle/bin"
 install -m644 deploy/{odbc.ini,runtime.env,swiss-address.service} "$bundle/deploy"
 install -m644 research/discovery/dictionary.tsv "$bundle/share"
-install -m755 ingest/import.py "$bundle/ingest"
+install -m755 ingest/{import,test_interruption,verify_edition}.py "$bundle/ingest"
 install -m755 db/{migrate,provision}.sh "$bundle/db"
 install -m644 db/migrations/*.sql "$bundle/db/migrations"
 (cd "$bundle"; find bin deploy share ingest db -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
@@ -45,16 +45,26 @@ else
     mv -T "$stage" "$base/releases/$release"
 fi
 cd "$base/releases/$release"
+old=$(readlink "$base/current" || true)
+[[ -z $old || $old =~ ^releases/[0-9a-f]{64}$ ]]
+if [[ -n $old ]]; then
+    test -d "$base/$old" && test -f "$base/$old/deploy/swiss-address.service"
+else
+    test ! -e "$base/current" && test ! -L "$base/current"
+    test ! -e /etc/systemd/system/swiss-address.service
+fi
 install -d -m0755 /etc/swiss-address
 install -m0644 deploy/{runtime.env,odbc.ini} /etc/swiss-address/
 install -m0644 deploy/swiss-address.service /etc/systemd/system/swiss-address.service
-old=$(readlink "$base/current" || true)
-[[ -z $old || $old =~ ^releases/[0-9a-f]{64}$ ]]
 ln -s "releases/$release" "$stage.link"
 mv -Tf "$stage.link" "$base/current"
 systemctl daemon-reload
 systemctl enable swiss-address.service
-if ! systemctl restart swiss-address.service || ! curl -fsS --retry 5 --retry-connrefused --retry-delay 1 --max-time 5 http://127.0.0.1:8786/ >/dev/null; then
+ready() {
+    curl -fsS --retry 5 --retry-connrefused --retry-delay 1 --max-time 15 http://127.0.0.1:8786/api/v1/ready |
+        python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s["database"]=="CHADDR" and s["ready"] is True else 1)'
+}
+if ! systemctl restart swiss-address.service || ! ready; then
     if test -n "$old"; then
         ln -s "$old" "$stage.link"
         mv -Tf "$stage.link" "$base/current"

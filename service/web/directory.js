@@ -49,7 +49,11 @@ form.addEventListener("submit", async (event) => {
       street.textContent = [row.street, row.house].filter(Boolean).join(" ");
       place.textContent =
         row.postcode + " " + row.locality + " · " + row.canton;
-      li.append(street, place);
+      const identity = document.createElement("small");
+      identity.textContent = "Directory ID " + row.id;
+      const address = document.createElement("div");
+      address.append(street, identity);
+      li.append(address, place);
       el("results").append(li);
     }
   } catch (error) {

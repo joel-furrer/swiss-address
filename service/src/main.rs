@@ -66,6 +66,7 @@ struct Filters {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Operation {
+    Ready,
     Edition,
     Suggest,
     Search,
@@ -173,6 +174,13 @@ async fn perform(
         let _permit = permit;
         let conn = app.connect()?;
         let data: Result<Value, ApiError> = match op {
+            Operation::Ready => match db::edition(&conn, None) {
+                Ok(_) => Ok(json!({"database":app.dsn,"ready":true,"published":true})),
+                Err(ApiError::Unavailable) => {
+                    Ok(json!({"database":app.dsn,"ready":true,"published":false}))
+                }
+                Err(error) => Err(error),
+            },
             Operation::Edition => db::edition(&conn, f.version.as_deref()).map(|v| json!(v)),
             Operation::Suggest => db::suggest(&conn, &f).map(|v| json!(v)),
             Operation::Search | Operation::Validate => {
@@ -214,6 +222,7 @@ fn router(app: Arc<Directory>) -> Router {
             }),
         );
     for (path, op) in [
+        ("/api/v1/ready", Operation::Ready),
         ("/api/v1/edition", Operation::Edition),
         ("/api/v1/search", Operation::Search),
         ("/api/v1/validate", Operation::Validate),

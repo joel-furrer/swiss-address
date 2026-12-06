@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 
-def verify(base, postcode, expected_digest):
+def verify(base, postcode, expected_digest, history):
     def get(endpoint, query=None, status=200):
         url = base + "/api/v1/" + endpoint + "?" + urlencode(query or {})
         try:
@@ -21,6 +21,7 @@ def verify(base, postcode, expected_digest):
             assert response.status == status, (endpoint, response.status, status)
             return json.load(response)
 
+    assert get("ready")["published"] is True
     edition = get("edition")
     assert edition["id"] == expected_digest and int(edition["records"]) > 0
     version = {"version": expected_digest}
@@ -46,6 +47,15 @@ def verify(base, postcode, expected_digest):
     ]:
         assert "error" in get(endpoint, params, status)
 
+    if history:
+        # db/test-live.py publishes these invented identifiers in its nine- and ten-row editions.
+        for digest, outcome, ids in [(history[0], "unique", ["51"]), (history[1], "multiple", ["51", "52"])]:
+            for place in ["Essaidorf", "Village-école"]:
+                result = get("validate", {"postcode": "1234", "locality": place, "street": "Weg d’Épreuve",
+                                          "house": "7b", "version": digest})
+                assert result["edition"]["id"] == digest and result["outcome"] == outcome
+                assert [a["id"] for a in result["addresses"]] == ids
+
     def measure(_):
         begin = time.perf_counter()
         assert get("validate", {**exact, **version}) == found
@@ -62,5 +72,6 @@ if __name__ == "__main__":
     parser.add_argument("base")
     parser.add_argument("postcode")
     parser.add_argument("archive_sha256")
+    parser.add_argument("--history", nargs=2, metavar=("UNIQUE_DIGEST", "AMBIGUOUS_DIGEST"))
     args = parser.parse_args()
-    verify(args.base.rstrip("/"), args.postcode, args.archive_sha256)
+    verify(args.base.rstrip("/"), args.postcode, args.archive_sha256, args.history)

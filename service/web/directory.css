@@ -166,3 +166,5 @@ li span {
     width: 100%;
   }
 }
+
+li small { display: block; color: #54645f; font-size: .76rem; }

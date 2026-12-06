@@ -39,10 +39,10 @@ fn query<const N: usize>(
 }
 
 pub fn verify_server(db: &Connection<'_>, expected: &str) -> Result<(), ApiError> {
-    let row = query::<1>(db, "VALUES CURRENT SERVER", &[], 1)?
+    let row = query::<2>(db, "VALUES(CURRENT SERVER,SESSION_USER)", &[], 1)?
         .pop()
         .ok_or(ApiError::Result)?;
-    if row[0].trim_end() != expected {
+    if row[0].trim_end() != expected || row[1].trim_end() != "CHADDRR" {
         return Err(ApiError::Result);
     }
     Ok(())
@@ -161,7 +161,7 @@ pub fn lookup(db: &Connection<'_>, f: &Filters, exact: bool) -> Result<Matches, 
         );
         // Guide pp. 13–14 permits standalone French alternative names in Biel.
         let eligible = if exact {
-            " AND l.K_BFSNR=371 AND a.STRBEZ_SPC='2' AND a.STRTYP IN ('2','3')"
+            " AND l.K_BFSNR=371 AND INTEGER(a.STRBEZ_SPC)=2 AND INTEGER(a.STRTYP) IN (2,3)"
         } else {
             ""
         };
@@ -223,7 +223,7 @@ pub fn suggest(db: &Connection<'_>, f: &Filters) -> Result<Suggestions, ApiError
         );
         args.push(f.postcode.clone());
         if !f.locality.is_empty() {
-            sql.push_str(" AND UPPER(l.ORTBEZ27)=UPPER(CAST(? AS VARCHAR(128)))");
+            sql.push_str(" AND UPPER(l.ORTBEZ27)=UPPER(CAST(? AS VARCHAR(512)))");
             args.push(f.locality.clone());
         }
         sql.push_str(" AND ");
