@@ -12,7 +12,16 @@ Verification used the supplied local ZIP, Rocky Linux 9.8, IBM Db2 Community Edi
 
 The Rust inspector and staging crate's pinned LLVM unit/integration suite covered 822 of 881 mapped production lines (93.30%) and 512 of 518 inline test lines (98.84%). The service and import-control package's isolated unit suite covered 66 of 517 production lines (12.77%) and 34 of 34 inline test lines. A separate Rocky build instrumented with LLVM included the actual HTTP reader, importer control, recovery and native tests. It covered 489 of 517 production lines (94.58%) and 34 of 34 inline test lines. [Native measurement procedure](../acceptance/coverage.md)
 
-On the instrumented CHADDRT service with the complete edition, 32 exact validations through SSH at concurrency four measured 4.9 ms median and 69.3 ms p95. On CHADDR, the same benchmark initially took 10,417.2 ms median and 12,134.7 ms p95. Db2 reported unknown cardinalities for the two largest tables. Refreshing only the nine project tables and their index statistics reduced timings to 6.6 ms median and 85.8 ms p95 without a service restart. These are warm measurements on one VM and one query. The project has no agreed throughput target.
+On the instrumented CHADDRT service with the complete edition, 32 exact validations through SSH at concurrency four measured 4.9 ms median and 69.3 ms p95. On CHADDR, the same benchmark initially took 10,417.2 ms median and 12,134.7 ms p95. Db2 reported unknown cardinalities for the two largest tables. Refreshing only the nine project tables and their index statistics reduced timings to 6.6 ms median and 85.8 ms p95 without a service restart. Repeating the 32-request production run on four additional postcodes produced the measurements below. Timings include the workstation SSH tunnel and describe this VM and edition. The project has no agreed throughput target.
+
+| Postcode | Median exact validation (ms) | p95 (ms) |
+| --- | ---: | ---: |
+| 1003 | 5.9 | 45.6 |
+| 1201 | 4.0 | 43.4 |
+| 3007 | 53.0 | 88.0 |
+| 6900 | 6.3 | 10.9 |
+
+The final importer refreshed all nine tables and 15 indexes under the migration identity before validating a new CHADDRT candidate. An orphan building caused SQLSTATE 75015. Attempt 421 was marked failed and attempt 362 remained published. The reader has no statistics-maintenance grant. A wrong target, extra argument and different run-as identity were denied.
 
 ## Reproduce
 
