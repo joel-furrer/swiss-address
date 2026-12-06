@@ -1,5 +1,7 @@
 # SwissAddress release checkpoint
 
+M07 is active on `m07/guided-directory`. [Guided address entry #37](http://localhost:3000/joel/swiss-address/issues/37) covers the database and browser changes. [Delivery documentation #38](http://localhost:3000/joel/swiss-address/issues/38) covers the contributor guide, diagrams and presentation. The verified starting head is `93672f2`. Both databases retain the complete published edition. The next checkpoint is the real CHADDRT cascade and browser acceptance.
+
 The application is deployed and M01–M06 are closed. [Delivery PR #34](http://localhost:3000/joel/swiss-address/pulls/34) merged as `605daa255aae51ce14d1ed5771a42f46965b7db3`. Its tree matches reviewed `b00701d3de0cb3eba23c9b8a73ff20707d562bd5`. Both parents, the published commit message, full-history checks and a clean checkout were verified. [Hosted main run 15](http://localhost:3000/joel/swiss-address/actions/runs/15) passed at the published SHA. [PR #30](http://localhost:3000/joel/swiss-address/pulls/30) is incorporated at `b697415` with the tree of reviewed `046b275`.
 
 ## Running release
