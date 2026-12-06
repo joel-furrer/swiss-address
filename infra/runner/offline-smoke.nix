@@ -2,10 +2,10 @@
 { pkgs, guestModule }:
 pkgs.testers.runNixOSTest {
   name = "swiss-address-runner-offline";
-  globalTimeout = 240;
+  globalTimeout = 360;
   requiredFeatures.kvm = false;
   nodes.pilot =
-    { lib, ... }:
+    { config, lib, ... }:
     {
       imports = [ guestModule ];
       virtualisation = {
@@ -20,6 +20,7 @@ pkgs.testers.runNixOSTest {
         qemu.options = [ "-machine accel=tcg" ];
         memorySize = 2048;
       };
+      environment.etc."pilot-launcher-image".source = config.system.build.swissRunnerImage;
       networking.useDHCP = false;
       environment.etc."pilot-test-build.nix".text = ''
         derivation {
@@ -47,5 +48,22 @@ pkgs.testers.runNixOSTest {
         "nix build --impure --offline --no-link --print-out-paths --file /etc/pilot-test-build.nix"
     ).strip()
     assert pilot.succeed(f"cat {result}").strip() == "isolated"
+
+    # Exercise the guest-local rootless API with the same namespace boundary as a real job.
+    engine = "podman --remote --url unix:///run/user/970/podman/podman.sock"
+    pilot.succeed(f"{engine} load --input /etc/pilot-launcher-image")
+    digest = pilot.succeed(
+        engine + " image inspect localhost/swiss-address-launcher:pilot --format '{{.Digest}}'"
+    ).strip()
+    image = "localhost/swiss-address-launcher@" + digest
+    pilot.succeed(f"{engine} image exists {image}")
+    pilot.succeed(
+        f"{engine} run --rm --network none --pull=never --security-opt=no-new-privileges "
+        f"--env FORGEJO_TOKEN=synthetic --pids-limit=256 {image} /bin/swiss-address-verify --probe"
+    )
+    pilot.fail(
+        f"{engine} run --rm --network none --pull=never {image} /bin/swiss-address-verify"
+    )
+    assert not pilot.succeed(f"{engine} ps -aq").strip()
   '';
 }

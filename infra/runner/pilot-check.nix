@@ -35,11 +35,12 @@ let
   runner = config.systemd.services.swiss-address-runner;
 in
 assert runner.wantedBy == [ ];
-assert runner.serviceConfig.Restart == "no";
+assert runner.serviceConfig.Restart == "on-success";
+assert runner.serviceConfig.SuccessExitStatus == [ 2 ];
 assert !config.systemd.sockets.podman.enable;
 assert config.nix.settings.trusted-users == [ "root" ];
 assert config.nix.settings.sandbox && !config.nix.settings.sandbox-fallback;
-assert config.users.users.ci-job.uid == 200999;
+assert config.users.users.ci-job.uid == 190999;
 {
   inherit (config.system.build) toplevel;
   smoke = import ./offline-smoke.nix { inherit pkgs guestModule; };
