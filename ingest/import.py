@@ -146,6 +146,8 @@ def ingest(database, archive, work, dictionary):
         raise ImportFailure("unknown database disposition")
     connected = False
     try:
+        control(database, "provenance", attempt, *(fields[key] for key in
+            ("archive_sha256", "member_sha256", "archive_name", "archive_bytes", "member_bytes")))
         clp(work, f"connect to {database}", "connect.log")
         connected = True
         identity = clp(work, "values rtrim(current server) || ':' || rtrim(session_user)", "identity.log")

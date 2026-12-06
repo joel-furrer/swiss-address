@@ -98,6 +98,27 @@ fn control() -> Result<(), String> {
                 _ => return Err("unexpected attempt creation result".into()),
             }
         }
+        ("provenance", [id, archive, member, source, archive_bytes, member_bytes]) => {
+            let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
+            let archive_bytes: i64 = archive_bytes
+                .parse()
+                .map_err(|_| "invalid archive length")?;
+            let member_bytes: i64 = member_bytes.parse().map_err(|_| "invalid member length")?;
+            connection
+                .execute(
+                    "CALL CHADDR.REGISTER_INPUT(?,?,?,?,?,?)",
+                    (
+                        &id,
+                        &archive.as_str().into_parameter(),
+                        &member.as_str().into_parameter(),
+                        &source.as_str().into_parameter(),
+                        &archive_bytes,
+                        &member_bytes,
+                    ),
+                    Some(30),
+                )
+                .map_err(diagnostic)?;
+        }
         ("fail", [id, diagnostic_text]) => {
             let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
             if diagnostic_text.len() > 512

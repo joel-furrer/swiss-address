@@ -1,6 +1,7 @@
 """Run as chaddrw on Rocky against CHADDRT. Each run retains labeled synthetic attempts."""
 import csv
 import hashlib
+import io
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import select
 import subprocess
 import sys
 import uuid
+import zipfile
 
 
 def clp(sql, *, state=None, autocommit=True):
@@ -73,18 +75,48 @@ def transaction_visibility(writer):
         clp(f"CALL chaddr.fail_import({attempt},'synthetic {action}')")
     print("Separate reader confirmed commit, rollback and killed writer outcomes")
 
+def input_provenance():
+    # The unique member name yields distinct genuine archive bytes each run.
+    member = f"fixture-{uuid.uuid4().hex}.csv"
+    raw = b"00;20440229;000007\r\n"
+    sink = io.BytesIO()
+    with zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(member, raw)
+    archive_bytes = sink.getvalue()
+    digest = hashlib.sha256(archive_bytes).hexdigest()
+    member_digest = hashlib.sha256(raw).hexdigest()
+    result = clp(f"CALL chaddr.begin_import('{digest}','{member_digest}','{member}',"
+                 "'20440229','000007',1,?,?)")
+    attempt = int(re.findall(r"Parameter Value\s*:\s*(\S+)", result)[0])
+    statement = f"CALL chaddr.register_input({attempt},'{digest}','{member_digest}'," \
+                f"'synthetic.zip',{len(archive_bytes)},{len(raw)})"
+    clp(statement)
+    clp(statement)
+    clp(statement.replace("synthetic.zip", "unexpected.zip"), state="75019")
+    clp(statement.replace(digest, "0" * 64, 1), state="75019")
+    if clp(f"SELECT COUNT(*) FROM chaddr.input_source WHERE attempt_id={attempt} "
+           f"AND source_kind='LOCAL_FILE' AND source_name='synthetic.zip' "
+           f"AND archive_bytes={len(archive_bytes)} AND member_bytes={len(raw)}") != "1":
+        raise AssertionError("input evidence changed or is incomplete")
+    clp(f"CALL chaddr.fail_import({attempt},'completed synthetic provenance test')")
+    print("New archive acquisition recorded once, mismatched name and digest rejected")
+
 def run():
     if os.getuid() == 0:
         raise RuntimeError("run as dedicated chaddrw")
     clp("CONNECT TO CHADDRT")
     if clp("VALUES CURRENT SERVER") != "CHADDRT" or clp("VALUES CURRENT USER") != "CHADDRW":
         raise RuntimeError("unexpected database or user")
+    if sys.argv[1:] == ["--provenance"]:
+        input_provenance()
+        clp("CONNECT RESET")
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--transactions":
         transaction_visibility(sys.argv[2])
         clp("CONNECT RESET")
         return
     if len(sys.argv) != 1:
-        raise RuntimeError("usage: test-live.py [--transactions ./transaction_writer]")
+        raise RuntimeError("usage: test-live.py [--provenance | --transactions ./transaction_writer]")
     root = Path(__file__).resolve().parent.parent / "research/discovery"
     fields = {}
     for field in csv.DictReader((root / "dictionary.tsv").open(), delimiter="\t"):

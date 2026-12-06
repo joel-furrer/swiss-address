@@ -31,7 +31,9 @@ Run from the reviewed checkout on the workstation. The SSH alias must resolve to
 
 The default storage volume had 52 GiB available at initial inspection. Files live under `/data/dbstorage/swiss-address`. The instance owner owns this project directory. Each service identity can traverse it for Db2's local database catalog. Provisioning requires at least 8 GiB free before creating a database, and disables instance-wide configuration tuning for the creation. The CHADDR and CHADDRT database names, SSH host identity and exact VM hostname are checked. The release directory contains only project scripts. Operator authorization is required for a new host or additional privileges on a different Db2 release.
 
-`migrate.sh` serializes application of each version with the migration ledger. It applies the DDL and records its checksum in the same transaction. Reapplying the three migrations verifies the stored digests. A checksum mismatch fails before executing the changed SQL. Keep applied migrations immutable.
+`migrate.sh` serializes application of each version with the migration ledger. It applies the DDL and records its checksum in the same transaction. Reapplying the migrations verifies the stored digests. A checksum mismatch fails before executing the changed SQL. Keep applied migrations immutable.
+
+Migration 004 adds the archive basename, acquisition type and both byte counts to the durable per-attempt input audit. The importer records them from the verified Rust manifest. Existing synthetic SQL fixtures omit this acquisition row. The original CHADDRT import 362 preceded the migration. Its [one-time verified receipt](receipts/chaddrt-362.sql) joins the two digests, member, version and row count before filling the measured basename and sizes. Two private import receipts and an independent rehash of the local original agreed. Re-execution verifies existing facts and rejects conflicting values. The source identifier records local acquisition and does not authenticate the upstream publisher.
 
 ## Publication
 
@@ -46,6 +48,7 @@ The publisher checks the manifest/header, row count, gapless unique source posit
 ```bash
 # On the VM, from a released project tree that chaddrw can read.
 sudo -n -Hu chaddrw python3 "$PWD/db/test-live.py"
+sudo -n -Hu chaddrw python3 "$PWD/db/test-live.py" --provenance
 sudo -n -Hu chaddrw bash -c '
     set -a
     . /etc/swiss-address/runtime.env
