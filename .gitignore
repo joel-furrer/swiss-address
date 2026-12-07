@@ -1,5 +1,7 @@
 # Local upstream datasets and documentation
 /data/
+Post_Adressdaten*.zip
+Post_Adressdaten*.csv
 /docs/upstream/*.pdf
 
 # Rust build artifacts

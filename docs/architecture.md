@@ -1,6 +1,10 @@
-# Architecture of the deployed directory
+# Architecture
 
-## System context
+## Product components
+
+External applications and the optional static demonstration client share the versioned HTTP API. The CLI queries that API over HTTP. Only the service, importer and migration tools connect to Db2. The reader has access to published edition views. The writer stages and validates complete archives, then switches the selected edition under a database lock. The migration owner manages the schema, retained editions and rollback. The Nix package installs the components together and each runs independently. API-only NixOS installations can omit the demonstration assets entirely. [Product configuration](product.md) · [HTTP contract](openapi.json)
+
+## Reference deployment
 
 The operator receives a licensed sorting-directory delivery outside the application. One import makes a complete, validated edition available to readers. A person using the directory needs access to the SSH tunnel. Reading an address in the browser requires neither an IBM client on the workstation nor database credentials in JavaScript.
 

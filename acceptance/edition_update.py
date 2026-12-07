@@ -15,12 +15,14 @@ import zipfile
 
 def verify(cli, base, work_parent, fixture):
     # Both CLP and ODBC admin commands independently verify CURRENT SERVER and SESSION_USER.
-    def command(identity, *args, ok=True):
+    def command(identity, *args, ok=True, state=None):
         shell = 'set -ea; . /etc/swiss-address/runtime.env; export PATH=/opt/ibm/db2/V12.1/bin:$PATH; exec "$@"'
         result = subprocess.run(["sudo", "-n", "-Hu", identity, "bash", "-c", shell, "bash",
                                  cli, *args], text=True, capture_output=True, timeout=1800)
         if ok != (result.returncode == 0):
             raise RuntimeError(f"{args[0]} exited {result.returncode}: {result.stderr[-400:]}")
+        if state and f"SQLSTATE {state}" not in result.stderr:
+            raise RuntimeError(f"{args[0]} failed without expected SQLSTATE {state}: {result.stderr[-300:]}")
         return result.stdout
 
     def dataset(action, *args, **opts):
@@ -68,13 +70,13 @@ def verify(cli, base, work_parent, fixture):
         path.chmod(0o644)
         return path, hashlib.sha256(path.read_bytes()).hexdigest()
 
-    def publish(path, ok=True):
-        return command("chaddrw", "import", "CHADDRT", "--archive", path, "--work-parent", work_parent, ok=ok)
+    def publish(path, ok=True, state=None):
+        return command("chaddrw", "import", "CHADDRT", "--archive", path, "--work-parent", work_parent, ok=ok, state=state)
 
     first, a = write_archive("first", 0, "51")
     second, b = write_archive("second", 1, "52")
     conflict, _ = write_archive("conflict", 1, "61")
-    older, _ = write_archive("older", 0, "71")
+    older, _ = write_archive("older", -1, "71")
     stop = threading.Event()
     saw_first = threading.Event()
     saw_second = threading.Event()
@@ -108,21 +110,21 @@ def verify(cli, base, work_parent, fixture):
         address = dict(postcode="1234", locality="Essaidorf", street="Weg d’Épreuve")
         assert api("validate", **address, house="7b")["outcome"] == "none"
         assert api("validate", **address, house="8b")["outcome"] == "unique"
-        publish(conflict, ok=False)
-        publish(older, ok=False)
+        publish(conflict, ok=False, state="75020")
+        publish(older, ok=False, state="75020")
         assert api("edition")["id"] == b
         assert json.loads(dataset("prune", a))["status"] == "PREVIOUS"
-        dataset("prune", b, "--expect-active", b, "--apply", ok=False)
-        dataset("prune", a, "--expect-active", b, "--apply", ok=False)
-        dataset("activate", a, "--expect-active", original, ok=False)
+        dataset("prune", b, "--expect-active", b, "--apply", ok=False, state="75023")
+        dataset("prune", a, "--expect-active", b, "--apply", ok=False, state="75023")
+        dataset("activate", a, "--expect-active", original, ok=False, state="75016")
         dataset("activate", a, "--expect-active", b)
         assert [r["id"] for r in api("search", postcode="1234")["addresses"]] == ["51"]
         dataset("activate", original, "--expect-active", a)
         assert json.loads(dataset("prune", b))["status"] == "ELIGIBLE"
         dataset("prune", b, "--expect-active", original, "--apply")
         dataset("prune", b, "--expect-active", original, "--apply")
-        dataset("activate", b, "--expect-active", original, ok=False)
-        publish(second, ok=False)
+        dataset("activate", b, "--expect-active", original, ok=False, state="75022")
+        publish(second, ok=False, state="75025")
     finally:
         active = api("edition")["id"]
         if active in {a, b}:
