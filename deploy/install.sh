@@ -24,10 +24,10 @@ install -m644 deploy/swiss-address-runstats.sudoers "$bundle/deploy"
 install -m755 db/refresh-stats.py "$bundle/db"
 install -m644 research/discovery/dictionary.tsv "$bundle/share"
 install -m755 ingest/{import,test_interruption,verify_edition}.py "$bundle/ingest"
-install -m755 db/{migrate,provision}.sh "$bundle/db"
+install -m755 db/{authorize,migrate,provision}.sh "$bundle/db"
 install -m644 db/migrations/*.sql "$bundle/db/migrations"
 cp -l "$bundle"/share/dictionary.tsv "$bundle"/ingest/import.py "$bundle/share/swiss-address/"
-cp -l "$bundle/db/migrate.sh" "$bundle/share/swiss-address/db/"
+cp -l "$bundle/db/"{authorize,migrate}.sh "$bundle/share/swiss-address/db/"
 cp -l "$bundle"/db/migrations/*.sql "$bundle/share/swiss-address/db/migrations/"
 (cd "$bundle"; find bin libexec deploy share ingest db -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 release=$(sha256sum "$bundle/SHA256SUMS" | cut -d' ' -f1)

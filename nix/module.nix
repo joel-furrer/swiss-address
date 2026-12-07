@@ -64,7 +64,7 @@ in
       setting types.str "/etc/swiss-address"
         "Directory containing odbc.ini and any odbcinst.ini registrations.";
   };
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable || cfg.importer.enable) {
     assertions = [
       {
         assertion =
@@ -86,8 +86,8 @@ in
         message = "SwissAddress passwordFile must identify a runtime file outside the Nix store.";
       }
     ];
-    users.groups.swiss-address = { };
-    users.users.swiss-address = {
+    users.groups.swiss-address = lib.mkIf cfg.enable { };
+    users.users.swiss-address = lib.mkIf cfg.enable {
       isSystemUser = true;
       group = "swiss-address";
     };
@@ -119,7 +119,7 @@ in
         UMask = "0077";
       };
     };
-    systemd.services.swiss-address = {
+    systemd.services.swiss-address = lib.mkIf cfg.enable {
       description = "SwissAddress postal address API";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];

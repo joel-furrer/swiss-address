@@ -32,6 +32,8 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("swiss-address.service")
     machine.wait_for_open_port(19091)
+    machine.succeed("test $(ps -o user= -p $(systemctl show -p MainPID --value swiss-address)) = swiss-address")
+    machine.succeed("tr '\\0' '\\n' </proc/$(systemctl show -p MainPID --value swiss-address)/environ | grep -qx 'SWISS_ADDRESS_PASSWORD_FILE=/run/credentials/swiss-address.service/db-password'")
     machine.succeed("test $(systemctl show -p LoadState --value swiss-address-import) = loaded")
     machine.succeed("test $(systemctl show -p ActiveState --value swiss-address-import) = inactive")
     machine.succeed("curl -fsS localhost:19091/api/v1/live | grep true")
