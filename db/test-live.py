@@ -115,7 +115,8 @@ def bulk_lease():
         claim(attempts[1])
     finally:
         for attempt in attempts:
-            clp(f"CALL chaddr.fail_import({attempt},'completed synthetic lease test')")
+            if clp(f"SELECT state FROM chaddr.attempt WHERE attempt_id={attempt}") == "STAGING":
+                clp(f"CALL chaddr.fail_import({attempt},'completed synthetic lease test')")
     assert current() == old
     print("Exclusive bulk lease, replay and release verified")
 
