@@ -60,7 +60,7 @@ WHERE b.HNR IS NULL AND b.HNRA IS NULL FETCH FIRST 1 ROW ONLY
 To reproduce an access plan, the project operator can run the IBM explain utility from a writable project scratch directory on the VM with the Db2 instance profile loaded, against CHADDRT. Set `checkout` to the path of the reviewed project files. For example:
 
 ```bash
-db2expln -database CHADDRT -statement "$(cat "$checkout/service/src/cascade/houses.sql")" -terminal -graph
+db2expln -database CHADDRT -statement "$(tr '\n' ' ' < "$checkout/service/src/cascade/houses.sql")" -terminal -graph
 ```
 
 ## Service metadata and text clients

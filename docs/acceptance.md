@@ -69,3 +69,21 @@ ssh -F "$HOME/.ssh/config" -o BatchMode=yes -o StrictHostKeyChecking=yes -o Forw
 ```
 
 The source profile, database integration tests and full-import/recovery procedures have separate reproduction commands. The original inputs, private import logs and real example addresses stay outside version control. [Source evidence](data/discovery.md) · [Db2 tests](../db/README.md) · [Import and recovery](../ingest/README.md) · [Runner acceptance](operator-setup.md)
+
+
+## M08 product and dataset lifecycle
+
+The Rocky test database CHADDRT ran Db2 LUW 12.1.5 with separate migration, writer and reader identities. Both original ZIPs were inspected without modification. The source header supplies the effective date. Every record type and all 74 field byte-length and NULL aggregates reconciled with freshly staged originals. Compare the report with the private source checksums before repeating the test.
+
+| Archive filename date | Header effective date | Archive SHA-256 | Rows | Resolved route/locality differences |
+| --- | --- | --- | ---: | ---: |
+| 2026-10-06 | 2026-10-17 | `4c791e3df6c08c755da6a7079a0cc310a5af243934fb01a4c28483095a379e39` | 4,094,306 | 0 |
+| 2026-11-25 | 2026-12-19 | `475bf72f42ec9ec166204a6992b03b55ada5748900caa6a4200fc85556773762` | 4,092,193 | 10 |
+
+The initial November attempt loaded all rows. Schema 005 rejected ten resolved route APLZ differences and kept October active. An overlapping importer received SQLSTATE 23505. After the documented policy review, schema 006 published a fresh attempt in 236.5 seconds. An HTTP reader completed 702 postcode searches across the failed update, migration and successful switch, observing both expected editions. The OpenAPI verifier passed on each edition. Replaying the November bytes returned the same publication and audit count. Every affected building validated under its street locality and was absent from validation under the routing postcode. The read-only source comparison and guarded rollback exercise found an actual building present only in October. [Rollback exercise](../acceptance/retained_address.py) · [Routing validation policy](data/discovery.md#routing-and-addressing-postcodes)
+
+Run the [synthetic edition suite](../acceptance/edition_update.py) on a private loopback CHADDRT service to verify active-only reads across publication, removed buildings, resolved and unresolved routing codes, stale and conflicting candidates, retention protection and retryable cleanup. Run the [interruption test](../ingest/test_interruption.py) as chaddrw and [lease, provenance and independent transaction tests](../db/test-live.py) separately. Interrupting the writer after a committed header left a recoverable failed attempt while the original edition continued to serve. On the full October edition, 32 exact validations at concurrency four through an SSH tunnel measured 9.8 ms median and 23.9 ms p95. The candidate reader’s observed systemd memory peak was 16,719,872 bytes. All seven parameterized cascade explain statements compiled on CHADDRT.
+
+Installation checks exercised a clean x86_64-linux clone, an empty Nix profile, the asset-free build and a software-emulated NixOS guest. The guest started the headless unit on port 19091, loaded its systemd credential, returned liveness and disconnected readiness, and stopped gracefully. The JavaScript cascade and Python validation examples also passed against real Db2 data. The guest used a disconnected DSN. The native driver and full database lifecycle were tested on Rocky. [NixOS runtime test](../nix/module-test.nix) · [Release and deployment checkpoint](../STATUS.md)
+
+The independent authorization script ran twice against the existing restrictive CHADDRT database. Native instrumented reader, writer, administrative and unit executions covered 940 of 1,026 mapped production lines (91.62%) and 121 of 123 mapped inline test lines. The hermetic archive measurement covered 822 of 881 production lines (93.30%).

@@ -126,6 +126,12 @@ def refresh_stats(database, work):
     # command lines contain no source data, paths, SQL or user-selected tables.
     command = ["/usr/bin/sudo", "-n", "-u", "chaddrm", "--",
                "/opt/swiss-address/libexec/refresh-stats.py", database]
+    if helper := os.environ.get("SWISS_ADDRESS_STATS_HELPER"):
+        if not Path(helper).is_absolute():
+            raise ImportFailure("SWISS_ADDRESS_STATS_HELPER requires an absolute executable path")
+        command = [helper, database]
+    elif database not in ("CHADDR", "CHADDRT"):
+        raise ImportFailure("configure a table-owner statistics helper for this database")
     with (work / "stats.log").open("xb") as log:
         result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=600)
     if result.returncode:
@@ -140,6 +146,8 @@ def ingest(database, archive, work, dictionary):
     if result.returncode:
         raise ImportFailure(f"source staging failed with exit {result.returncode}, see private stage.log")
     fields = manifest_fields(stage)
+    if os.environ.get("SWISS_ADDRESS_STATS_HELPER") is None and database not in ("CHADDR", "CHADDRT"):
+        raise ImportFailure("configure SWISS_ADDRESS_STATS_HELPER before loading a custom database")
     table_columns = columns(dictionary)
     attempt, disposition = control(database, "begin", *(fields[key] for key in
         ("archive_sha256", "member_sha256", "member_name", "effective_date",
@@ -157,6 +165,7 @@ def ingest(database, archive, work, dictionary):
         raise ImportFailure("unknown database disposition")
     connected = False
     try:
+        control(database, "build", attempt)
         control(database, "provenance", attempt, *(fields[key] for key in
             ("archive_sha256", "member_sha256", "archive_name", "archive_bytes", "member_bytes")))
         clp(work, f"connect to {database}", "connect.log")
@@ -180,6 +189,8 @@ def ingest(database, archive, work, dictionary):
                     confirm_partition(work, tag)
                 print(f"R{tag} committed={expected} seconds={time.monotonic()-started:.2f}", flush=True)
             payload.unlink()  # Only the private derivative created above.
+        if any(int(fields[tag]) == 0 for tag in ("01", "03", "04", "06", "08")):
+            raise ImportFailure("sorting snapshot lacks localities, municipalities, streets, buildings or sorting routes")
         refresh_stats(database, work)
         control(database, "publish", attempt)
         if control(database, "state", attempt) != "PUBLISHED":
@@ -203,7 +214,10 @@ def ingest(database, archive, work, dictionary):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("database", choices=("CHADDRT", "CHADDR"))
+    approved = os.environ.get("SWISS_ADDRESS_ADMIN_DATABASE")
+    if approved is not None and not re.fullmatch(r"[A-Z][A-Z0-9_]{0,7}", approved):
+        parser.error("invalid SWISS_ADDRESS_ADMIN_DATABASE")
+    parser.add_argument("database", choices=[approved] if approved else ("CHADDRT", "CHADDR"))
     parser.add_argument("archive", type=Path, nargs="?")
     parser.add_argument("--recover", metavar="RUN", type=Path, help="reconcile an interrupted attempt after its importer exits")
     parser.add_argument("--work-parent", type=Path)
@@ -242,6 +256,13 @@ def main():
             with (work / "lock").open("x") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 ingest(args.database, args.archive.resolve(), work, args.dictionary)
+                _, attempt = (work / "attempt").read_text(encoding="ascii").split()
+                count = control(args.database, "routing-count", attempt)
+                if not count.isascii() or not count.isdigit():
+                    raise ImportFailure("published edition returned an invalid routing observation count")
+                report = f"attempt={attempt} route_aplz_different={count}"
+                (work / "validation.txt").write_text(report + "\n", encoding="ascii")
+                print(report, flush=True)
                 for tag in TAGS:
                     (work / "stage" / f"{tag}.del").unlink()
     except (ImportFailure, OSError, subprocess.SubprocessError, ValueError, KeyError) as error:

@@ -40,6 +40,17 @@ class ImportChecks(unittest.TestCase):
                 self.assertEqual(execute.call_args.args[0], ["/usr/bin/sudo", "-n", "-u", "chaddrm", "--",
                     "/opt/swiss-address/libexec/refresh-stats.py", "CHADDRT"])
 
+    def test_custom_statistics_helper_takes_only_the_approved_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(ingestion.os.environ, {"SWISS_ADDRESS_STATS_HELPER": "relative"}):
+                with self.assertRaisesRegex(ingestion.ImportFailure, "absolute"):
+                    ingestion.refresh_stats("POSTDATA", Path(directory))
+            with patch.dict(ingestion.os.environ, {"SWISS_ADDRESS_STATS_HELPER": "/test/stats"}):
+                with patch.object(ingestion.subprocess, "run") as execute:
+                    execute.return_value.returncode = 0
+                    ingestion.refresh_stats("POSTDATA", Path(directory))
+                    self.assertEqual(execute.call_args.args[0], ["/test/stats", "POSTDATA"])
+
     def test_prefix_preserves_exact_del_and_hashes_before_use(self):
         with tempfile.TemporaryDirectory() as directory:
             data = b'2,"002",,"a,b","quo""te"\n'

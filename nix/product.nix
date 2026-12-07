@@ -22,7 +22,9 @@ pkgs.stdenvNoCC.mkDerivation {
     cp ${../research/discovery/dictionary.tsv} $out/share/swiss-address/dictionary.tsv
     cp ${../ingest/import.py} $out/share/swiss-address/import.py
     cp -r ${../db/migrations} $out/share/swiss-address/db/migrations
+    install -m755 ${../db/authorize.sh} $out/share/swiss-address/db/authorize.sh
     install -m755 ${../db/migrate.sh} $out/share/swiss-address/db/migrate.sh
+    install -m755 ${../db/refresh-owned.sh} $out/share/swiss-address/db/refresh-owned.sh
     patchShebangs $out/share/swiss-address/db
   '';
   meta = {

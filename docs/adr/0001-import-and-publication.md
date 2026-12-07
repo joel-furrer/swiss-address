@@ -25,7 +25,8 @@ Apply the following policy during complete-dataset validation. The member inspec
 | Undocumented locality alias type or territorial code | Preserve the raw code. Exclude aliases of unknown addressability from positive address validation. Allow the territorial code to remain attached to its source entities. |
 | Optional municipality agglomeration reference is zero or unresolved | Record the source value and distinguish sentinel from unresolved parent. The core locality–street–building relationship remains usable. |
 | No house number, suffix without number, or no delivery route for a building | Preserve the building and its optional fields. Treat unavailable routing information as missing. |
-| Route references a missing building, or a nonzero addressing code disagrees with the building's locality | Reject the candidate until the inconsistency is explained. When both sorting postal codes are zero, retain the route with an explicit unavailable-code diagnostic. |
+| Route references a missing building or an unresolved required postcode | Reject publication. Preserve a pair of zero sorting codes under the existing unavailable-code observation. |
+| Route APLZ and street locality postcode differ, and the routing codes resolve within the edition | Preserve both values and record the count. Address queries follow the building’s street locality. [Publisher definitions and diagnostic view](../data/discovery.md#routing-and-addressing-postcodes) |
 
 Retain source identity and lexical values for every accepted row. An unforeseen inconsistency affecting address identity blocks publication until its interpretation is established. Validate these decisions against an isolated Db2 staging generation before enabling publication.
 

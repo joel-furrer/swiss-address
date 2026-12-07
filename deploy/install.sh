@@ -4,20 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 target=swiss-address-vm-admin
 opts=(-F "$HOME/.ssh/config" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ConnectTimeout=8)
-inspector=$(nix build --no-update-lock-file --no-link --print-out-paths .#rocky-inspector)
-service=$(nix build --no-update-lock-file --no-link --print-out-paths .#rocky-service)
 bundle=$(mktemp -d)
 trap 'rm -rf -- "$bundle"' EXIT
-mkdir -p "$bundle"/{bin,deploy,share,ingest,db/migrations}
-install -m755 "$inspector/bin/swiss-address" "$service/bin/"{swiss-address-service,import-control} "$bundle/bin"
-install -m644 deploy/{odbc.ini,runtime.env,swiss-address.service} "$bundle/deploy"
-install -m644 deploy/swiss-address-runstats.sudoers "$bundle/deploy"
-install -m755 db/refresh-stats.py "$bundle/db"
-install -m644 research/discovery/dictionary.tsv "$bundle/share"
-install -m755 ingest/{import,test_interruption,verify_edition}.py "$bundle/ingest"
-install -m755 db/{migrate,provision}.sh "$bundle/db"
-install -m644 db/migrations/*.sql "$bundle/db/migrations"
-(cd "$bundle"; find bin deploy share ingest db -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
+bash deploy/bundle.sh "$bundle"
 release=$(sha256sum "$bundle/SHA256SUMS" | cut -d' ' -f1)
 incoming=$(ssh "${opts[@]}" "$target" 'mktemp -d /tmp/swiss-address-release.XXXXXXXX')
 [[ $incoming =~ ^/tmp/swiss-address-release\.[[:alnum:]]{8}$ ]]
