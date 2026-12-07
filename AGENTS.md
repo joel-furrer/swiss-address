@@ -209,6 +209,8 @@ A failed import must not corrupt or replace the last valid published dataset.
 
 Verify relational integrity and dataset invariants before publication.
 
+Preserve routing APLZ, delivery-district BBZ-PLZ and addressing locality as separate source attributes. Record resolved non-sentinel postcode differences per edition. Reject unresolved required references. Search, autocomplete and validation use the building’s street locality. Follow the [publisher-based routing policy](docs/data/discovery.md#routing-and-addressing-postcodes).
+
 ## 12. Database Safety
 
 IBM Db2 is the target database.

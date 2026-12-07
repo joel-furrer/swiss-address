@@ -19,9 +19,9 @@ fn list(db: &Connection<'_>, after: i64) -> Result<(), String> {
     let sql = "SELECT TRIM(CHAR(a.attempt_id)),a.archive_sha256,a.effective_date,a.state,\
         VARCHAR(a.created_at),VARCHAR(a.published_at),VARCHAR(a.retired_at),s.source_name,\
         a.importer_version,TRIM(CHAR(a.import_schema)),TRIM(CHAR(a.expected_rows)),\
-        CASE WHEN p.edition_id=a.attempt_id THEN 'yes' ELSE 'no' END \
+        CASE WHEN p.edition_id=a.attempt_id THEN 'yes' ELSE 'no' END,TRIM(CHAR(obs.occurrences)) \
         FROM chaddr.attempt a CROSS JOIN chaddr.publication p LEFT JOIN chaddr.input_source s \
-        ON s.attempt_id=a.attempt_id WHERE a.attempt_id>? ORDER BY a.attempt_id FETCH FIRST 101 ROWS ONLY";
+        ON s.attempt_id=a.attempt_id LEFT JOIN chaddr.audit obs ON obs.attempt_id=a.attempt_id AND obs.rule='ROUTE_APLZ_DIFFERENT' WHERE a.attempt_id>? ORDER BY a.attempt_id FETCH FIRST 101 ROWS ONLY";
     let mut cursor = db
         .execute(sql, &after, Some(15))
         .map_err(diagnostic)?
@@ -42,6 +42,7 @@ fn list(db: &Connection<'_>, after: i64) -> Result<(), String> {
             "schema_version",
             "record_count",
             "active",
+            "route_aplz_different",
         ]
         .iter()
         .enumerate()

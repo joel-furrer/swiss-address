@@ -87,12 +87,22 @@ fn control() -> Result<(), String> {
     }
     match (op.as_str(), rest) {
         ("dataset", args) => editions::run(&connection, args)?,
+        ("routing-count", [id]) => {
+            let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
+            let count = scalar(connection.execute(
+                "SELECT TRIM(CHAR(occurrences)) FROM chaddr.audit WHERE attempt_id=? AND rule='ROUTE_APLZ_DIFFERENT'",
+                &id, Some(15)).map_err(diagnostic)?)?;
+            println!(
+                "{}",
+                count.parse::<u64>().map_err(|_| "invalid audit count")?
+            );
+        }
         ("build", [id]) => {
             let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
             connection
                 .execute(
                     "CALL chaddr.record_import_build(?,?,?)",
-                    (&id, &env!("CARGO_PKG_VERSION").into_parameter(), &5_i32),
+                    (&id, &env!("CARGO_PKG_VERSION").into_parameter(), &6_i32),
                     Some(15),
                 )
                 .map_err(diagnostic)?;

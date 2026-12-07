@@ -49,7 +49,7 @@ def verify(cli, base, work_parent, fixture):
     work = work_parent / ("update-" + uuid.uuid4().hex)
     work.mkdir(mode=0o755)
     rows = fixture.read_text().splitlines()
-    def write_archive(name, offset, key):
+    def write_archive(name, offset, key, *, route="123400", orphan=False):
         date = (start + timedelta(days=offset)).strftime("%Y%m%d")
         changed = [f"00;{date};000007", *rows[1:]]
         # Replace the entrance identity throughout the complete synthetic edition.
@@ -64,6 +64,20 @@ def verify(cli, base, work_parent, fixture):
                 parts = row.split(";")
                 parts[2] = key
                 changed[i] = ";".join(parts)
+        if route != "123400":
+            # A second real postal-locality record within this synthetic snapshot.
+            locality = changed[1].split(";")
+            locality[1], locality[4], locality[6] = "12", "5678", "5678"
+            locality[7:9] = ["Routeville", "Routeville"]
+            locality[12], locality[14] = "12", "567800"
+            changed.insert(2, ";".join(locality))
+        for i, row in enumerate(changed):
+            if row.startswith("08;"):
+                parts = row.split(";")
+                parts[2] = route
+                if orphan:
+                    parts[1] = "99999"
+                changed[i] = ";".join(parts)
         path = work / (name + ".zip")
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(f"Post_Adressdaten{date}.csv", ("\r\n".join(changed) + "\r\n").encode("cp1252"))
@@ -74,9 +88,11 @@ def verify(cli, base, work_parent, fixture):
         return command("chaddrw", "import", "CHADDRT", "--archive", path, "--work-parent", work_parent, ok=ok, state=state)
 
     first, a = write_archive("first", 0, "51")
-    second, b = write_archive("second", 1, "52")
+    second, b = write_archive("second", 1, "52", route="567800")
     conflict, _ = write_archive("conflict", 1, "61")
     older, _ = write_archive("older", -1, "71")
+    unresolved, _ = write_archive("unresolved", 2, "63", route="987600")
+    orphan, _ = write_archive("orphan", 2, "64", orphan=True)
     stop = threading.Event()
     saw_first = threading.Event()
     saw_second = threading.Event()
@@ -93,14 +109,14 @@ def verify(cli, base, work_parent, fixture):
         return observed
 
     try:
-        publish(first)
+        assert "route_aplz_different=0" in publish(first)
         assert api("edition")["id"] == a
-        publish(first)
+        assert "route_aplz_different=0" in publish(first)
         with ThreadPoolExecutor(max_workers=1) as pool:
             reader = pool.submit(read_while_publishing)
             try:
                 assert saw_first.wait(15), "reader did not observe the first edition"
-                publish(second)
+                assert "route_aplz_different=1" in publish(second)
                 assert api("edition")["id"] == b
                 assert saw_second.wait(15), "reader did not observe the published edition"
             finally:
@@ -110,6 +126,12 @@ def verify(cli, base, work_parent, fixture):
         address = dict(postcode="1234", locality="Essaidorf", street="Weg d’Épreuve")
         assert api("validate", **address, house="7b")["outcome"] == "none"
         assert api("validate", **address, house="8b")["outcome"] == "unique"
+        assert api("validate", postcode="5678", locality="Routeville", street=address["street"], house="8b")["outcome"] == "none"
+        assert not api("search", postcode="5678")["addresses"]
+        assert not api("localities", prefix="5678", version=b)["suggestions"]
+        publish(unresolved, ok=False, state="75027")
+        publish(orphan, ok=False, state="75015")
+        assert "route_aplz_different=1" in publish(second)
         publish(conflict, ok=False, state="75020")
         publish(older, ok=False, state="75020")
         assert api("edition")["id"] == b

@@ -106,7 +106,7 @@ def bulk_lease():
     old = current()
     attempts = [begin(hashlib.sha256(uuid.uuid4().bytes).hexdigest())[0] for _ in range(2)]
     def claim(attempt, state=None):
-        clp(f"CALL chaddr.record_import_build({attempt},'0.1.0',5)", state=state)
+        clp(f"CALL chaddr.record_import_build({attempt},'0.1.0',6)", state=state)
     try:
         claim(attempts[0])
         claim(attempts[0])

@@ -256,6 +256,13 @@ def main():
             with (work / "lock").open("x") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 ingest(args.database, args.archive.resolve(), work, args.dictionary)
+                _, attempt = (work / "attempt").read_text(encoding="ascii").split()
+                count = control(args.database, "routing-count", attempt)
+                if not count.isascii() or not count.isdigit():
+                    raise ImportFailure("published edition returned an invalid routing observation count")
+                report = f"attempt={attempt} route_aplz_different={count}"
+                (work / "validation.txt").write_text(report + "\n", encoding="ascii")
+                print(report, flush=True)
                 for tag in TAGS:
                     (work / "stage" / f"{tag}.del").unlink()
     except (ImportFailure, OSError, subprocess.SubprocessError, ValueError, KeyError) as error:

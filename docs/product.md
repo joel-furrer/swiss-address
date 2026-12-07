@@ -88,11 +88,13 @@ Set `SWISS_ADDRESS_STATS_HELPER` to an absolute operator-managed executable for 
 2. Delegate **only that launcher with no arguments** to chaddrw as chaddrm. The writer-side wrapper verifies its one argument equals POSTDATA, then invokes the delegated launcher with `sudo -n -u chaddrm`. Keep both launchers outside writer-writable paths.
 3. Set the writer's PATH to the intended CLP and make the untouched archive readable by that identity. Create a writer-owned private working directory. Run the import commands above. The schema records a single active bulk-import lease which recovery releases when closing the attempt.
 
-## Edition management (schema 005)
+## Edition management
 
-Verify a database backup and qualify your installation on a dedicated test database before upgrading. SwissAddress keeps the selected and immediately preceding selections, plus every other validated edition until an owner explicitly retires one. A rollback also updates the protected previous selection. Older or conflicting same-date automatic publication fails. An existing published digest replays without loading data. Retiring an edition permanently prevents its reactivation or replay under that digest. Import version and schema version remain unknown for older attempts that predate collection.
+Verify a database backup and qualify your installation on a dedicated test database before upgrading. SwissAddress keeps the selected and immediately preceding selections, plus every other validated edition until an owner explicitly retires one. A rollback also updates the protected previous selection. Older or conflicting same-date automatic publication fails. An existing published digest replays without loading data. Retiring an edition permanently prevents its reactivation or replay under that digest. Schema 006 records resolved routing postcode differences and preserves the addressing locality used by every API query. [Validation and diagnostic policy](data/discovery.md#routing-and-addressing-postcodes)
 
-As CHADDRM, inspect the catalogue. It returns up to 100 attempts in ascending ID order. If more is true, pass the last attempt ID with `--after`. Keep source checksums and the active digest in the change record.
+Import version and schema version remain unknown for older attempts that predate collection.
+
+As CHADDRM, inspect the catalogue. It returns up to 100 attempts in ascending ID order. If more is true, pass the last attempt ID with `--after`. Keep source checksums and the active digest in the change record. The catalogue includes the persisted route_aplz_different count. A null value means the edition was unvalidated or its rows had already been retired before this rule was introduced.
 
 ```sh
 swiss-address dataset list "$database"
