@@ -1,5 +1,5 @@
 //! Edition-scoped selection by ONRP, STRID and HAUSKEY.
-use crate::db::{self, Matches, prefix, query};
+use crate::db::{self, Edition, Matches, prefix, query};
 use crate::{ApiError, Filters};
 use odbc_api::Connection;
 use serde::Deserialize;
@@ -62,8 +62,7 @@ fn one_edit(a: &str, b: &str) -> bool {
     short[mismatch..] == long[(mismatch + 1)..]
 }
 
-pub fn localities(db: &Connection<'_>, f: &Filters) -> Result<Value, ApiError> {
-    let edition = db::edition(db, f.version.as_deref())?;
+pub fn localities(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Value, ApiError> {
     let attempt = &edition.attempt;
     let text = &f.prefix;
     let postal = text.bytes().all(|c| c.is_ascii_digit());
@@ -111,8 +110,7 @@ pub fn localities(db: &Connection<'_>, f: &Filters) -> Result<Value, ApiError> {
     )
 }
 
-pub fn streets(db: &Connection<'_>, f: &Filters) -> Result<Value, ApiError> {
-    let edition = db::edition(db, f.version.as_deref())?;
+pub fn streets(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Value, ApiError> {
     let mut args = vec![
         edition.attempt.clone(),
         f.locality_id.as_ref().ok_or(ApiError::Result)?.0.clone(),
@@ -130,8 +128,7 @@ pub fn streets(db: &Connection<'_>, f: &Filters) -> Result<Value, ApiError> {
     Ok(json!({"edition":edition,"suggestions":suggestions,"truncated":truncated}))
 }
 
-pub fn houses(db: &Connection<'_>, f: &Filters) -> Result<Value, ApiError> {
-    let edition = db::edition(db, f.version.as_deref())?;
+pub fn houses(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Value, ApiError> {
     let args = [
         edition.attempt.clone(),
         f.locality_id.as_ref().ok_or(ApiError::Result)?.0.clone(),
@@ -153,8 +150,7 @@ pub fn houses(db: &Connection<'_>, f: &Filters) -> Result<Value, ApiError> {
     Ok(json!({"edition":edition,"suggestions":suggestions,"truncated":truncated}))
 }
 
-pub fn addresses(db: &Connection<'_>, f: &Filters) -> Result<Matches, ApiError> {
-    let edition = db::edition(db, f.version.as_deref())?;
+pub fn addresses(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Matches, ApiError> {
     let mut args = vec![
         edition.attempt.clone(),
         f.locality_id.as_ref().ok_or(ApiError::Result)?.0.clone(),

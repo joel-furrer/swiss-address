@@ -1,6 +1,6 @@
 # Operating the Rocky service
 
-The workstation builds the binaries. The Rocky VM stores the database and runs the service. All commands below use the project SSH aliases with verified host keys and no agent forwarding. Use the ordinary account for the tunnel. The named administrative actions require project VM sudo. [Tunnel and API quick start](../README.md#use-the-deployed-directory) · [Initial database setup](../db/README.md) · [Runner activation and status checks](operator-setup.md)
+The workstation builds the binaries. The Rocky VM stores the database and runs the service. All commands below use the project SSH aliases with verified host keys and no agent forwarding. Use the ordinary account for the tunnel. The named administrative actions require project VM sudo. [Tunnel and API quick start](#use-the-deployed-directory) · [Initial database setup](../db/README.md) · [Runner activation and status checks](operator-setup.md)
 
 ## Inspect the running release
 
@@ -56,3 +56,18 @@ db2ckbkp "${image[0]}"
 ```
 
 The recorded check verified the image format and contents at the backup location. A physical restore to replacement storage and an off-VM backup copy have not been exercised. For a disaster drill, use a separately authorized, isolated replacement instance, verify the saved image, restore there, check the edition digest and counts, reapply migration checksum checks and run the reader acceptance before switching traffic. Overwriting a live database would destroy its current state. The tested recovery for interrupted imports is independent of physical disaster recovery. [Interruption and replay](../ingest/README.md) · [Verification evidence](acceptance.md)
+
+## Use the deployed directory
+
+On an authorized workstation with a verified `swiss-address-vm` SSH alias, leave this tunnel open and visit [the directory](http://127.0.0.1:8786/).
+
+```bash
+ssh -F "$HOME/.ssh/config" -o StrictHostKeyChecking=yes -o ForwardAgent=no \
+    -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8786:127.0.0.1:8786 swiss-address-vm
+```
+
+1. Enter a postcode prefix such as `80` or a locality such as `Winterthur`. Choose a postal locality. An exact four-digit postcode can select its sole eligible combination automatically.
+2. Choose a street, then a building from the house-number list. Each selection narrows the next list to actual records. Use the arrow keys to navigate, Enter to select, Escape to dismiss and Tab to move focus.
+3. Validate the selection. The server checks the three IDs together against Db2. Editing a parent clears its dependent selections. The page keeps the selected edition stable throughout.
+
+[Mobile view on CHADDR](images/directory-mobile.png) · [Completed validation of the synthetic CHADDRT edition](images/directory-validation.png) · [API behavior, limits and examples](api.md) · [German presentation and live demo](presentation/README.md)

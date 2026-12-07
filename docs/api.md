@@ -87,3 +87,9 @@ curl -fsSG "$base/houses" --data-urlencode "version=$fixture" \
 ```
 
 The request `GET /api/v1/selection` without its parent identifiers returns HTTP 400 and `{"error":"Select a postal locality and supply its edition."}`. A valid but unmatched chain produces HTTP 200 and an empty `addresses` array. The latter response lets the UI distinguish an address lookup from an operational failure.
+
+## Product service
+
+The complete machine-readable [OpenAPI 3.1 contract](openapi.json) includes the database-independent GET /api/v1/live endpoint. The default product configuration returns HTTP 404 when a version pin belongs to a retained inactive edition. Refresh the edition and restart dependent selections in that case. The historical examples above apply to the reference deployment with historical_reads enabled. An unpinned request always resolves the active edition. The current service and examples use UTF-8 JSON and URL-encoded query parameters.
+
+Use the [Python example](../examples/validate.py) to distinguish a validation result from an HTTP failure. The [JavaScript example](../examples/cascade.mjs) calls the public selection endpoints and accepts an asynchronous user-choice function at each step. The CLI and example tests use synthetic rows with two building IDs sharing one designation.

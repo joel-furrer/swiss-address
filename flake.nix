@@ -1,5 +1,5 @@
 {
-  description = "SwissAddress development environment";
+  description = "SwissAddress postal directory for IBM Db2";
 
   inputs = {
     git-hooks = {
@@ -34,6 +34,7 @@
       formatting = (treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix).config.build;
       application = import ./nix/application.nix { inherit pkgs; };
       service = import ./nix/service.nix { inherit pkgs; };
+      product = import ./nix/product.nix { inherit pkgs application service; };
       rustTools = with pkgs; [
         rustc
         cargo
@@ -42,6 +43,15 @@
       ];
     in
     {
+      nixosModules.default = self.nixosModules.swiss-address;
+      nixosModules.swiss-address = import ./nix/module.nix { inherit self; };
+      overlays.default = final: _: {
+        swiss-address = import ./nix/product.nix {
+          pkgs = final;
+          application = import ./nix/application.nix { pkgs = final; };
+          service = import ./nix/service.nix { pkgs = final; };
+        };
+      };
       devShells.${system}.default = pkgs.mkShell {
         packages = rustTools ++ [
           pkgs.just
@@ -51,6 +61,12 @@
       };
 
       packages.${system} = {
+        default = product;
+        swiss-address = product;
+        module-test = import ./nix/module-test.nix {
+          inherit pkgs;
+          module = self.nixosModules.default;
+        };
         rocky-service = import ./nix/rocky-service.nix { inherit pkgs service; };
         rocky-inspector = import ./nix/rocky-inspector.nix { inherit pkgs application; };
         repository-hooks = quality.install;
@@ -58,12 +74,17 @@
       };
       apps.${system}.default = {
         type = "app";
-        meta.description = "Inspect Swiss Post sorting-directory records";
-        program = "${application}/bin/swiss-address";
+        meta.description = "Import and query Swiss postal addresses";
+        program = "${product}/bin/swiss-address";
       };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
         inherit application service;
+        distribution = pkgs.runCommand "swiss-address-distribution-tests" { } ''
+          ${pkgs.python3}/bin/python3 ${./acceptance/package.py} ${product}/bin/swiss-address ${./docs/openapi.json} ${./examples/config.toml}
+          ${pkgs.python3}/bin/python3 ${./acceptance/client_examples.py} ${product}/bin/swiss-address ${./examples/validate.py} ${./examples/cascade.mjs} ${pkgs.nodejs}/bin/node
+          touch "$out"
+        '';
         ingestion = pkgs.runCommand "swiss-address-import-tests" { } ''
           ${pkgs.python3}/bin/python3 -B ${./ingest}/test_import.py
           touch "$out"
