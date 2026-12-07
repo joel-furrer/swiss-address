@@ -20,7 +20,11 @@ in
     enable = lib.mkEnableOption "the SwissAddress read-only HTTP API";
     package = mkOption {
       type = types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.swiss-address;
+      default =
+        let
+          packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+        in
+        if cfg.settings.demo then packages.swiss-address else packages.swiss-address-headless;
       description = "SwissAddress distribution used by the service.";
     };
     settings = {
@@ -28,6 +32,9 @@ in
         setting types.str "127.0.0.1:8786"
           "IP socket address. Enclose IPv6 addresses in brackets.";
       demo = setting types.bool false "Serve the same-origin demonstration client.";
+      historical_reads =
+        setting types.bool false
+          "Allow requests explicitly pinned to a retained historical edition.";
       database =
         setting (types.strMatching "[A-Z][A-Z0-9_]{0,7}") "CHADDR"
           "Expected Db2 CURRENT SERVER.";

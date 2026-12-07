@@ -9,7 +9,7 @@ import tempfile
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-cli, spec_path, config_path = sys.argv[1:]
+cli, spec_path, config_path, *mode = sys.argv[1:]
 contract = json.loads(Path(spec_path).read_text())
 
 
@@ -72,4 +72,8 @@ assert re.fullmatch(r"swiss-address \d+\.\d+\.\d+\n", cmd("--version").stdout)
 assert cmd("unknown", success=False).returncode == 2
 cmd("config-check", "--config", config_path)
 service(False)
-service(True)
+if mode == ["headless"]:
+    assert "excludes demo assets" in cmd("config-check", "--demo", success=False).stderr
+else:
+    assert not mode
+    service(True)

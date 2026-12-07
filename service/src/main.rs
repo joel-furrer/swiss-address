@@ -3,11 +3,13 @@ mod config;
 mod db;
 
 use axum::extract::rejection::QueryRejection;
+#[cfg(feature = "demo")]
+use axum::response::Html;
 use axum::{
     Json, Router,
     extract::{Query, State},
     http::{HeaderValue, StatusCode, header},
-    response::{Html, IntoResponse, Response},
+    response::{IntoResponse, Response},
     routing::get,
 };
 use hyper_util::{rt::TokioIo, service::TowerToHyperService};
@@ -274,6 +276,7 @@ async fn perform(
 fn router(app: Arc<Directory>) -> Router {
     let mut routes =
         Router::new().route("/api/v1/live", get(|| async { Json(json!({"live":true})) }));
+    #[cfg(feature = "demo")]
     if app.config.demo {
         routes = routes
             .route(
@@ -335,6 +338,9 @@ fn router(app: Arc<Directory>) -> Router {
 #[tokio::main(worker_threads = 2)]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = config::from_process().map_err(|error| error.to_string())?;
+    if config.demo && !cfg!(feature = "demo") {
+        return Err("This build excludes demo assets. Install the swiss-address package to enable the demo.".into());
+    }
     if config.check {
         println!("Configuration valid");
         return Ok(());

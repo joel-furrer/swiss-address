@@ -35,6 +35,7 @@
       application = import ./nix/application.nix { inherit pkgs; };
       service = import ./nix/service.nix { inherit pkgs; };
       product = import ./nix/product.nix { inherit pkgs application service; };
+      contract = import ./nix/api-contract.nix { inherit pkgs; };
       rustTools = with pkgs; [
         rustc
         cargo
@@ -63,6 +64,13 @@
       packages.${system} = {
         default = product;
         swiss-address = product;
+        swiss-address-headless = import ./nix/product.nix {
+          inherit pkgs application;
+          service = import ./nix/service.nix {
+            inherit pkgs;
+            withDemo = false;
+          };
+        };
         module-test = import ./nix/module-test.nix {
           inherit pkgs;
           module = self.nixosModules.default;
@@ -72,14 +80,27 @@
         repository-hooks = quality.install;
         repository-check = quality.gate;
       };
-      apps.${system}.default = {
-        type = "app";
-        meta.description = "Import and query Swiss postal addresses";
-        program = "${product}/bin/swiss-address";
+      apps.${system} = {
+        default = {
+          type = "app";
+          meta.description = "Import and query Swiss postal addresses";
+          program = "${product}/bin/swiss-address";
+        };
+        verify-api = {
+          type = "app";
+          program = "${contract}/bin/verify-api";
+          meta.description = "Verify SwissAddress HTTP responses against OpenAPI";
+        };
       };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
         inherit application service;
+        headless = pkgs.runCommand "swiss-address-headless-tests" { } ''
+          ${pkgs.python3}/bin/python3 ${./acceptance/package.py} ${
+            self.packages.${system}.swiss-address-headless
+          }/bin/swiss-address ${./docs/openapi.json} ${./examples/config.toml} headless
+          touch "$out"
+        '';
         distribution = pkgs.runCommand "swiss-address-distribution-tests" { } ''
           ${pkgs.python3}/bin/python3 ${./acceptance/package.py} ${product}/bin/swiss-address ${./docs/openapi.json} ${./examples/config.toml}
           ${pkgs.python3}/bin/python3 ${./acceptance/client_examples.py} ${product}/bin/swiss-address ${./examples/validate.py} ${./examples/cascade.mjs} ${pkgs.nodejs}/bin/node

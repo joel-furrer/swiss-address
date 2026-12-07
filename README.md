@@ -26,6 +26,8 @@ swiss-address search --postcode 8406
 swiss-address validate --postcode "$postcode" --locality "$locality" --street "$street" --house "$house"
 ```
 
+For a package built without any frontend assets, install `.#swiss-address-headless`. It exposes the same API and CLI and rejects the demo option.
+
 Query commands return JSON. Validation returns `unique`, `multiple` or `none`. Service failure has a nonzero CLI exit code. The HTTP client needs only the API URL. Set `SWISS_ADDRESS_API_URL` or pass `--url` to target another deployment.
 
 ## Operate and integrate

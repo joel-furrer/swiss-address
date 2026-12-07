@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+default = ["demo"]
+demo = []
+
 [dependencies]
 toml = { version = "=0.9.12", default-features = false, features = ["parse", "serde", "std"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }

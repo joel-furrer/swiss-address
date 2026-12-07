@@ -17,7 +17,7 @@ Driver=/opt/ibm/db2/lib64/libdb2o.so
 Database=POSTDATA
 ```
 
-On NixOS, ELF dependencies of the IBM library must resolve in the actual service environment. Use `readelf -d /path/to/libdb2o.so`, inspect each required library, then use the packaged doctor on a test DSN. Vendor companion libraries, compatible C++ runtime and legacy libcrypt can be required. Keep any additional loader paths scoped to the service. A native NixOS-to-Db2 connection with the licensed driver still needs target verification. A successful headless boot alone verifies only the application and driver manager.
+On NixOS, ELF dependencies of the IBM library must resolve in the actual service environment. Use `readelf -d /path/to/libdb2o.so`, inspect each required library, then use the packaged doctor on a test DSN. Vendor companion libraries, compatible C++ runtime and legacy libcrypt can be required. Keep any additional loader paths scoped to the service. On the development host a direct ELF dependency check on the manually acquired standalone 12.1.2 CLI found unresolved libcrypt.so.1, libpam.so.0, libxml2.so.2 and libstdc++.so.6. That download also lacked the required libdb2o.so adapter. An independently installed compatible full client is required for the supported ODBC path. A native NixOS-to-Db2 connection with the licensed driver still needs target verification. A successful headless boot alone verifies only the application and driver manager.
 
 ## Server configuration
 
@@ -40,7 +40,7 @@ ODBC login and query timeouts are 5 and 12 seconds. Search returns up to 20 cand
 
 ## NixOS deployment
 
-Import the module and configure `services.swiss-address` as in the [host example](../examples/nixos.nix). The host flake must pass its inputs through the NixOS module arguments. Provision the DSN and the reader's secret separately. Supply `passwordFile` as an absolute **string** outside the store. systemd loads a private credential copy for the dedicated service account. The module writes only non-secret TOML to the store. It uses journald, private temporary files and state under /var/lib/swiss-address. The service opens no firewall ports and launches no migration or import jobs. The Db2 database and protected import receipts are the important persistent storage.
+Import the module and configure `services.swiss-address` as in the [host example](../examples/nixos.nix). The host flake must pass its inputs through the NixOS module arguments. Provision the DSN and the reader's secret separately. Supply `passwordFile` as an absolute **string** outside the store. systemd loads a private credential copy for the dedicated service account. The module writes only non-secret TOML to the store. The module selects the asset-free package by default and the full package when demo is enabled. It uses journald, private temporary files and state under /var/lib/swiss-address. The service opens no firewall ports and launches no migration or import jobs. The Db2 database and protected import receipts are the important persistent storage.
 
 After activating the reviewed host generation, run `systemctl status swiss-address`, `journalctl -u swiss-address -b`, then check liveness, readiness and the active edition. HTTP 503 during an outage means the service could not perform the lookup. Readiness with published=false means the reader can connect but there is no edition yet. Inspect the source digest before exposing the service.
 
