@@ -1,4 +1,6 @@
 //! Bound control-plane calls for the SwissAddress import utilities on Rocky.
+#[path = "import-control/editions.rs"]
+mod editions;
 use odbc_api::parameter::{Out, VarCharArray};
 use odbc_api::{ConnectionOptions, Cursor, Environment, Error, IntoParameter};
 use std::env;
@@ -39,9 +41,25 @@ fn control() -> Result<(), String> {
     let [db, op, rest @ ..] = args.as_slice() else {
         return Err("expected database and operation".into());
     };
-    if !matches!(db.as_str(), "CHADDR" | "CHADDRT") {
+    let configured = env::var("SWISS_ADDRESS_ADMIN_DATABASE").ok();
+    let valid = !db.is_empty()
+        && db.len() <= 8
+        && db.starts_with(|c: char| c.is_ascii_uppercase())
+        && db
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
+    if !valid
+        || !configured
+            .as_deref()
+            .map_or(matches!(db.as_str(), "CHADDR" | "CHADDRT"), |v| v == db)
+    {
         return Err("expected an isolated SwissAddress database".into());
     }
+    let identity = if op == "dataset" {
+        "CHADDRM"
+    } else {
+        "CHADDRW"
+    };
     let env = Environment::new().map_err(diagnostic)?;
     let connection = env
         .connect(
@@ -63,11 +81,22 @@ fn control() -> Result<(), String> {
             connection
                 .execute("VALUES SESSION_USER", (), Some(10))
                 .map_err(diagnostic)?,
-        )? != "CHADDRW"
+        )? != identity
     {
         return Err("unexpected database or importer identity".into());
     }
     match (op.as_str(), rest) {
+        ("dataset", args) => editions::run(&connection, args)?,
+        ("build", [id]) => {
+            let id: i64 = id.parse().map_err(|_| "invalid attempt ID")?;
+            connection
+                .execute(
+                    "CALL chaddr.record_import_build(?,?,?)",
+                    (&id, &env!("CARGO_PKG_VERSION").into_parameter(), &5_i32),
+                    Some(15),
+                )
+                .map_err(diagnostic)?;
+        }
         ("begin", [archive, member, name, date, code, count]) => {
             let count: i64 = count.parse().map_err(|_| "invalid record count")?;
             let mut attempt_id = 0_i64;

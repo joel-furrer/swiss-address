@@ -63,3 +63,31 @@ The original admin utilities require a local Db2 CLP and a table-owner RUNSTATS 
 ## Upgrades and recovery
 
 Build the next pinned revision. Review the migration files and test the candidate on an isolated database with a copy or synthetic test edition. Back up your project database, verify the backup, and retain the current application generation. Apply migrations explicitly as CHADDRM. The migration ledger verifies existing checksums. Deploy the compatible API, verify readiness, compare the active digest and run a known validation through the public endpoint. Revert to a compatible earlier NixOS generation or package if necessary. Database rollback after an incompatible migration requires a tested restore. Retain protected copies of originals, database backups and load receipts outside the service host. [Reference backup procedure and its verification limits](operations.md)
+
+## Independent database preparation
+
+The administrative interface uses a catalogued Db2 alias equal to CURRENT SERVER and a matching unixODBC DSN. Use the native Db2 client as the local project writer or owner. Explicitly select your dedicated uppercase database name with `SWISS_ADDRESS_ADMIN_DATABASE`. In this mode the migration script uses the Db2 instance and CLP already configured in the owner's environment. Without this variable the original school allowlist remains in effect. The reader can use a different ODBC alias and can run on another machine.
+
+The DBA creates an empty restrictive UTF-8 database, creates schema CHADDR AUTHORIZATION CHADDRM and grants the runtime privileges in the reference [SQL grant block](../db/provision.sh). Use the installed IBM version's packages and authorization IDs. Run the migrations as the local chaddrm identity with a matching Db2 session user. Verify CHADDR.SCHEMA_MIGRATION after applying the scripts. Database creation is always an explicit DBA operation. The school provisioning script is specific to its original host.
+
+Set `SWISS_ADDRESS_STATS_HELPER` to an absolute operator-managed executable for imports on another Db2 host. The importer passes the verified database name as its single argument, waits up to ten minutes and records failure before publication. Install a writer-callable wrapper for one fixed owner operation. For example, for a database named POSTDATA:
+
+1. The DBA installs a root-owned launcher which selects the trusted instance profile, sets `SWISS_ADDRESS_ADMIN_DATABASE=POSTDATA`, then executes the installed `share/swiss-address/db/refresh-owned.sh POSTDATA` as chaddrm. Use absolute paths to the installed CLP and helper in the administrator's configuration.
+2. Delegate **only that launcher with no arguments** to chaddrw as chaddrm. The writer-side wrapper verifies its one argument equals POSTDATA, then invokes the delegated launcher with `sudo -n -u chaddrm`. Keep both launchers outside writer-writable paths.
+3. Set the writer's PATH to the intended CLP and make the untouched archive readable by that identity. Create a writer-owned private working directory. Run the import commands above. The schema records a single active bulk-import lease which recovery releases when closing the attempt.
+
+## Edition management candidate (schema 005)
+
+**Live acceptance is pending.** First qualify this migration, concurrent readers and physical cleanup on a dedicated test database. Retain your original backups. This candidate keeps the selected and immediately preceding selections, plus every other validated edition until an owner explicitly retires one. A rollback also updates the protected previous selection. Older or conflicting same-date automatic publication fails. An existing published digest replays without loading data. Retiring an edition permanently prevents its reactivation or replay under that digest. Import version and schema version remain unknown for older attempts that predate collection.
+
+As CHADDRM, inspect the catalogue. It returns up to 100 attempts in ascending ID order. If more is true, pass the last attempt ID with `--after`. Keep source checksums and the active digest in the change record.
+
+```sh
+swiss-address dataset list "$database"
+swiss-address dataset activate "$database" "$retained_sha" --expect-active "$active_sha"
+swiss-address dataset prune "$database" "$obsolete_sha"
+```
+
+Prune defaults to inspection. A destructive request requires **both** `--apply` and `--expect-active DIGEST`. Recheck the current selection after a rollback. Activation and retirement compare the expected active digest in the database. A published target must be retained. Retirement makes that edition ineligible before deleting its data in committed batches of up to 5,000 rows. An interrupted cleanup can resume with the same command and the current expected digest. Attempt metadata, counters and selection history survive. Deleting rows makes space reusable by Db2. Filesystem space recovery is a separate DBA operation. Failed import rows are retained for diagnosis.
+
+Run the installed candidate's [CHADDRT update exercise](../acceptance/edition_update.py) from the reference deployment host. It requires a loopback CHADDRT API, private shared test workspace, owner/writer access and an existing active edition. The script generates full synthetic editions, replaces an entrance, exercises failed and repeated updates, guards the current and preceding editions, tests retirement and restores the original selection. Run the existing [interruption harness](../ingest/test_interruption.py) separately. A second real publisher archive is still needed for cross-release verification.

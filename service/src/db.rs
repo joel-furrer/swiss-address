@@ -76,6 +76,7 @@ pub fn edition(
     } else {
         sql.push_str("IS_CURRENT=1");
     }
+    sql.push_str(" WITH RS USE AND KEEP SHARE LOCKS");
     let row = query(db, &sql, &args, 1)?.pop();
     let [id, effective_date, code, records, attempt] = row.ok_or(if digest.is_some() {
         ApiError::Edition

@@ -1,5 +1,6 @@
 """Run as chaddrw on Rocky against CHADDRT. Each run retains labeled synthetic attempts."""
 import csv
+from datetime import datetime, timedelta
 import hashlib
 import io
 import os
@@ -27,10 +28,10 @@ def literal(value):
     return "'" + value.replace("'", "''") + "'" if value else "NULL"
 
 
-def begin(digest, *, interrupt=False, count=9):
+def begin(digest, *, interrupt=False, count=9, date="20440229"):
     name = "synthetic-interrupt" if interrupt else "synthetic-fixture"
     result = clp(f"CALL chaddr.begin_import('{digest}','{digest}','{name}',"
-                 f"'20440229','000007',{count},?,?)")
+                 f"'{date}','000007',{count},?,?)")
     values = re.findall(r"Parameter Value\s*:\s*(\S+)", result)
     return int(values[0]), values[1]
 
@@ -101,12 +102,34 @@ def input_provenance():
     clp(f"CALL chaddr.fail_import({attempt},'completed synthetic provenance test')")
     print("New archive acquisition recorded once, mismatched name and digest rejected")
 
+def bulk_lease():
+    old = current()
+    attempts = [begin(hashlib.sha256(uuid.uuid4().bytes).hexdigest())[0] for _ in range(2)]
+    def claim(attempt, state=None):
+        clp(f"CALL chaddr.record_import_build({attempt},'0.1.0',5)", state=state)
+    try:
+        claim(attempts[0])
+        claim(attempts[0])
+        claim(attempts[1], "23505")
+        clp(f"CALL chaddr.fail_import({attempts[0]},'synthetic lease recovery')")
+        claim(attempts[1])
+    finally:
+        for attempt in attempts:
+            clp(f"CALL chaddr.fail_import({attempt},'completed synthetic lease test')")
+    assert current() == old
+    print("Exclusive bulk lease, replay and release verified")
+
+
 def run():
     if os.getuid() == 0:
         raise RuntimeError("run as dedicated chaddrw")
     clp("CONNECT TO CHADDRT")
     if clp("VALUES CURRENT SERVER") != "CHADDRT" or clp("VALUES CURRENT USER") != "CHADDRW":
         raise RuntimeError("unexpected database or user")
+    if sys.argv[1:] == ["--bulk-lease"]:
+        bulk_lease()
+        clp("CONNECT RESET")
+        return
     if sys.argv[1:] == ["--provenance"]:
         input_provenance()
         clp("CONNECT RESET")
@@ -116,7 +139,7 @@ def run():
         clp("CONNECT RESET")
         return
     if len(sys.argv) != 1:
-        raise RuntimeError("usage: test-live.py [--provenance | --transactions ./transaction_writer]")
+        raise RuntimeError("usage: test-live.py [--bulk-lease | --provenance | --transactions ./transaction_writer]")
     root = Path(__file__).resolve().parent.parent / "research/discovery"
     fields = {}
     for field in csv.DictReader((root / "dictionary.tsv").open(), delimiter="\t"):
@@ -124,8 +147,11 @@ def run():
             fields.setdefault(field["tag"], []).append(field["field"].replace("-", "_"))
     fixture = (root / "fixtures/sorting.utf8").read_text().splitlines()
     digests = [hashlib.sha256(uuid.uuid4().bytes).hexdigest() for _ in range(5)]
+    latest = clp("SELECT COALESCE(MAX(effective_date),'20440228') FROM chaddr.attempt WHERE state='PUBLISHED'")
+    date = (datetime.strptime(latest, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
+    fixture[0] = f"00;{date};000007"
     old = current()
-    a, b, bad, repeated, unknown = [begin(d, count=10 if i == 0 else 9)[0] for i, d in enumerate(digests)]
+    a, b, bad, repeated, unknown = [begin(d, count=10 if i == 0 else 9, date=date)[0] for i, d in enumerate(digests)]
 
     def insert(attempt, index, *, broken=False, unknown_code=False, position=None, state=None, autocommit=True):
         tag, *values = fixture[index].split(";")
@@ -162,7 +188,7 @@ def run():
     if current() != old:
         raise AssertionError("failed publication changed current edition")
     clp(f"CALL chaddr.publish({a})")
-    if current() != str(a) or begin(digests[0], count=10) != (a, "PUBLISHED"):
+    if current() != str(a) or begin(digests[0], count=10, date=date) != (a, "PUBLISHED"):
         raise AssertionError("publication identity or replay mismatch")
     insert(a, 0, state="75003")
     clp(f"CALL chaddr.publish({b})", state="75016")

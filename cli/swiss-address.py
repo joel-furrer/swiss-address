@@ -65,6 +65,18 @@ def main():
     group.add_argument("--archive")
     group.add_argument("--recover", metavar="RUN")
     cmd.add_argument("--work-parent", metavar="DIR")
+    dataset = commands.add_parser("dataset", help="Inspect, activate or prune editions as the migration owner")
+    actions = dataset.add_subparsers(dest="action", required=True)
+    for name in ("list","activate","prune"):
+        cmd = actions.add_parser(name)
+        cmd.add_argument("database")
+        if name == "list":
+            cmd.add_argument("--after", type=int, default=0, help="attempt ID cursor (100 per page)")
+        else:
+            cmd.add_argument("sha256", help="full digest of the target edition")
+            cmd.add_argument("--expect-active", required=name=="activate", help="full digest currently active")
+            if name == "prune":
+                cmd.add_argument("--apply", action="store_true", help="retire and reclaim this edition; requires --expect-active")
     args = parser.parse_args()
     if args.cmd in {"serve", "doctor", "config-check"}:
         options = []
@@ -80,6 +92,13 @@ def main():
         execute(LIB / "swiss-address-service", *options)
     elif args.cmd in {"inspect", "inspect-archive", "stage"}:
         execute(LIB / "inspector", args.cmd, args.input, *([args.directory] if args.cmd == "stage" else []))
+    elif args.cmd == "dataset":
+        if args.action == "prune" and args.apply != bool(args.expect_active):
+            parser.error("prune requires both --apply and --expect-active for deletion; omit both for a dry run")
+        values = [args.after] if args.action == "list" else [args.sha256]
+        if getattr(args, "expect_active", None):
+            values.append(args.expect_active)
+        execute(LIB / "import-control", args.database, "dataset", args.action, *values)
     elif args.cmd == "migrate":
         execute(SHARE / "db/migrate.sh", args.database)
     elif args.cmd == "import":

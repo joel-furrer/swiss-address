@@ -221,6 +221,7 @@ impl Directory {
             },
         )?;
         db::verify_server(&conn, &self.config.database, &self.config.reader)?;
+        conn.set_autocommit(false)?;
         Ok(conn)
     }
 }
@@ -261,6 +262,11 @@ async fn perform(
                 db::lookup(&conn, &f, op == Operation::Validate, edition?).map(|v| json!(v))
             }
         })();
+        if data.is_ok() {
+            conn.commit()?;
+        } else {
+            conn.rollback()?;
+        }
         // Only a verified, healthy connection can return to another request.
         if !matches!(data, Err(ApiError::Db(_) | ApiError::Result)) {
             app.idle.lock().map_err(|_| ApiError::Result)?.push(conn);
@@ -350,10 +356,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         capacity: Arc::new(Semaphore::new(workers)),
     });
     if app.config.doctor {
-        match app
-            .connect()
-            .and_then(|conn| db::edition(&conn, None, false))
-        {
+        match app.connect().and_then(|conn| {
+            let result = db::edition(&conn, None, false);
+            conn.rollback()?;
+            result
+        }) {
             Ok(_) => println!("Verified reader identity, schema and active edition"),
             Err(ApiError::Unavailable) => {
                 println!("Verified reader identity and schema. Import the first edition.")

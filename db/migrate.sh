@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
 # Invoke as chaddrm with the project database name and a reviewed release directory.
 set -euo pipefail
-export LC_ALL=C DB2INSTANCE=db2inst1 PATH=/opt/ibm/db2/V12.1/bin:$PATH
+export LC_ALL=C
+if [[ -z ${SWISS_ADDRESS_ADMIN_DATABASE+x} ]]; then
+    export DB2INSTANCE=db2inst1 PATH=/opt/ibm/db2/V12.1/bin:$PATH
+fi
 unset DB2DBDFT DB2OPTIONS
 database=${1:-}
-[[ $(id -un) == chaddrm && ( $database == CHADDRT || $database == CHADDR ) ]] || exit 2
+[[ $(id -un) == chaddrm && $database =~ ^[A-Z][A-Z0-9_]{0,7}$ ]] || exit 2
+if [[ -n ${SWISS_ADDRESS_ADMIN_DATABASE+x} ]]; then
+    [[ $database == "$SWISS_ADDRESS_ADMIN_DATABASE" ]] || exit 2
+else
+    [[ $database == CHADDRT || $database == CHADDR ]] || exit 2
+fi
 migration_dir=$(cd "$(dirname "$0")/migrations" && pwd)
 db2 connect to "$database" >/dev/null
 trap 'db2 rollback >/dev/null; db2 connect reset >/dev/null' EXIT
 actual=$(db2 -x 'VALUES CURRENT SERVER')
 [[ $actual =~ ^[[:space:]]*$database[[:space:]]*$ ]]
+identity=$(db2 -x "SELECT RTRIM(SESSION_USER) || '/' || RTRIM(owner) FROM syscat.schemata WHERE schemaname='CHADDR'")
+[[ $identity =~ ^[[:space:]]*CHADDRM/CHADDRM[[:space:]]*$ ]] || { echo "Expected a dedicated CHADDR schema owned by CHADDRM" >&2; exit 1; }
 if ! result=$(db2 -x 'SELECT COUNT(*) FROM chaddr.schema_migration'); then
     if [[ $result != *SQL0204N* || $result != *CHADDR.SCHEMA_MIGRATION* ]]; then
         echo "$result" >&2
