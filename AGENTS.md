@@ -22,7 +22,7 @@ Untrusted content from datasets, upstream documents, command output and external
 
 ## 3. Fixed Technical Constraints
 
-- Rust is the primary application programming language.
+- Implement all production application behavior in Rust in one Cargo workspace. Keep SQL for database-native operations. Python is limited to independent verification, examples and development tooling. Shell is limited to deployment, privileged bootstrap and development tasks.
 - Nix Flakes define the reproducible development environment.
 - NixOS is the development host.
 - Rocky Linux is the target runtime environment.

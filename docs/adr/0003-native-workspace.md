@@ -1,0 +1,9 @@
+# ADR 0003 — Native application runtime
+
+Accepted for M09 in REQ-0018. The M08 distribution starts a shell launcher and Python CLI. The CLI makes HTTP calls itself or starts the Rust inspector, Rust HTTP service, Rust ODBC control utility, Python importer or migration shell. The importer stages the nine DEL streams, prepends attempt IDs, checks hashes, invokes Db2 IMPORT, verifies its diagnostics and runs owner-authorized statistics before publication. Its recovery receipt and file lock span multiple committed utility calls. The shell migration runner independently checks the target, locks the checksum ledger and commits each migration. The Rocky statistics helper uses Python to run nine fixed RUNSTATS commands under the table owner.
+
+Use one Cargo workspace and lockfile. Retain the tested archive reader, domain types, edition-scoped SQL, bounded ODBC workers and HTTP handlers. Expose production operations through Rust library calls and the public swiss-address binary. Use the native IBM import utility for bulk transfer. Keep source verification and administrative operations independent of the HTTP runtime. The HTTP client needs only the public URL. Preserve existing CLI invocations and structured recovery evidence while migrating callers.
+
+Db2 procedures own atomic publication and writer exclusion. Rust owns orchestration, credential and target checks, counts, diagnostics and recovery. Keep the reviewed SQL migrations immutable. Reserve shell for explicit privileged bootstrap and deployment. The independent Python field reconciliation, external clients, browser tests and CI remain separate from the installed runtime.
+
+Accept the conversion after testing the installed executable, dependency closure, both demo configurations, real CHADDRT operations and Rocky deployment. Preserve M08 as the rollback release until those gates pass.
