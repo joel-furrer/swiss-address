@@ -80,7 +80,7 @@ package=$(nix build --no-link --print-out-paths .#swiss-address)
 bash "$package/share/swiss-address/db/authorize.sh" POSTDATA
 ```
 
-Next, load the client environment as chaddrm, select the same SWISS_ADDRESS_ADMIN_DATABASE and execute `swiss-address migrate POSTDATA`. The authorization script can also be run directly from the source tree. It checks the server and existing schema owner before granting the project privileges. It creates neither operating-system users nor databases.
+Next, load the client environment as chaddrm, select the same SWISS_ADDRESS_ADMIN_DATABASE and execute `swiss-address migrate POSTDATA`. The authorization script can also be run directly from the source tree. It checks the server and existing schema owner before granting the project privileges. The DBA supplies the operating-system identities and database. Db2 requires a commit after granting workload usage. If a later grant fails, correct the cause and repeat the authorization script for the same verified database.
 
 Set `SWISS_ADDRESS_STATS_HELPER` to an absolute operator-managed executable for imports on another Db2 host. The importer passes the verified database name as its single argument, waits up to ten minutes and records failure before publication. Install a writer-callable wrapper for one fixed owner operation. For example, for a database named POSTDATA:
 
