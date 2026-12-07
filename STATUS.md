@@ -1,6 +1,6 @@
 # SwissAddress release checkpoint
 
-**M09 — native Rust runtime.** [Issue #48](http://localhost:3000/joel/swiss-address/issues/48), REQ-0018, branch `feat/native-workspace` from `68c715e`. The production runtime audit is in [ADR 0003](docs/adr/0003-native-workspace.md). The deployed release below remains the rollback baseline.
+**M09 — native Rust runtime.** [Issue #48](http://localhost:3000/joel/swiss-address/issues/48), REQ-0018, branch `feat/native-workspace` from `68c715e`. The production runtime audit is in [ADR 0003](docs/adr/0003-native-workspace.md). Native runtime commit `a93fd7e` replaces production Python and shell orchestration. Initial native CHADDRT checks verified all six migration checksums twice, both publisher replays, rollback, synthetic concurrent publication and interrupted attempt 507. The Rocky build targets glibc 2.34. Final package, hosted CI and rollout evidence are pending. The deployed M08 release below remains the rollback baseline.
 
 **M08 — self-hosted product.** [PR #43](http://localhost:3000/joel/swiss-address/pulls/43) integrated the package, typed service settings, opt-in demo, public CLI, NixOS module and API examples as `0b16a1f`. Its tree matches reviewed head `f1df6d8`. Hosted [PR](http://localhost:3000/joel/swiss-address/actions/runs/23) and [main](http://localhost:3000/joel/swiss-address/actions/runs/24) checks passed. The [installation guide](docs/product.md) describes the package and external driver requirements.
 

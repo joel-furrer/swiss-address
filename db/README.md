@@ -21,17 +21,16 @@ Run from the reviewed checkout on the workstation. The SSH alias must resolve to
     release=$(ssh "${opts[@]}" "$host" 'mktemp -d /tmp/swiss-db.XXXXXXXX')
     [[ $release =~ ^/tmp/swiss-db\.[[:alnum:]]{8}$ ]]
     scp "${opts[@]}" -qr db "$host:$release/"
-    ssh "${opts[@]}" "$host" "sudo -n setfacl -m u:chaddrm:--x $release"
     for database in CHADDRT CHADDR; do
-        ssh "${opts[@]}" "$host" "sudo -n bash -s -- $database" < db/provision.sh
-        ssh "${opts[@]}" "$host" "sudo -n -Hu chaddrm bash $release/db/migrate.sh $database"
+        ssh "${opts[@]}" "$host" "sudo -n bash $release/db/provision.sh $database"
+        ssh "${opts[@]}" "$host" "sudo -n -Hu chaddrm env DB2INSTANCE=db2inst1 ODBCSYSINI=/etc/swiss-address ODBCINI=/etc/swiss-address/odbc.ini LD_LIBRARY_PATH=/opt/ibm/db2/V12.1/lib64 /opt/swiss-address/current/bin/swiss-address migrate $database"
     done
 )
 ```
 
 The default storage volume had 52 GiB available at initial inspection. Files live under `/data/dbstorage/swiss-address`. The instance owner owns this project directory. Each service identity can traverse it for Db2's local database catalog. Provisioning requires at least 8 GiB free before creating a database, and disables instance-wide configuration tuning for the creation. The CHADDR and CHADDRT database names, SSH host identity and exact VM hostname are checked. The release directory contains only project scripts. Operator authorization is required for a new host or additional privileges on a different Db2 release.
 
-`migrate.sh` serializes application of each version with the migration ledger. It applies the DDL and records its checksum in the same transaction. Reapplying the migrations verifies the stored digests. A checksum mismatch fails before executing the changed SQL. Keep applied migrations immutable.
+`swiss-address migrate` serializes application of each version with the migration ledger. It applies the DDL and records its checksum in the same transaction. Reapplying the migrations verifies the stored digests. A checksum mismatch fails before executing the changed SQL. Keep applied migrations immutable.
 
 Migration 004 adds the archive basename, acquisition type and both byte counts to the durable per-attempt input audit. The importer records them from the verified Rust manifest. Existing synthetic SQL fixtures omit this acquisition row. The original CHADDRT import 362 preceded the migration. Its [one-time verified receipt](receipts/chaddrt-362.sql) joins the two digests, member, version and row count before filling the measured basename and sizes. Two private import receipts and an independent rehash of the local original agreed. Re-execution verifies existing facts and rejects conflicting values. The source identifier records local acquisition and does not authenticate the upstream publisher.
 
@@ -46,8 +45,8 @@ The publisher checks the manifest/header, row count, gapless unique source posit
 Each new import runs online `RUNSTATS` on R00 through R08 and their indexes after bulk insertion and before validation/publication. A failure fails that attempt and preserves the previous published edition. Replay of an already published archive skips the load. The owner can repeat this maintenance after an interruption. From Rocky, using the project admin login:
 
 ```bash
-sudo -n -Hu chaddrw /usr/bin/sudo -n -u chaddrm -- /opt/swiss-address/libexec/refresh-stats.py CHADDRT
-sudo -n -Hu chaddrw /usr/bin/sudo -n -u chaddrm -- /opt/swiss-address/libexec/refresh-stats.py CHADDR
+sudo -n -Hu chaddrw /usr/bin/sudo -n -u chaddrm -- /opt/swiss-address/libexec/swiss-address refresh-stats CHADDRT
+sudo -n -Hu chaddrw /usr/bin/sudo -n -u chaddrm -- /opt/swiss-address/libexec/swiss-address refresh-stats CHADDR
 ```
 
 Each command reports nine refreshed tables. Deployment installs the root-owned executable and a validated sudoers rule permitting exactly those two invocations as the migration owner. The helper verifies the connected database and identity, serializes refreshes by database, and bounds its lock and execution times. The writer retains its limited Db2 grants.

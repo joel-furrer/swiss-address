@@ -1,36 +1,108 @@
 {
   pkgs,
-  application,
-  service,
+  withDemo ? true,
 }:
-pkgs.stdenvNoCC.mkDerivation {
-  pname = "swiss-address";
-  version = (builtins.fromTOML (builtins.readFile ../Cargo.toml)).package.version;
-  dontUnpack = true;
-  installPhase = ''
-    mkdir -p $out/{bin,libexec,share/swiss-address/db}
-    install -Dm644 ${../LICENSE} $out/share/doc/swiss-address/LICENSE
-    install -m755 ${../cli/swiss-address.py} $out/libexec/cli.py
-    substituteInPlace $out/libexec/cli.py --replace-fail '@version@' "$version"
-    cat > $out/bin/swiss-address <<EOF
-    #!${pkgs.runtimeShell}
-    exec ${pkgs.python3}/bin/python3 -I "$out/libexec/cli.py" "\$@"
-    EOF
-    chmod +x $out/bin/swiss-address
-    ln -s ${application}/bin/swiss-address $out/libexec/inspector
-    ln -s ${service}/bin/{swiss-address-service,import-control} $out/libexec/
-    cp ${../research/discovery/dictionary.tsv} $out/share/swiss-address/dictionary.tsv
-    cp ${../ingest/import.py} $out/share/swiss-address/import.py
-    cp -r ${../db/migrations} $out/share/swiss-address/db/migrations
-    install -m755 ${../db/authorize.sh} $out/share/swiss-address/db/authorize.sh
-    install -m755 ${../db/migrate.sh} $out/share/swiss-address/db/migrate.sh
-    install -m755 ${../db/refresh-owned.sh} $out/share/swiss-address/db/refresh-owned.sh
-    patchShebangs $out/share/swiss-address/db
-  '';
-  meta = {
-    description = "Self-hosted Swiss postal address search, validation and archive importer for Db2";
-    license = pkgs.lib.licenses.mit;
-    mainProgram = "swiss-address";
-    platforms = [ "x86_64-linux" ];
+let
+  manifest = builtins.fromTOML (builtins.readFile ../Cargo.toml);
+  inherit (manifest.workspace.package) version;
+  root = ../.;
+  members = [ "." ] ++ manifest.workspace.members;
+  common = {
+    inherit version;
+    cargoBuildFlags = [ "--workspace" ];
+    cargoTestFlags = [ "--workspace" ];
+    cargoLock.lockFile = ../Cargo.lock;
+    buildInputs = [ pkgs.unixodbc ];
+    nativeBuildInputs = [
+      pkgs.cmake
+      pkgs.perl
+    ];
+    dontUseCmakeConfigure = true;
+    nativeCheckInputs = [
+      pkgs.clippy
+      pkgs.rustfmt
+    ];
+    preBuild = ''
+      find "$NIX_BUILD_TOP/cargo-vendor-dir" -type f -exec touch -d @1 {} +
+    '';
   };
-}
+  # Seed only third-party compiler outputs in the offline, software-emulated CI guest.
+  deps = pkgs.rustPlatform.buildRustPackage (
+    common
+    // {
+      pname = "swiss-address-workspace-dependencies";
+      src = pkgs.runCommand "workspace-manifests" { } (
+        "mkdir -p $out\ncp ${../Cargo.lock} $out/Cargo.lock\n"
+        + pkgs.lib.concatMapStrings (member: ''
+          mkdir -p "$out/${member}/src"
+          cp ${root + "/${member}/Cargo.toml"} "$out/${member}/Cargo.toml"
+          touch "$out/${member}/src/lib.rs"
+        '') members
+        + ''
+          for member in crates/cli; do
+            echo 'fn main() {}' > "$out/$member/src/main.rs"
+          done
+        ''
+      );
+      preCheck = ''
+        cargo clippy --workspace --offline --locked --all-targets -- -D warnings
+      '';
+      installPhase = ''
+        mkdir -p "$out"
+        tar --sort=name --mtime=@2 --owner=0 --group=0 --numeric-owner \
+          --exclude=incremental --exclude=.rustc_info.json --exclude='*swiss?address*' \
+          -C target -cf - . | ${pkgs.zstd}/bin/zstd -q -3 -o "$out/dependencies.tar.zst"
+      '';
+      dontFixup = true;
+    }
+  );
+in
+pkgs.rustPlatform.buildRustPackage (
+  common
+  // {
+    pname = if withDemo then "swiss-address" else "swiss-address-headless";
+    src = pkgs.lib.fileset.toSource {
+      inherit root;
+      fileset = pkgs.lib.fileset.unions (
+        [
+          ../Cargo.toml
+          ../Cargo.lock
+          ../LICENSE
+          ../src
+          ../tests
+          ../crates
+          ../service/Cargo.toml
+          ../service/src
+          ../db/migrations
+          ../db/authorize.sh
+          ../research/discovery/dictionary.tsv
+          ../research/discovery/fixtures/sorting.utf8
+        ]
+        ++ pkgs.lib.optional withDemo ../service/web
+      );
+    };
+    buildNoDefaultFeatures = !withDemo;
+    checkNoDefaultFeatures = !withDemo;
+    postConfigure = ''
+      mkdir -p target
+      ${pkgs.zstd}/bin/zstd -qdc ${deps}/dependencies.tar.zst | tar -xf - -C target
+    '';
+    preCheck = ''
+      cargo fmt --all -- --check
+      cargo clippy --workspace ${
+        pkgs.lib.optionalString (!withDemo) "--no-default-features"
+      } --offline --locked --all-targets -- -D warnings
+    '';
+    postInstall = ''
+      test -x "$out/bin/swiss-address"
+      install -Dm644 LICENSE "$out/share/doc/swiss-address/LICENSE"
+      install -Dm644 db/authorize.sh "$out/share/swiss-address/db/authorize.sh"
+    '';
+    meta = {
+      description = "Self-hosted Swiss postal address search, validation and archive importer for Db2";
+      license = pkgs.lib.licenses.mit;
+      mainProgram = "swiss-address";
+      platforms = [ "x86_64-linux" ];
+    };
+  }
+)

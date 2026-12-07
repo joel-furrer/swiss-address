@@ -24,11 +24,11 @@ flowchart LR
 ```mermaid
 flowchart LR
     ZIP --> Inspector[Rust inspector and stage]
-    Coordinator[Python import coordinator] --> Inspector
+    Coordinator[Rust import coordinator] --> Inspector
     Inspector --> Files[Private DEL files and manifest]
     Files --> Utility[Db2 IMPORT]
     Coordinator --> Utility
-    Coordinator --> Control[Rust import-control]
+    Coordinator --> Control[Rust Db2 repository]
     Coordinator --> Stats[Fixed RUNSTATS helper]
     Utility --> Tables[(Attempt-scoped tables)]
     Stats --> Tables
@@ -41,33 +41,32 @@ flowchart LR
     HTTP -->|ODBC bound parameters| Views
 ```
 
-The two Rust executables that access Db2 run as different OS users. The HTTP reader has SELECT access to published views. The writer can stage and invoke publication procedures. Table ownership and schema migration belong to a third user. The statistics helper accepts two fixed database targets. Source identifiers and values travel through bound parameters in the service. SQL identifiers in maintenance scripts come from project-defined lists. See [permissions and migrations](../db/README.md) and [import orchestration](../ingest/README.md).
+The CLI runs commands under separate OS identities according to their database privileges. The HTTP reader has SELECT access to published views. The writer can stage and invoke publication procedures. Table ownership and schema migration belong to a third user. The statistics helper accepts two fixed database targets. Source identifiers and values travel through bound parameters in the service. SQL identifiers in maintenance commands come from project-defined lists. See [permissions and migrations](../db/README.md) and [import orchestration](../ingest/README.md).
 
 ## Rust packages and ownership
 
 ```mermaid
 flowchart TD
-    CLI[src/main.rs] --> Stage[src/stage.rs]
-    CLI --> Archive[src/archive.rs]
-    Stage --> Archive
-    Archive --> Reader[SortingReader in src/lib.rs]
-    Reader --> Record[src/record.rs]
-    Record --> Domain[src/domain.rs]
-    Reader --> Schema[src/schema.rs]
-    Reader --> Observations[src/observations.rs]
-    Server[service/src/main.rs] --> SQL[service/src/db.rs]
-    Server --> Guided[service/src/cascade.rs]
-    Guided --> SQL
-    SQL --> ODBC[odbc-api]
-    Control[service/src/bin/import-control.rs] --> ODBC
+    CLI[swiss-address] --> Source[Archive, records and domain types]
+    CLI --> Import[swiss-address-import]
+    CLI --> Client[swiss-address-client]
+    CLI --> API[HTTP server]
+    Import --> Source
+    Import --> DB[swiss-address-db2]
+    API --> DB
+    API --> Protocol[swiss-address-protocol]
+    Client --> Protocol
+    DB --> Protocol
+    DB --> ODBC[unixODBC]
+    Import --> CLP[IBM bulk utility]
 ```
 
-The root [Cargo package](../Cargo.toml) and [service package](../service/Cargo.toml) each have a committed lockfile. The separate [driver probe](../research/db2/Cargo.toml) records the target compatibility experiment. The server embeds its HTML, CSS and JavaScript at compile time. No asset server or separate frontend build runs on Rocky.
+Eight production packages share the root Cargo workspace and lockfile. The source crate retains its pure domain module beside the typed record parser. The API and Db2 reader share the typed configuration crate. HTTP clients can depend on the client and protocol without building the server or ODBC. The independent driver probe remains outside the workspace. [Runtime decision](adr/0003-native-workspace.md)
 
 - `SortingReader::next_record` lends a row tied to the reader's reusable buffers. A consumer finishes with that row before advancing. ASCII can be borrowed directly. Non-ASCII bytes are decoded strictly from Windows-1252. `DirectoryRecord::fields` preserves the wire values and `projection` exposes typed IDs and relationships. `Option` preserves genuinely absent values. [Reader](../src/lib.rs) · [Projections](../src/record.rs)
 - The archive verifier takes a bounded snapshot of the compressed input (64 MiB) and streams the single member (512 MiB limit). A physical record including CRLF is limited to 4 KiB. The importer streams at most 2 GiB of derived DEL data to private files. CRC, lengths and independent SHA-256 digests have different purposes. Only successful end-of-input verification yields a usable manifest. [Archive](../src/archive.rs) · [Stage](../src/stage.rs)
-- Typed errors retain their cause. A bad source row carries its position and field or decoding error. Import diagnostics stay in the private run directory. HTTP failures return a client-safe error and a status distinguishable from a valid empty result. [Reader errors](../src/lib.rs) · [HTTP errors](../service/src/main.rs)
-- Blocking ODBC calls run outside the async request loop. A semaphore bounds simultaneous operations to eight, with healthy verified connections reused. Up to 32 HTTP connections can be accepted. A five-second login timeout and a 30-second HTTP connection deadline limit stalls. The release unit also limits tasks and memory. [HTTP runtime](../service/src/main.rs) · [systemd unit](../deploy/swiss-address.service)
+- Typed errors retain their cause. A bad source row carries its position and field or decoding error. Import diagnostics stay in the private run directory. HTTP failures return a client-safe error and a status distinguishable from a valid empty result. [Reader errors](../src/lib.rs) · [HTTP errors](../service/src/lib.rs)
+- Blocking ODBC calls run outside the async request loop. A semaphore bounds simultaneous operations to eight, with healthy verified connections reused. Up to 32 HTTP connections can be accepted. A five-second login timeout and a 30-second HTTP connection deadline limit stalls. The release unit also limits tasks and memory. [HTTP runtime](../service/src/lib.rs) · [systemd unit](../deploy/swiss-address.service)
 
 ## Db2 relationships
 
@@ -160,7 +159,7 @@ sequenceDiagram
     A-->>B: Server-verified result
 ```
 
-Changing a parent invalidates dependent IDs. Cancelling a request limits wasted work. Checking whether a response still belongs to the active input prevents an earlier answer from overwriting a later selection. The view can offer a correction while the final decision still comes from the pinned database edition. [Browser code](../service/web/directory.js) · [Query implementation](../service/src/cascade.rs)
+Changing a parent invalidates dependent IDs. Cancelling a request limits wasted work. Checking whether a response still belongs to the active input prevents an earlier answer from overwriting a later selection. The view can offer a correction while the final decision still comes from the pinned database edition. [Browser code](../service/web/directory.js) · [Query implementation](../crates/db2/src/reader/cascade.rs)
 
 ## Deployment topology
 

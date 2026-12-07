@@ -1,6 +1,6 @@
 # Importing a sorting edition
 
-On the Rocky target, run the released importer under the dedicated local writer. Supply a read-only original ZIP accessible to `chaddrw`. For a new delivery, verify CHADDRT before running the same command with CHADDR. The first line of output identifies the private run directory. Source validation failures are recorded in its private `stage.log`.
+On the Rocky target, run the released importer under the dedicated local writer. Supply a read-only original ZIP accessible to `chaddrw`. For a new delivery, verify CHADDRT before running the same command with CHADDR. The first line of output identifies the private run directory. Source validation errors identify the failed check on stderr. Db2 utility output remains in private run files.
 
 ```bash
 sudo -u chaddrw bash -se -- CHADDRT /absolute/path/to/delivery.zip <<'IMPORT'
@@ -8,9 +8,7 @@ set -a
 source /etc/swiss-address/runtime.env
 set +a
 export PATH=/opt/swiss-address/current/bin:/opt/ibm/db2/V12.1/bin:/usr/bin:/bin
-python3 -B /opt/swiss-address/current/ingest/import.py "$1" "$2" \
-    --work-parent /var/lib/swiss-address/imports \
-    --dictionary /opt/swiss-address/current/share/dictionary.tsv
+swiss-address import "$1" --archive "$2" --work-parent /var/lib/swiss-address/imports
 IMPORT
 ```
 
@@ -21,12 +19,12 @@ The importer uses verified source metadata to allocate an attempt or identify an
 For a terminated importer with a recorded attempt ID, run recovery with the same account and environment. The run lock prevents recovery while the importer is active. Recovery checks the database state and marks an interrupted staging attempt failed. A confirmed publication remains available. Retry the original ZIP using the first command.
 
 ```bash
-python3 -B /opt/swiss-address/current/ingest/import.py CHADDRT --recover /absolute/path/to/import-run
+swiss-address import CHADDRT --recover /absolute/path/to/import-run
 ```
 
 If interruption occurred before writing the receipt, reconcile the database attempt by its archive digest with the migration owner. Database staging rows are attempt-scoped. Inspect private logs and retain the failed attempt for diagnosis. The recovery command does not remove rows. [IBM IMPORT command](https://www.ibm.com/docs/en/db2/12.1.x?topic=commands-import) · [IBM DEL input types](https://www.ibm.com/docs/en/db2/12.1.x?topic=format-del-data-type-descriptions)
 
-Under `chaddrw` with the same environment, `python3 -B /opt/swiss-address/current/ingest/test_interruption.py --work-parent /var/lib/swiss-address/imports --dictionary /opt/swiss-address/current/share/dictionary.tsv` runs the non-production crash test. It starts an ineligible synthetic delivery on CHADDRT, stops only that importer after its first commit, invokes receipt recovery and checks the previous publication and retained diagnostic state.
+Under `chaddrw` with the same environment, `python3 -B /opt/swiss-address/current/ingest/test_interruption.py --work-parent /var/lib/swiss-address/imports` runs the non-production crash test. It starts an ineligible synthetic delivery on CHADDRT, stops only that importer after its first commit, invokes receipt recovery and checks the previous publication and retained diagnostic state.
 
 
 For an independent read-only check after publication, stage the unchanged ZIP into a fresh private directory and compare every source field's UTF-8 byte total and NULL count with Db2. The check resolves the attempt by the verified archive digest. The tag is implicit in each table. This check supplements the per-file digest and utility counts.

@@ -13,11 +13,12 @@ import uuid
 import zipfile
 
 
-def verify(cli, base, work_parent, fixture):
+def verify(cli, base, work_parent, fixture, statistics_helper=None):
     # Both CLP and ODBC admin commands independently verify CURRENT SERVER and SESSION_USER.
     def command(identity, *args, ok=True, state=None):
         shell = 'set -ea; . /etc/swiss-address/runtime.env; export PATH=/opt/ibm/db2/V12.1/bin:$PATH; exec "$@"'
         result = subprocess.run(["sudo", "-n", "-Hu", identity, "bash", "-c", shell, "bash",
+                                 *(["env", "SWISS_ADDRESS_STATS_HELPER=" + statistics_helper] if statistics_helper and identity == "chaddrw" else []),
                                  cli, *args], text=True, capture_output=True, timeout=1800)
         if ok != (result.returncode == 0):
             raise RuntimeError(f"{args[0]} exited {result.returncode}: {result.stderr[-400:]}")
@@ -162,5 +163,6 @@ if __name__ == "__main__":
     parser.add_argument("--base", required=True, help="loopback CHADDRT URL including /api/v1")
     parser.add_argument("--work-parent", required=True, type=Path,
                         help="private project directory accessible to the operator and chaddrw")
+    parser.add_argument("--statistics-helper", help="absolute path to the writer's authorized owner gateway")
     args = parser.parse_args()
-    verify(args.cli, args.base, args.work_parent, Path(__file__).resolve().parents[1] / "research/discovery/fixtures/sorting.utf8")
+    verify(args.cli, args.base, args.work_parent, Path(__file__).resolve().parents[1] / "research/discovery/fixtures/sorting.utf8", args.statistics_helper)

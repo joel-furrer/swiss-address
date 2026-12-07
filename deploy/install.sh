@@ -48,8 +48,8 @@ fi
 # Validate collisions and both staged files before allowing the writer to execute it.
 (
     helper_dir="$base/libexec"
-    helper="$helper_dir/refresh-stats.py"
-    policy=/etc/sudoers.d/swiss-address-runstats
+    helper="$helper_dir/swiss-address"
+    policy=/etc/sudoers.d/swiss-address-native-runstats
     [[ $(stat -c '%u:%g:%a' "$base") == 0:0:755 ]]
     [[ ! -L $helper_dir && ! -L $helper && ! -L $policy ]]
     if [[ -d $helper_dir ]]; then
@@ -59,8 +59,8 @@ fi
     fi
     if [[ -e $helper ]]; then
         [[ -f $helper && $(stat -c '%u:%g:%a' "$helper") == 0:0:755 ]]
-        cmp -s db/refresh-stats.py "$helper" ||
-            { [[ -n $old ]] && cmp -s "$base/$old/db/refresh-stats.py" "$helper"; }
+        cmp -s bin/swiss-address "$helper" ||
+            { [[ -n $old ]] && cmp -s "$base/$old/bin/swiss-address" "$helper"; }
     fi
     if [[ -e $policy ]]; then
         [[ -f $policy && $(stat -c '%u:%g:%a' "$policy") == 0:0:440 ]]
@@ -69,7 +69,7 @@ fi
     helper_tmp=$(mktemp "$helper_dir/.refresh-stats.XXXXXXXX")
     trap 'rm -f -- "$helper_tmp" "${policy_tmp:-}"' EXIT
     policy_tmp=$(mktemp /etc/sudoers.d/.swiss-address-runstats.XXXXXXXX)
-    install -m0755 -o root -g root db/refresh-stats.py "$helper_tmp"
+    install -m0755 -o root -g root bin/swiss-address "$helper_tmp"
     install -m0440 -o root -g root deploy/swiss-address-runstats.sudoers "$policy_tmp"
     /usr/sbin/visudo -cf "$policy_tmp"
     mv -Tf "$helper_tmp" "$helper"
