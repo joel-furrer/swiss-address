@@ -74,12 +74,16 @@ BEGIN
     DECLARE active_id BIGINT;
     DECLARE target_id BIGINT;
     DECLARE previous BIGINT;
+    IF SESSION_USER<>'CHADDRM' OR (SELECT MAX(version) FROM chaddr.schema_migration)<>5 THEN
+        SIGNAL SQLSTATE '75021' SET MESSAGE_TEXT='Expected migration owner and compatible schema';
+    END IF;
     SELECT edition_id INTO active_id FROM chaddr.publication WHERE slot=1 WITH RS USE AND KEEP EXCLUSIVE LOCKS;
     IF p_expected IS NULL OR NOT EXISTS (SELECT 1 FROM chaddr.attempt
                 WHERE attempt_id=active_id AND archive_sha256=p_expected) THEN
         SIGNAL SQLSTATE '75016' SET MESSAGE_TEXT='Active digest differs from expected';
     END IF;
     SET target_id=(SELECT attempt_id FROM chaddr.attempt WHERE published_digest=p_target
+        AND (import_schema IS NULL OR import_schema BETWEEN 1 AND 5)
         AND (retired_at IS NULL OR p_action='RETIRE'));
     IF target_id IS NULL THEN
         SIGNAL SQLSTATE '75022' SET MESSAGE_TEXT='Target must be a retained validated edition';

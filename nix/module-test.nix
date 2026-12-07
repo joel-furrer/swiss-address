@@ -16,6 +16,13 @@ pkgs.testers.runNixOSTest {
         listen = "127.0.0.1:19091";
         database = "POSTTEST";
       };
+      importer = {
+        enable = true;
+        archive = "/run/synthetic-source.zip";
+        clpDirectory = "/opt/ibm/bin";
+        instance = "db2test";
+        statisticsHelper = "/opt/test/refresh";
+      };
       passwordFile = "/run/test-reader";
     };
     # Synthetic credential exists only inside the disposable guest.
@@ -25,6 +32,8 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("swiss-address.service")
     machine.wait_for_open_port(19091)
+    machine.succeed("test $(systemctl show -p LoadState --value swiss-address-import) = loaded")
+    machine.succeed("test $(systemctl show -p ActiveState --value swiss-address-import) = inactive")
     machine.succeed("curl -fsS localhost:19091/api/v1/live | grep true")
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' localhost:19091/) = 404")
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' localhost:19091/api/v1/ready) = 503")
