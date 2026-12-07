@@ -1,5 +1,6 @@
 listen = "127.0.0.1:8786"
 demo = false
+historical_reads = false
 database = "POSTDATA"
 dsn = "SwissPost"
 reader = "CHADDRR"

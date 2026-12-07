@@ -9,6 +9,7 @@ pkgs.stdenvNoCC.mkDerivation {
   dontUnpack = true;
   installPhase = ''
     mkdir -p $out/{bin,libexec,share/swiss-address/db}
+    install -Dm644 ${../LICENSE} $out/share/doc/swiss-address/LICENSE
     install -m755 ${../cli/swiss-address.py} $out/libexec/cli.py
     substituteInPlace $out/libexec/cli.py --replace-fail '@version@' "$version"
     cat > $out/bin/swiss-address <<EOF
@@ -28,6 +29,7 @@ pkgs.stdenvNoCC.mkDerivation {
   '';
   meta = {
     description = "Self-hosted Swiss postal address search, validation and archive importer for Db2";
+    license = pkgs.lib.licenses.mit;
     mainProgram = "swiss-address";
     platforms = [ "x86_64-linux" ];
   };

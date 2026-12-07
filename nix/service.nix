@@ -1,7 +1,10 @@
-{ pkgs }:
+{
+  pkgs,
+  withDemo ? true,
+}:
 let
   common = {
-    version = "0.1.0";
+    version = (builtins.fromTOML (builtins.readFile ../service/Cargo.toml)).package.version;
     cargoLock.lockFile = ../service/Cargo.lock;
     buildInputs = [ pkgs.unixodbc ];
     # cargoSetupHook copies the immutable vendor sources with fresh mtimes.
@@ -47,14 +50,28 @@ pkgs.rustPlatform.buildRustPackage (
   common
   // {
     pname = "swiss-address-service";
-    src = ../service;
+    src = pkgs.lib.fileset.toSource {
+      root = ../service;
+      fileset = pkgs.lib.fileset.unions (
+        [
+          ../service/Cargo.toml
+          ../service/Cargo.lock
+          ../service/src
+        ]
+        ++ pkgs.lib.optional withDemo ../service/web
+      );
+    };
+    buildNoDefaultFeatures = !withDemo;
+    checkNoDefaultFeatures = !withDemo;
     postConfigure = ''
       mkdir -p target
       ${pkgs.zstd}/bin/zstd -qdc ${dependencies}/dependencies.tar.zst | tar -xf - -C target
     '';
     preCheck = ''
       cargo fmt --all -- --check
-      cargo clippy --offline --locked --all-targets -- -D warnings
+      cargo clippy ${
+        pkgs.lib.optionalString (!withDemo) "--no-default-features"
+      } --offline --locked --all-targets -- -D warnings
     '';
   }
 )

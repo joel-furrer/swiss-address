@@ -26,6 +26,8 @@ swiss-address search --postcode 8406
 swiss-address validate --postcode "$postcode" --locality "$locality" --street "$street" --house "$house"
 ```
 
+For a package built without any frontend assets, install `.#swiss-address-headless`. It exposes the same API and CLI and rejects the demo option.
+
 Query commands return JSON. Validation returns `unique`, `multiple` or `none`. Service failure has a nonzero CLI exit code. The HTTP client needs only the API URL. Set `SWISS_ADDRESS_API_URL` or pass `--url` to target another deployment.
 
 ## Operate and integrate
@@ -42,7 +44,7 @@ The Rust archive reader validates and stages a bounded stream. The importer uses
 
 The package targets x86_64 Linux. The reference database deployment runs Db2 LUW 12.1 on Rocky Linux. The [release checkpoint](STATUS.md) distinguishes current candidate checks from prior live verification. Public release, additional platforms and container deployment are unverified.
 
-Post CH AG supplies the sorting directory. Operators acquire their own copy through the publisher. The source tree excludes the directory, upstream manual and proprietary IBM driver. A software license decision for the project's own code is pending.
+Post CH AG supplies the sorting directory. Operators acquire their own copy through the publisher. The source tree excludes the directory, upstream manual and proprietary IBM driver. SwissAddress project code is available under the [MIT License](LICENSE). Swiss Post data, IBM software and third-party dependencies retain their own license terms.
 
 ## Use the deployed directory
 
