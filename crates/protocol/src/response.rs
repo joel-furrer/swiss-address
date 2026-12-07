@@ -27,6 +27,17 @@ pub enum Outcome {
     Multiple,
 }
 
+impl Outcome {
+    /// Compute the outcome before applying the response's display limit.
+    pub fn from_candidate_count(count: usize) -> Self {
+        match count {
+            0 => Self::None,
+            1 => Self::Unique,
+            _ => Self::Multiple,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Matches {
     pub edition: Edition,

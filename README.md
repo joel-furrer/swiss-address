@@ -51,3 +51,5 @@ Post CH AG supplies the sorting directory. Operators acquire their own copy thro
 ## Use the deployed directory
 
 The original Rocky deployment and German school presentation have separate instructions. [Reference deployment and SSH tunnel](docs/operations.md#use-the-deployed-directory) · [Presentation](docs/presentation/README.md)
+
+Binary distributions include upstream dependency notices in `share/doc/swiss-address/third-party-notices.tar.gz`.

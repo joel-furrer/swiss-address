@@ -183,11 +183,7 @@ pub fn lookup(
 
 pub(crate) fn matches(edition: Edition, mut rows: Vec<[String; 6]>) -> Matches {
     let truncated = rows.len() > 20;
-    let outcome = match rows.len() {
-        0 => Outcome::None,
-        1 => Outcome::Unique,
-        _ => Outcome::Multiple,
-    };
+    let outcome = Outcome::from_candidate_count(rows.len());
     rows.truncate(20);
     let addresses = rows
         .into_iter()

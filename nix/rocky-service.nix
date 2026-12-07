@@ -35,6 +35,9 @@ product.overrideAttrs (old: {
     done
   '';
   installPhase = ''
+    install -Dm644 ${
+      import ./notices.nix { inherit pkgs; }
+    } "$out/share/doc/swiss-address/third-party-notices.tar.gz"
     install -Dm755 target/x86_64-unknown-linux-gnu/release/swiss-address "$out/bin/swiss-address"
   '';
   allowedReferences = [ ];

@@ -95,6 +95,9 @@ pkgs.rustPlatform.buildRustPackage (
     '';
     postInstall = ''
       test -x "$out/bin/swiss-address"
+      install -Dm644 ${
+        import ./notices.nix { inherit pkgs; }
+      } "$out/share/doc/swiss-address/third-party-notices.tar.gz"
       install -Dm644 LICENSE "$out/share/doc/swiss-address/LICENSE"
       install -Dm644 db/authorize.sh "$out/share/swiss-address/db/authorize.sh"
     '';
