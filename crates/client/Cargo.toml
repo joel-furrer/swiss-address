@@ -1,0 +1,16 @@
+[package]
+name = "swiss-address-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+swiss-address-protocol = { path = "../protocol" }
+thiserror.workspace = true
+serde_json.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+url = "2"
+
+[lints]
+workspace = true

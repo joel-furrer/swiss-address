@@ -1,9 +1,9 @@
 //! Owner-only maintenance of validated editions. Each cleanup statement commits one batch.
-use super::{diagnostic, scalar};
+use super::{DbError, diagnostic, scalar};
 use odbc_api::{Connection, Cursor, IntoParameter, parameter::VarCharArray};
 use serde_json::{Map, Value, json};
 
-fn digest(value: &str) -> Result<&str, String> {
+fn digest(value: &str) -> Result<&str, DbError> {
     if value.len() == 64
         && value
             .bytes()
@@ -15,7 +15,7 @@ fn digest(value: &str) -> Result<&str, String> {
     }
 }
 
-fn list(db: &Connection<'_>, after: i64) -> Result<(), String> {
+fn list(db: &Connection<'_>, after: i64) -> Result<(), DbError> {
     let sql = "SELECT TRIM(CHAR(a.attempt_id)),a.archive_sha256,a.effective_date,a.state,\
         VARCHAR(a.created_at),VARCHAR(a.published_at),VARCHAR(a.retired_at),s.source_name,\
         a.importer_version,TRIM(CHAR(a.import_schema)),TRIM(CHAR(a.expected_rows)),\
@@ -72,7 +72,7 @@ fn list(db: &Connection<'_>, after: i64) -> Result<(), String> {
     Ok(())
 }
 
-fn prune_status(db: &Connection<'_>, target: &str) -> Result<String, String> {
+fn prune_status(db: &Connection<'_>, target: &str) -> Result<String, DbError> {
     let sql = "SELECT CASE WHEN a.retired_at IS NOT NULL THEN 'RETIRED' \
         WHEN p.edition_id=a.attempt_id THEN 'ACTIVE' WHEN a.attempt_id=(SELECT previous_id \
         FROM chaddr.edition_change ORDER BY change_id DESC FETCH FIRST 1 ROW ONLY) THEN 'PREVIOUS' \
@@ -83,7 +83,7 @@ fn prune_status(db: &Connection<'_>, target: &str) -> Result<String, String> {
     )
 }
 
-fn change(db: &Connection<'_>, action: &str, target: &str, expected: &str) -> Result<(), String> {
+fn change(db: &Connection<'_>, action: &str, target: &str, expected: &str) -> Result<(), DbError> {
     db.execute(
         "CALL chaddr.manage_edition(?,?,?)",
         (
@@ -97,7 +97,7 @@ fn change(db: &Connection<'_>, action: &str, target: &str, expected: &str) -> Re
     Ok(())
 }
 
-fn reclaim(db: &Connection<'_>, target: &str) -> Result<(), String> {
+fn reclaim(db: &Connection<'_>, target: &str) -> Result<(), DbError> {
     // A committed retirement is irreversible. Retries resume against remaining rows.
     // The fixed table list and typed parameter keep operator input out of SQL.
     for tag in (0..9).rev() {
@@ -120,18 +120,34 @@ fn reclaim(db: &Connection<'_>, target: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn run(db: &Connection<'_>, args: &[String]) -> Result<(), String> {
-    match args {
-        [action, after] if action == "list" => {
-            let after = after
-                .parse::<i64>()
-                .map_err(|_| "invalid pagination cursor")?;
-            if after < 0 {
-                return Err("invalid pagination cursor".into());
-            }
-            list(db, after)
+pub enum EditionAction<'a> {
+    List(i64),
+    Activate {
+        target: &'a str,
+        expected: &'a str,
+    },
+    Prune {
+        target: &'a str,
+        expected: Option<&'a str>,
+    },
+}
+
+pub(super) fn run(db: &Connection<'_>, action: EditionAction<'_>) -> Result<(), DbError> {
+    match action {
+        EditionAction::List(after) if after >= 0 => list(db, after),
+        EditionAction::List(_) => Err("invalid pagination cursor".into()),
+        EditionAction::Activate { target, expected } => {
+            change(db, "ACTIVATE", digest(target)?, expected)?;
+            println!(
+                "{}",
+                json!({"action":"activate","sha256":target,"complete":true})
+            );
+            Ok(())
         }
-        [action, target] if action == "prune" => {
+        EditionAction::Prune {
+            target,
+            expected: None,
+        } => {
             let status = prune_status(db, digest(target)?)?;
             println!(
                 "{}",
@@ -139,21 +155,17 @@ pub fn run(db: &Connection<'_>, args: &[String]) -> Result<(), String> {
             );
             Ok(())
         }
-        [action, target, expected] if action == "prune" || action == "activate" => {
-            let target = digest(target)?;
-            let expected = digest(expected)?;
-            if action == "activate" {
-                change(db, "ACTIVATE", target, expected)?;
-            } else {
-                change(db, "RETIRE", target, expected)?;
-                reclaim(db, target)?;
-            }
+        EditionAction::Prune {
+            target,
+            expected: Some(expected),
+        } => {
+            change(db, "RETIRE", digest(target)?, expected)?;
+            reclaim(db, target)?;
             println!(
                 "{}",
-                json!({"action":action,"sha256":target,"complete":true})
+                json!({"action":"prune","sha256":target,"complete":true})
             );
             Ok(())
         }
-        _ => Err("invalid edition operation".into()),
     }
 }

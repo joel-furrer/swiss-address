@@ -1,0 +1,25 @@
+[package]
+name = "swiss-address"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt","registry"] }
+swiss-address-db2 = { path = "../db2" }
+swiss-address-import = { path = "../import" }
+clap.workspace = true
+swiss-address-source = { path = "../.." }
+swiss-address-service = { path = "../../service", default-features = false }
+swiss-address-client = { path = "../client" }
+
+[lints]
+workspace = true
+
+[features]
+default = ["demo"]
+demo = ["swiss-address-service/demo"]
+
+[dev-dependencies]
+tempfile = "3"

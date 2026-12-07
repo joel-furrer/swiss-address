@@ -1,0 +1,19 @@
+[package]
+name = "swiss-address-import"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+signal-hook = { version = "0.3", default-features = false }
+tracing.workspace = true
+swiss-address-db2 = { path = "../db2" }
+swiss-address-source = { path = "../.." }
+sha2.workspace = true
+thiserror.workspace = true
+tempfile = "3"
+rustix = { version = "1", features = ["process", "fs"] }
+
+[lints]
+workspace = true

@@ -74,6 +74,11 @@ pub struct SortingSchema {
 }
 
 impl SortingSchema {
+    /// Source field names in the publisher's positional order.
+    pub fn field_names(&self, kind: RecordKind) -> impl Iterator<Item = &'static str> + '_ {
+        self.by_kind[kind as usize].iter().map(|field| field.name)
+    }
+
     pub fn load() -> Result<Self, SchemaError> {
         Self::from_dictionary(DICTIONARY)
     }
