@@ -1,7 +1,8 @@
 //! Edition-scoped selection by ONRP, STRID and HAUSKEY.
-use super::db::{self, Edition, Matches, prefix, query};
+use super::db::{self, Edition, prefix, query};
 use super::{Filters, ReadError};
 use serde_json::{Value, json};
+use swiss_address_protocol::response::Matches;
 
 const LIST_LIMIT: usize = 12;
 

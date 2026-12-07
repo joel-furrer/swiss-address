@@ -109,3 +109,12 @@ Prune defaults to inspection. A destructive request requires **both** `--apply` 
 Run the installed release's [CHADDRT update exercise](../acceptance/edition_update.py) from the reference deployment host. It requires a loopback CHADDRT API, private shared test workspace, owner/writer access and an existing active edition. The script generates full synthetic editions, replaces an entrance, exercises failed and repeated updates, guards the current and preceding editions, tests retirement and restores the original selection. Run the existing [interruption harness](../ingest/test_interruption.py) separately. Compare a real update with its internal header date. Publication takes effect as soon as a successful import commits. Schedule production imports for the edition you intend to serve.
 
 For a NixOS host with an independently installed full Db2 client, the module can define an explicit import oneshot. Set `services.swiss-address.importer.enable`, `archive`, `clpDirectory`, `instance` and `statisticsHelper`. Provision chaddrw with local Db2 authentication. Supply the ZIP in a runtime path readable by chaddrw, finish writing it, then run `systemctl start swiss-address-import`. The import unit can also run on an importer-only host with the API disabled. The unit uses the configured database name, its own writer identity and private /var/lib/swiss-address-import. It runs only on explicit start. Recover an interrupted attempt from its private run directory before retrying. NixOS-to-live-Db2 import remains a release acceptance gate.
+
+## Native Rust integration
+
+Depend on `swiss-address-client` by path in a source checkout. It uses HTTP(S) and has no ODBC dependency. The `validate`, `search` and `edition` methods decode the public response types. Check `Outcome::Multiple` before selecting an entrance and propagate transport and HTTP errors separately from a successful empty result. The example accepts an address from its caller. [Rust client example](../crates/client/examples/validate.rs)
+
+```sh
+cargo run --locked -p swiss-address-client --example validate -- \
+  "$SWISS_ADDRESS_API_URL" "$POSTCODE" "$LOCALITY" "$STREET" "$HOUSE"
+```

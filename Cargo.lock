@@ -1083,6 +1083,7 @@ dependencies = [
 name = "swiss-address-client"
 version = "0.2.0"
 dependencies = [
+ "serde",
  "serde_json",
  "swiss-address-protocol",
  "thiserror",

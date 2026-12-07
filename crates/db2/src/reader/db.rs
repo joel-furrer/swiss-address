@@ -1,5 +1,6 @@
 use odbc_api::{Cursor, IntoParameter, parameter::VarCharArray};
 use serde::Serialize;
+use swiss_address_protocol::response::{Address, Edition as EditionInfo, Matches, Outcome};
 
 use super::{Filters, ReadError};
 
@@ -55,10 +56,8 @@ pub fn verify_server(
 
 #[derive(Serialize)]
 pub struct Edition {
-    pub id: String,
-    pub effective_date: String,
-    pub code: String,
-    pub records: u64,
+    #[serde(flatten)]
+    public: EditionInfo,
     #[serde(skip)]
     pub(crate) attempt: String,
 }
@@ -89,10 +88,12 @@ pub fn edition(
         ReadError::Unavailable
     })?;
     Ok(Edition {
-        id,
-        effective_date,
-        code,
-        records: records.parse().map_err(|_| ReadError::Result)?,
+        public: EditionInfo {
+            id,
+            effective_date,
+            code,
+            records: records.parse().map_err(|_| ReadError::Result)?,
+        },
         attempt,
     })
 }
@@ -124,24 +125,6 @@ fn name_match(columns: &[&str], exact: bool, text: &str, args: &mut Vec<String>)
         })
         .collect();
     format!("({})", predicates.join(" OR "))
-}
-
-#[derive(Serialize)]
-pub struct Address {
-    id: String,
-    postcode: String,
-    locality: String,
-    street: String,
-    house: String,
-    canton: String,
-}
-
-#[derive(Serialize)]
-pub struct Matches {
-    edition: Edition,
-    pub outcome: &'static str,
-    truncated: bool,
-    addresses: Vec<Address>,
 }
 
 pub fn lookup(
@@ -201,9 +184,9 @@ pub fn lookup(
 pub(crate) fn matches(edition: Edition, mut rows: Vec<[String; 6]>) -> Matches {
     let truncated = rows.len() > 20;
     let outcome = match rows.len() {
-        0 => "none",
-        1 => "unique",
-        _ => "multiple",
+        0 => Outcome::None,
+        1 => Outcome::Unique,
+        _ => Outcome::Multiple,
     };
     rows.truncate(20);
     let addresses = rows
@@ -218,7 +201,7 @@ pub(crate) fn matches(edition: Edition, mut rows: Vec<[String; 6]>) -> Matches {
         })
         .collect();
     Matches {
-        edition,
+        edition: edition.public,
         outcome,
         truncated,
         addresses,

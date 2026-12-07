@@ -18,7 +18,10 @@ pub enum ClientError {
     Response(#[from] serde_json::Error),
 }
 
-pub use swiss_address_protocol::Operation as Endpoint;
+pub use swiss_address_protocol::{
+    Operation as Endpoint,
+    response::{Edition, Matches, Outcome},
+};
 
 pub struct Client {
     base: Url,
@@ -50,7 +53,41 @@ impl Client {
         })
     }
 
+    pub fn edition(&self) -> Result<Edition, ClientError> {
+        self.request(Endpoint::Edition, &[])
+    }
+
+    pub fn validate(
+        &self,
+        postcode: &str,
+        locality: &str,
+        street: &str,
+        house: &str,
+    ) -> Result<Matches, ClientError> {
+        self.request(
+            Endpoint::Validate,
+            &[
+                ("postcode", postcode),
+                ("locality", locality),
+                ("street", street),
+                ("house", house),
+            ],
+        )
+    }
+
+    pub fn search(&self, fields: &[(&str, &str)]) -> Result<Matches, ClientError> {
+        self.request(Endpoint::Search, fields)
+    }
+
     pub fn get(&self, endpoint: Endpoint, query: &[(&str, &str)]) -> Result<Value, ClientError> {
+        self.request(endpoint, query)
+    }
+
+    fn request<T: serde::de::DeserializeOwned>(
+        &self,
+        endpoint: Endpoint,
+        query: &[(&str, &str)],
+    ) -> Result<T, ClientError> {
         let mut url = self.base.clone();
         url.path_segments_mut()
             .map_err(|_| ClientError::BaseUrl)?

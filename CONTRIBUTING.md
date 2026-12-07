@@ -12,7 +12,7 @@ The workspace package version identifies the application. Use Semantic Versionin
 
 ## Release procedure
 
-1. Set the workspace package version and update the root Cargo.lock and update the changelog. Review applicable code, dependency and third-party distribution rights.
+1. Update the workspace package version, root Cargo.lock and changelog together. Review applicable code, dependency and third-party distribution rights.
 2. From a clean checkout, build and install the package in an empty profile, execute its CLI and run the locked checks and isolated service test. Record the exact tree and outputs.
 3. Verify the driver and migrations on CHADDRT, import a real archive, exercise a newer edition, interruption, concurrency, rollback and cleanup, and compare API behavior across publication. Verify the documented external integration examples.
 4. Review the actual diff and hosted result, integrate through the protected branch, verify the integrated tree and repeat essential checks. Roll out the versioned application, confirm the active dataset and preserve the last working release.

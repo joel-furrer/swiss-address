@@ -1,4 +1,5 @@
 //! Public directory query types and route names.
+pub mod response;
 use serde::Deserialize;
 
 #[derive(Debug, thiserror::Error)]
