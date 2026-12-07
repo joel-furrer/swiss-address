@@ -11,7 +11,7 @@ pkgs.runCommand "swiss-address-third-party-notices.tar.gz" { } ''
   # Include the upstream texts and bundled C library notices in each locked crate.
   find -L . -type f \( -iname 'licen[sc]e*' -o -iname 'copying*' -o -iname 'notice*' \
     -o -iname 'copyright*' -o -iname 'third*party*notice*' -o -path './*/Cargo.toml' \) \
-    -exec cp --parents -t "$destination" -- {} +
+    -exec sh -c 'destination=$1; shift; for file do install -Dm644 "$file" "$destination/$file"; done' sh "$destination" {} +
   cd "$destination"
   tar --sort=name --mtime=@1 --owner=0 --group=0 --numeric-owner -cf - . | gzip -n > "$out"
 ''

@@ -1070,6 +1070,7 @@ name = "swiss-address"
 version = "0.2.0"
 dependencies = [
  "clap",
+ "rustix",
  "swiss-address-client",
  "swiss-address-db2",
  "swiss-address-import",

@@ -300,6 +300,13 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    // IBM creates its own MESSAGES files. Set the mask before spawning threads or utilities.
+    if matches!(
+        cli.command,
+        Command::Import { .. } | Command::RefreshStats { .. }
+    ) {
+        rustix::process::umask(rustix::fs::Mode::RWXG | rustix::fs::Mode::RWXO);
+    }
     // Limit diagnostics to application targets. Driver and transport logs can contain input.
     use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
     let targets =
