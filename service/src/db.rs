@@ -38,11 +38,11 @@ pub(crate) fn query<const N: usize>(
     Ok(rows)
 }
 
-pub fn verify_server(db: &Connection<'_>, expected: &str) -> Result<(), ApiError> {
+pub fn verify_server(db: &Connection<'_>, expected: &str, reader: &str) -> Result<(), ApiError> {
     let row = query::<2>(db, "VALUES(CURRENT SERVER,SESSION_USER)", &[], 1)?
         .pop()
         .ok_or(ApiError::Result)?;
-    if row[0].trim_end() != expected || row[1].trim_end() != "CHADDRR" {
+    if row[0].trim_end() != expected || row[1].trim_end() != reader {
         return Err(ApiError::Result);
     }
     Ok(())
@@ -58,12 +58,19 @@ pub struct Edition {
     pub(crate) attempt: String,
 }
 
-pub fn edition(db: &Connection<'_>, digest: Option<&str>) -> Result<Edition, ApiError> {
+pub fn edition(
+    db: &Connection<'_>,
+    digest: Option<&str>,
+    historical_reads: bool,
+) -> Result<Edition, ApiError> {
     let mut sql = String::from(
         "SELECT ARCHIVE_SHA256, EFFECTIVE_DATE, EDITION_CODE, TRIM(CHAR(EXPECTED_ROWS)), TRIM(CHAR(ATTEMPT_ID)) FROM CHADDR.EDITIONS WHERE ",
     );
     let mut args = Vec::new();
     if let Some(id) = digest {
+        if !historical_reads {
+            sql.push_str("IS_CURRENT=1 AND ");
+        }
         sql.push_str("ARCHIVE_SHA256=CAST(? AS CHAR(64))");
         args.push(id.to_owned());
     } else {
@@ -131,8 +138,12 @@ pub struct Matches {
     addresses: Vec<Address>,
 }
 
-pub fn lookup(db: &Connection<'_>, f: &Filters, exact: bool) -> Result<Matches, ApiError> {
-    let edition = edition(db, f.version.as_deref())?;
+pub fn lookup(
+    db: &Connection<'_>,
+    f: &Filters,
+    exact: bool,
+    edition: Edition,
+) -> Result<Matches, ApiError> {
     let mut sql = String::from(
         "SELECT b.HAUSKEY,l.POSTLEITZAHL,l.ORTBEZ27,s.STRBEZL,COALESCE(b.HNR,'')||COALESCE(b.HNRA,''),l.KANTON FROM CHADDR.H01 l JOIN CHADDR.H04 s ON s.ATTEMPT_ID=l.ATTEMPT_ID AND s.K_ONRP=l.K_ONRP JOIN LATERAL (SELECT b.HAUSKEY,b.K_HAUSKEY,b.HNR,b.HNRA FROM CHADDR.H06 b WHERE b.ATTEMPT_ID=s.ATTEMPT_ID AND b.K_STRID=s.K_STRID",
     );
@@ -220,8 +231,11 @@ pub struct Suggestions {
     suggestions: Vec<Suggestion>,
 }
 
-pub fn suggest(db: &Connection<'_>, f: &Filters) -> Result<Suggestions, ApiError> {
-    let edition = edition(db, f.version.as_deref())?;
+pub fn suggest(
+    db: &Connection<'_>,
+    f: &Filters,
+    edition: Edition,
+) -> Result<Suggestions, ApiError> {
     let mut args = vec![edition.attempt.clone()];
     let mut sql;
     if f.kind == "street" {

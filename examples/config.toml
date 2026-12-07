@@ -1,0 +1,9 @@
+listen = "127.0.0.1:8786"
+demo = false
+database = "POSTDATA"
+dsn = "SwissPost"
+reader = "CHADDRR"
+# password_file = "/run/secrets/swiss-address-reader"
+workers = 8
+connections = 32
+request_seconds = 30
