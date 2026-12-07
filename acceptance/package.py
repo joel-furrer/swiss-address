@@ -3,8 +3,10 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
+import signal
 import tempfile
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -29,11 +31,54 @@ def get(base, path, status):
         return response.read()
 
 
+def partial_request(port):
+    sock = socket.create_connection(("127.0.0.1", port), timeout=3)
+    sock.sendall(b"GET /api/v1/live HTTP/1.1\r\nHost: localhost\r\n")
+    return sock
+
+
+def finish(sock):
+    sock.sendall(b"\r\n")
+    with sock.makefile("rb") as response:
+        data = response.read()
+    assert data.startswith(b"HTTP/1.1 200") and b'{"live":true}' in data
+
+
+def verify_admission_and_shutdown(port, proc):
+    # A partial header holds the only HTTP permit. The second complete request
+    # must wait for the admitted request and still work when capacity returns.
+    with partial_request(port) as first, partial_request(port) as queued:
+        queued.sendall(b"\r\n")
+        queued.settimeout(0.2)
+        try:
+            queued.recv(1)
+        except TimeoutError:
+            pass
+        else:
+            raise AssertionError("second request bypassed the HTTP limit")
+        finish(first)
+        queued.settimeout(3)
+        with queued.makefile("rb") as response:
+            assert b'{"live":true}' in response.read()
+    with partial_request(port) as admitted, partial_request(port) as queued:
+        queued.sendall(b"\r\n")
+        queued.settimeout(0.2)
+        try:
+            queued.recv(1)
+        except TimeoutError:
+            pass
+        else:
+            raise AssertionError("partial request did not hold its permit")
+        proc.send_signal(signal.SIGTERM)
+        finish(admitted)
+        assert proc.wait(8) == 0
+
+
 def service(demo):
     flags = ["--demo"] if demo else []
     with tempfile.TemporaryDirectory() as temp:
         config = Path(temp) / "settings.toml"
-        config.write_text("listen='127.0.0.1:0'\ndsn='MissingTestDSN'\n")
+        config.write_text("listen='127.0.0.1:0'\ndsn='MissingTestDSN'\nconnections=1\nrequest_seconds=4\n")
         proc = subprocess.Popen([cli, "serve", "--config", config, *flags], stderr=subprocess.PIPE,
                                 env=dict(os.environ, ODBCSYSINI=temp, ODBCINI=temp + "/odbc.ini"), text=True)
         try:
@@ -62,8 +107,10 @@ def service(demo):
             else:
                 for path in ["/", "/directory.css", "/directory.js"]:
                     get(base, path, 404)
+                verify_admission_and_shutdown(int(port[1]), proc)
         finally:
-            proc.terminate()
+            if proc.poll() is None:
+                proc.terminate()
             assert proc.wait(timeout=10) == 0
 
 
