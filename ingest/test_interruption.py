@@ -18,6 +18,8 @@ def clp(sql):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-parent", required=True, type=Path)
+    parser.add_argument("--signal", choices=("kill", "term"), default="kill",
+                        help="force a crash or request orderly cancellation after a committed header")
     args = parser.parse_args()
     os.umask(0o077)
     os.environ.update(LC_ALL="C", LANG="C", DB2CODEPAGE="1208")
@@ -57,11 +59,15 @@ def main():
                 raise RuntimeError("timed out waiting for the header commit")
         finally:
             if process.poll() is None:
-                os.killpg(process.pid, signal.SIGKILL)
+                os.killpg(process.pid, signal.SIGKILL if args.signal == "kill" else signal.SIGTERM)
                 process.wait(timeout=15)
         db, attempt = (run / "attempt").read_text().split()
         if db != "CHADDRT" or not re.fullmatch(r"[1-9][0-9]*", attempt):
             raise RuntimeError("invalid synthetic receipt")
+        if (run / "R00.msg").stat().st_mode & 0o777 != 0o600:
+            raise RuntimeError("Db2 utility diagnostics must be private")
+        if args.signal == "term" and clp(f"select state from chaddr.attempt where attempt_id={attempt}") != "FAILED":
+            raise RuntimeError("SIGTERM left an unreconciled attempt")
         subprocess.run(["swiss-address", "import", db, "--recover", str(run)], check=True, timeout=120)
         if clp(f"select state from chaddr.attempt where attempt_id={attempt}") != "FAILED":
             raise RuntimeError("partial attempt was not marked failed")

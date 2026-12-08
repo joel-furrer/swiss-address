@@ -1,6 +1,6 @@
 # Installation and operations
 
-Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. Each package contains the public CLI, native inspector, read-only server, import helper, dictionary and immutable migration scripts. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
+Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and the six SQL migrations and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
 
 ## Configure a reader
 
@@ -60,7 +60,7 @@ swiss-address edition
 swiss-address import "$database" --recover "$interrupted_run_directory"
 ```
 
-The original admin utilities require a local Db2 CLP and a table-owner RUNSTATS helper. See the [writer runbook](../ingest/README.md) for operating prerequisites. Keep a private backup and verify it before changing the schema or cleaning historical data. Record the active digest before and after updating. A read-only API instance can run separately from the administration host.
+Bulk import requires a working Db2 CLP and permission to invoke the table-owner statistics command. The native migrator uses ODBC. See the [writer runbook](../ingest/README.md) for operating prerequisites. Keep a private backup and verify it before changing the schema or cleaning historical data. Record the active digest before and after updating. A read-only API instance can run separately from the administration host.
 
 ## Upgrades and recovery
 
