@@ -38,6 +38,7 @@ assert runner.wantedBy == [ ];
 assert runner.serviceConfig.Restart == "on-success";
 assert runner.serviceConfig.SuccessExitStatus == [ 2 ];
 assert !config.systemd.sockets.podman.enable;
+assert !config.nix.settings.substitute && config.nix.settings.substituters == [ ];
 assert config.nix.settings.trusted-users == [ "root" ];
 assert config.nix.settings.sandbox && !config.nix.settings.sandbox-fallback;
 assert config.users.users.ci-job.uid == 190999;

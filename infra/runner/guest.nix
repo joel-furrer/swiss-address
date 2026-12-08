@@ -96,7 +96,9 @@ in
       "root"
       "ci-job"
     ];
-    substituters = lib.mkForce [ "https://cache.nixos.org/" ];
+    # The project runner builds from its seeded store with no public egress.
+    substitute = false;
+    substituters = lib.mkForce [ ];
     max-jobs = 1;
     cores = 2;
   };

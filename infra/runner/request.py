@@ -18,6 +18,8 @@ def main():
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(31 * 60)
         client.connect("/run/swiss-address-worker/socket")
+        if request != {"probe": True}:
+            print("Waiting for the isolated repository checks.", flush=True)
         client.sendall(data)
         client.shutdown(socket.SHUT_WR)
         with client.makefile("rb") as replies:

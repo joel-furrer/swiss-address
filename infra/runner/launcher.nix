@@ -46,6 +46,8 @@ let
     test ! -e /run/swiss-pilot-canary
     test -z "''${GITHUB_TOKEN:-}''${FORGEJO_TOKEN:-}''${SSH_AUTH_SOCK:-}"
     result=$(HOME=/tmp nix store info --json)
+    test "$(nix config show substitute)" = false
+    test -z "$(nix config show substituters)"
     echo "$result" | ${pkgs.jq}/bin/jq -e '.trusted == false and .url == "daemon"' >/dev/null
   '';
   worker = pkgs.writeShellScript "swiss-address-worker" ''
