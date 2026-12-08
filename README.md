@@ -44,7 +44,7 @@ The Rust archive reader validates and stages a bounded stream. The importer uses
 
 ## Delivery status and rights
 
-The package targets x86_64 Linux. The reference database deployment runs Db2 LUW 12.1 on Rocky Linux. The [release checkpoint](STATUS.md) distinguishes current candidate checks from prior live verification. Public release, additional platforms and container deployment are unverified.
+The package targets x86_64 Linux. The reference database deployment runs Db2 LUW 12.1 on Rocky Linux. The native service has passed deployment and live API checks on the reference Rocky host. The native migrator has installed all six schema versions on an empty database. The NixOS module has served live Db2 queries with an operator-supplied IBM client. Additional architectures and OCI deployment are unverified. [Release checkpoint](STATUS.md)
 
 Post CH AG supplies the sorting directory. Operators acquire their own copy through the publisher. The source tree excludes the directory, upstream manual and proprietary IBM driver. SwissAddress project code is available under the [MIT License](LICENSE). Swiss Post data, IBM software and third-party dependencies retain their own license terms.
 

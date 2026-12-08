@@ -2,9 +2,15 @@
 
 The workstation builds the Rocky executable. The deployment script uses curl and jq on Rocky to check readiness, the database name and publication before accepting a release. The Rocky VM stores the database and runs the service. All commands below use the project SSH aliases with verified host keys and no agent forwarding. Use the ordinary account for the tunnel. The named administrative actions require project VM sudo. [Tunnel and API quick start](#use-the-deployed-directory) · [Initial database setup](../db/README.md) · [Runner activation and status checks](operator-setup.md)
 
-## Verified application upgrade on 2026-12-07
+## Native application upgrade on 2026-12-08
 
-The reference host runs the release built from main `a5c8486`. Its SHA-256 manifest is `1c42c8df7061d6d80f37342e9bf9e0997d74c454b1455a79a84542e74e9c0044`. The prior release remains installed. Both Db2 log archive methods were OFF, and an attempted online-service backup was refused while its reader held a connection. For the verified offline backup, the operator stopped only swiss-address.service, backed up CHADDR, verified the new image with db2ckbkp, and restarted the service. No connections were forced. Migrations 005 and 006 were applied explicitly as the migration owner and the complete checksum ledger was verified before switching releases. The application installer then verified readiness on the selected October edition.
+The reference Rocky host runs SwissAddress 0.2.0 from protected merge `34426eb`. The installer verified the release manifest `749eb687b1b9a7bff28225d1b1dfdda1bdb9bcc11f796fec8185bbb413f1b7fb` and waited for CHADDR readiness before activating the statistics helper. The enabled systemd unit runs the Rust executable as `chaddrr`. The rollout preserved the October 17 edition and its 4,094,306 records. The December 7 release remains available for rollback.
+
+Through the SSH tunnel, the installed CLI and the Python, Rust and JavaScript integration examples queried the running API. The browser completed locality, street and house selection and final validation. A sample of 32 exact validations at concurrency four measured 4.8 ms median and 26.6 ms p95. [Native import and recovery qualification](acceptance.md#m09-native-rust-qualification)
+
+## Previous application upgrade on 2026-12-07
+
+The December 7 rollout used the release built from main `a5c8486`. Its SHA-256 manifest is `1c42c8df7061d6d80f37342e9bf9e0997d74c454b1455a79a84542e74e9c0044`. The prior release remains installed. Both Db2 log archive methods were OFF, and an attempted online-service backup was refused while its reader held a connection. For the verified offline backup, the operator stopped only swiss-address.service, backed up CHADDR, verified the new image with db2ckbkp, and restarted the service. No connections were forced. Migrations 005 and 006 were applied explicitly as the migration owner and the complete checksum ledger was verified before switching releases. The application installer then verified readiness on the selected October edition.
 
 After rollout, all release-file checksums and the nine active table counts matched. Public validation, the cascading browser client and the OpenAPI contract passed. Thirty-two exact validation requests at concurrency four measured 6.8 ms median and 43.6 ms p95 through the SSH tunnel. [Dataset qualification](acceptance.md#m08-product-and-dataset-lifecycle)
 

@@ -35,4 +35,10 @@ in
         pkgs.stdenv.cc.cc.lib
       ];
   };
+
+  # Provision these IBM instance directories for the service account.
+  systemd.services.swiss-address.serviceConfig.ReadWritePaths = [
+    "/var/lib/db2client/sqllib/cfgcache"
+    "/var/lib/db2client/sqllib/db2dump"
+  ];
 }
