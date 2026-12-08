@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## Unreleased — 0.2.0 candidate
+
+- Replace the Python CLI and importer, shell migration runner and statistics scripts with one installed Rust executable. Preserve API v1, schema 006, existing import receipts and the documented public commands.
+- Build and test all production crates against a shared Cargo lockfile.
 
 - Package the read-only API, archive utilities and public CLI for x86_64-linux with a NixOS module.
 - Configure the listener, pool, DSN, reader credential and optional demo through validated service settings.

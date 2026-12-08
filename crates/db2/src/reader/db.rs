@@ -1,36 +1,38 @@
-use odbc_api::{Connection, Cursor, IntoParameter, parameter::VarCharArray};
+use odbc_api::{Cursor, IntoParameter, parameter::VarCharArray};
 use serde::Serialize;
+use swiss_address_protocol::response::{Address, Edition as EditionInfo, Matches, Outcome};
 
-use crate::{ApiError, Filters};
+use super::{Filters, ReadError};
 
 /// These queries select fixed-width source columns. A truncation is a server fault.
 pub(crate) fn query<const N: usize>(
-    db: &Connection<'_>,
+    db: &super::ReadSession<'_>,
     statement: &str,
     parameters: &[String],
     limit: usize,
-) -> Result<Vec<[String; N]>, ApiError> {
+) -> Result<Vec<[String; N]>, ReadError> {
     let parameters: Vec<_> = parameters
         .iter()
         .map(|p| p.as_str().into_parameter())
         .collect();
     let mut cursor = db
-        .execute(statement, parameters.as_slice(), Some(12))?
-        .ok_or(ApiError::Result)?;
+        .connection
+        .execute(statement, parameters.as_slice(), Some(db.query_seconds))?
+        .ok_or(ReadError::Result)?;
     let mut rows = Vec::new();
     while let Some(mut row) = cursor.next_row()? {
         if rows.len() == limit {
-            return Err(ApiError::Result);
+            return Err(ReadError::Result);
         }
         let mut values = std::array::from_fn(|_| String::new());
         for (index, value) in values.iter_mut().enumerate() {
             let mut column = VarCharArray::<1024>::default();
             row.get_data(index as u16 + 1, &mut column)?;
             if !column.is_complete() {
-                return Err(ApiError::Result);
+                return Err(ReadError::Result);
             }
-            *value = std::str::from_utf8(column.as_bytes().ok_or(ApiError::Result)?)
-                .map_err(|_| ApiError::Result)?
+            *value = std::str::from_utf8(column.as_bytes().ok_or(ReadError::Result)?)
+                .map_err(|_| ReadError::Result)?
                 .to_owned();
         }
         rows.push(values);
@@ -38,31 +40,33 @@ pub(crate) fn query<const N: usize>(
     Ok(rows)
 }
 
-pub fn verify_server(db: &Connection<'_>, expected: &str, reader: &str) -> Result<(), ApiError> {
+pub fn verify_server(
+    db: &super::ReadSession<'_>,
+    expected: &str,
+    reader: &str,
+) -> Result<(), ReadError> {
     let row = query::<2>(db, "VALUES(CURRENT SERVER,SESSION_USER)", &[], 1)?
         .pop()
-        .ok_or(ApiError::Result)?;
+        .ok_or(ReadError::Result)?;
     if row[0].trim_end() != expected || row[1].trim_end() != reader {
-        return Err(ApiError::Result);
+        return Err(ReadError::Result);
     }
     Ok(())
 }
 
 #[derive(Serialize)]
 pub struct Edition {
-    pub id: String,
-    pub effective_date: String,
-    pub code: String,
-    pub records: u64,
+    #[serde(flatten)]
+    public: EditionInfo,
     #[serde(skip)]
     pub(crate) attempt: String,
 }
 
 pub fn edition(
-    db: &Connection<'_>,
+    db: &super::ReadSession<'_>,
     digest: Option<&str>,
     historical_reads: bool,
-) -> Result<Edition, ApiError> {
+) -> Result<Edition, ReadError> {
     let mut sql = String::from(
         "SELECT ARCHIVE_SHA256, EFFECTIVE_DATE, EDITION_CODE, TRIM(CHAR(EXPECTED_ROWS)), TRIM(CHAR(ATTEMPT_ID)) FROM CHADDR.EDITIONS WHERE ",
     );
@@ -79,15 +83,17 @@ pub fn edition(
     sql.push_str(" WITH RS USE AND KEEP SHARE LOCKS");
     let row = query(db, &sql, &args, 1)?.pop();
     let [id, effective_date, code, records, attempt] = row.ok_or(if digest.is_some() {
-        ApiError::Edition
+        ReadError::Edition
     } else {
-        ApiError::Unavailable
+        ReadError::Unavailable
     })?;
     Ok(Edition {
-        id,
-        effective_date,
-        code,
-        records: records.parse().map_err(|_| ApiError::Result)?,
+        public: EditionInfo {
+            id,
+            effective_date,
+            code,
+            records: records.parse().map_err(|_| ReadError::Result)?,
+        },
         attempt,
     })
 }
@@ -121,30 +127,12 @@ fn name_match(columns: &[&str], exact: bool, text: &str, args: &mut Vec<String>)
     format!("({})", predicates.join(" OR "))
 }
 
-#[derive(Serialize)]
-pub struct Address {
-    id: String,
-    postcode: String,
-    locality: String,
-    street: String,
-    house: String,
-    canton: String,
-}
-
-#[derive(Serialize)]
-pub struct Matches {
-    edition: Edition,
-    pub outcome: &'static str,
-    truncated: bool,
-    addresses: Vec<Address>,
-}
-
 pub fn lookup(
-    db: &Connection<'_>,
+    db: &super::ReadSession<'_>,
     f: &Filters,
     exact: bool,
     edition: Edition,
-) -> Result<Matches, ApiError> {
+) -> Result<Matches, ReadError> {
     let mut sql = String::from(
         "SELECT b.HAUSKEY,l.POSTLEITZAHL,l.ORTBEZ27,s.STRBEZL,COALESCE(b.HNR,'')||COALESCE(b.HNRA,''),l.KANTON FROM CHADDR.H01 l JOIN CHADDR.H04 s ON s.ATTEMPT_ID=l.ATTEMPT_ID AND s.K_ONRP=l.K_ONRP JOIN LATERAL (SELECT b.HAUSKEY,b.K_HAUSKEY,b.HNR,b.HNRA FROM CHADDR.H06 b WHERE b.ATTEMPT_ID=s.ATTEMPT_ID AND b.K_STRID=s.K_STRID",
     );
@@ -195,11 +183,7 @@ pub fn lookup(
 
 pub(crate) fn matches(edition: Edition, mut rows: Vec<[String; 6]>) -> Matches {
     let truncated = rows.len() > 20;
-    let outcome = match rows.len() {
-        0 => "none",
-        1 => "unique",
-        _ => "multiple",
-    };
+    let outcome = Outcome::from_candidate_count(rows.len());
     rows.truncate(20);
     let addresses = rows
         .into_iter()
@@ -213,7 +197,7 @@ pub(crate) fn matches(edition: Edition, mut rows: Vec<[String; 6]>) -> Matches {
         })
         .collect();
     Matches {
-        edition,
+        edition: edition.public,
         outcome,
         truncated,
         addresses,
@@ -233,10 +217,10 @@ pub struct Suggestions {
 }
 
 pub fn suggest(
-    db: &Connection<'_>,
+    db: &super::ReadSession<'_>,
     f: &Filters,
     edition: Edition,
-) -> Result<Suggestions, ApiError> {
+) -> Result<Suggestions, ReadError> {
     let mut args = vec![edition.attempt.clone()];
     let mut sql;
     if f.kind == "street" {

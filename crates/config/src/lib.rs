@@ -1,5 +1,4 @@
 use serde::Deserialize;
-use std::env;
 use std::ffi::OsString;
 use std::fs::File;
 use std::io::Read;
@@ -17,8 +16,6 @@ pub enum ConfigError {
     Field(&'static str),
     #[error("password_file must contain one nonempty UTF-8 line of at most 4096 bytes")]
     Password,
-    #[error("expected [--config FILE] [--listen IP:PORT] [--demo|--no-demo] [--check|--doctor]")]
-    Usage,
 }
 
 #[derive(Deserialize, Default)]
@@ -34,6 +31,9 @@ struct Settings {
     workers: Option<usize>,
     connections: Option<u32>,
     request_seconds: Option<u64>,
+    login_seconds: Option<u32>,
+    query_seconds: Option<usize>,
+    import: ImportSettings,
 }
 
 pub struct Config {
@@ -47,6 +47,8 @@ pub struct Config {
     pub workers: usize,
     pub connections: u32,
     pub request_seconds: u64,
+    pub login_seconds: u32,
+    pub query_seconds: usize,
     pub check: bool,
     pub doctor: bool,
 }
@@ -61,33 +63,42 @@ fn bounded_text(path: &Path, limit: u64) -> Option<String> {
     (text.len() as u64 <= limit).then_some(text)
 }
 
-pub fn load(
-    mut args: impl Iterator<Item = OsString>,
-    variable: impl Fn(&str) -> Option<OsString>,
-) -> Result<Config, ConfigError> {
-    let mut path = variable("SWISS_ADDRESS_CONFIG");
-    let mut listen = None;
-    let mut demo = None;
-    let mut check = false;
-    let mut doctor = false;
-    while let Some(arg) = args.next() {
-        match arg.to_str() {
-            Some("--config") => path = Some(args.next().ok_or(ConfigError::Usage)?),
-            Some("--listen") => listen = Some(args.next().ok_or(ConfigError::Usage)?),
-            Some("--demo") => demo = Some(true),
-            Some("--no-demo") => demo = Some(false),
-            Some("--check") => check = true,
-            Some("--doctor") => doctor = true,
-            _ => return Err(ConfigError::Usage),
-        }
-    }
-    let file: Settings = match path {
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum Mode {
+    Serve,
+    Doctor,
+    Check,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct ImportSettings {
+    pub work_parent: Option<PathBuf>,
+    pub batch_size: Option<std::num::NonZeroU16>,
+}
+
+fn read_settings(path: Option<OsString>) -> Result<Settings, ConfigError> {
+    match path {
         Some(path) => {
             toml::from_str(&bounded_text(Path::new(&path), 65536).ok_or(ConfigError::File)?)
-                .map_err(|_| ConfigError::Format)?
+                .map_err(|_| ConfigError::Format)
         }
-        None => Settings::default(),
-    };
+        None => Ok(Settings::default()),
+    }
+}
+
+pub fn import_settings(path: Option<OsString>) -> Result<ImportSettings, ConfigError> {
+    Ok(read_settings(path)?.import)
+}
+
+pub fn settings(
+    path: Option<OsString>,
+    listen: Option<OsString>,
+    demo: Option<bool>,
+    mode: Mode,
+    variable: impl Fn(&str) -> Option<OsString>,
+) -> Result<Config, ConfigError> {
+    let file = read_settings(path.or_else(|| variable("SWISS_ADDRESS_CONFIG")))?;
     let string = |name| {
         variable(name)
             .map(|s| s.into_string().map_err(|_| ConfigError::Field(name)))
@@ -150,6 +161,11 @@ pub fn load(
             "workers, connections or request_seconds",
         ));
     }
+    let login_seconds = file.login_seconds.unwrap_or(5);
+    let query_seconds = file.query_seconds.unwrap_or(12);
+    if !(1..=120).contains(&login_seconds) || !(1..=120).contains(&query_seconds) {
+        return Err(ConfigError::Field("login_seconds or query_seconds"));
+    }
     let password = variable("SWISS_ADDRESS_PASSWORD_FILE")
         .map(PathBuf::from)
         .or(file.password_file)
@@ -183,19 +199,17 @@ pub fn load(
         workers,
         connections,
         request_seconds,
-        check,
-        doctor,
+        login_seconds,
+        query_seconds,
+        check: mode == Mode::Check,
+        doctor: mode == Mode::Doctor,
     })
-}
-
-pub fn from_process() -> Result<Config, ConfigError> {
-    load(env::args_os().skip(1), |name| env::var_os(name))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
+    use std::{env, fs};
 
     #[test]
     fn explicit_values_override_the_environment_then_the_file()
@@ -211,14 +225,15 @@ mod tests {
             "SWISS_ADDRESS_DATABASE" => Some("POSTENV".into()),
             _ => None,
         };
-        let config = load(std::iter::empty(), variable)?;
+        let config = settings(None, None, None, Mode::Serve, variable)?;
         assert_eq!(config.listen.port(), 1102);
         assert_eq!(config.dsn, "POSTENV");
         assert!(config.demo);
-        let config = load(
-            ["--listen", "[::1]:1103", "--no-demo"]
-                .map(Into::into)
-                .into_iter(),
+        let config = settings(
+            None,
+            Some("[::1]:1103".into()),
+            Some(false),
+            Mode::Serve,
             variable,
         )?;
         assert_eq!(config.listen.port(), 1103);
@@ -235,23 +250,27 @@ mod tests {
             "connections=0",
             "workers=65",
             "request_seconds=121",
+            "query_seconds=0",
+            "login_seconds=121",
+            "[import]\nbatch_size=0",
+            "[import]\nmisspelled=1",
             "password='synthetic-secret'",
         ] {
             fs::write(&path, field)?;
-            let result = load(std::iter::empty(), |name| {
+            let result = settings(None, None, None, Mode::Serve, |name| {
                 (name == "SWISS_ADDRESS_CONFIG").then(|| path.as_os_str().to_owned())
             });
             assert!(result.is_err_and(|e| !e.to_string().contains("synthetic-secret")));
         }
         for bad in ["", "synthetic-secret\nsecond-line", "embedded\0nul"] {
             fs::write(&path, bad)?;
-            let result = load(std::iter::empty(), |name| {
+            let result = settings(None, None, None, Mode::Serve, |name| {
                 (name == "SWISS_ADDRESS_PASSWORD_FILE").then(|| path.as_os_str().to_owned())
             });
             assert!(matches!(result, Err(ConfigError::Password)));
         }
         fs::write(&path, " synthetic secret  \r\n")?;
-        let config = load(std::iter::empty(), |name| {
+        let config = settings(None, None, None, Mode::Serve, |name| {
             (name == "SWISS_ADDRESS_PASSWORD_FILE").then(|| path.as_os_str().to_owned())
         })?;
         assert_eq!(config.password.as_deref(), Some(" synthetic secret  "));

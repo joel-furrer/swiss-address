@@ -294,8 +294,8 @@ For a fresh installation, stage the reviewed provisioning and migration scripts 
 ```bash
 ssh -o StrictHostKeyChecking=yes -o ForwardAgent=no swiss-address-vm-admin
 sudo -iu db2inst1 db2level
-sudo -u chaddrm bash /opt/swiss-address/current/db/migrate.sh CHADDRT
-sudo -u chaddrm bash /opt/swiss-address/current/db/migrate.sh CHADDR
+sudo -u chaddrm env DB2INSTANCE=db2inst1 ODBCSYSINI=/etc/swiss-address ODBCINI=/etc/swiss-address/odbc.ini LD_LIBRARY_PATH=/opt/ibm/db2/V12.1/lib64 /opt/swiss-address/current/bin/swiss-address migrate CHADDRT
+sudo -u chaddrm env DB2INSTANCE=db2inst1 ODBCSYSINI=/etc/swiss-address ODBCINI=/etc/swiss-address/odbc.ini LD_LIBRARY_PATH=/opt/ibm/db2/V12.1/lib64 /opt/swiss-address/current/bin/swiss-address migrate CHADDR
 sudo systemctl is-active swiss-address.service
 curl --fail --silent --show-error http://127.0.0.1:8786/api/v1/edition
 ```

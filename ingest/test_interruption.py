@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import signal
 import subprocess
-import sys
 import tempfile
 import time
 import zipfile
@@ -19,7 +18,8 @@ def clp(sql):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-parent", required=True, type=Path)
-    parser.add_argument("--dictionary", required=True, type=Path)
+    parser.add_argument("--signal", choices=("kill", "term"), default="kill",
+                        help="force a crash or request orderly cancellation after a committed header")
     args = parser.parse_args()
     os.umask(0o077)
     os.environ.update(LC_ALL="C", LANG="C", DB2CODEPAGE="1208")
@@ -32,7 +32,6 @@ def main():
             # Deliberately no parent street. This fixture can never pass publication.
             for key in range(1, 100001):
                 member.write(f"06;{key};1;;;J;;\r\n".encode("ascii"))
-    script = str(Path(__file__).with_name("import.py"))
     clp("connect to CHADDRT")
     try:
         if clp("values rtrim(current server) || ':' || rtrim(session_user)") != "CHADDRT:CHADDRW":
@@ -41,8 +40,7 @@ def main():
         previous = clp(pointer)
         if not previous.isdigit():
             raise RuntimeError("test needs a previously published edition")
-        process = subprocess.Popen([sys.executable, "-B", script, "CHADDRT", str(archive), "--dictionary",
-                                    str(args.dictionary), "--work-parent", str(work)],
+        process = subprocess.Popen(["swiss-address", "import", "CHADDRT", "--archive", str(archive), "--work-parent", str(work)],
                                    start_new_session=True, stdout=subprocess.PIPE, text=True)
         # Only signal the new process group belonging to this synthetic test.
         try:
@@ -61,12 +59,16 @@ def main():
                 raise RuntimeError("timed out waiting for the header commit")
         finally:
             if process.poll() is None:
-                os.killpg(process.pid, signal.SIGKILL)
+                os.killpg(process.pid, signal.SIGKILL if args.signal == "kill" else signal.SIGTERM)
                 process.wait(timeout=15)
         db, attempt = (run / "attempt").read_text().split()
         if db != "CHADDRT" or not re.fullmatch(r"[1-9][0-9]*", attempt):
             raise RuntimeError("invalid synthetic receipt")
-        subprocess.run([sys.executable, "-B", script, db, "--recover", str(run)], check=True, timeout=120)
+        if (run / "R00.msg").stat().st_mode & 0o777 != 0o600:
+            raise RuntimeError("Db2 utility diagnostics must be private")
+        if args.signal == "term" and clp(f"select state from chaddr.attempt where attempt_id={attempt}") != "FAILED":
+            raise RuntimeError("SIGTERM left an unreconciled attempt")
+        subprocess.run(["swiss-address", "import", db, "--recover", str(run)], check=True, timeout=120)
         if clp(f"select state from chaddr.attempt where attempt_id={attempt}") != "FAILED":
             raise RuntimeError("partial attempt was not marked failed")
         if clp(f"select count(*) from chaddr.r00 where attempt_id={attempt}") != "1":

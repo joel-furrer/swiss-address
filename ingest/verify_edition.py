@@ -2,14 +2,34 @@
 """Read-only comparison of all stored field byte totals and NULL counts with a verified stage."""
 import argparse
 import csv
-import importlib.util
 import re
 import subprocess
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("ingestion", Path(__file__).with_name("import.py"))
-ingestion = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ingestion)
+TAGS = tuple(f"{n:02}" for n in range(9))
+
+
+def columns(dictionary):
+    result = {tag: ["ATTEMPT_ID", "RECORD_NO"] for tag in TAGS}
+    with dictionary.open(encoding="utf-8") as handle:
+        for spec in csv.DictReader(handle, delimiter="\t"):
+            tag, name = spec["tag"], spec["field"].replace("-", "_")
+            if tag not in result or not re.fullmatch(r"[A-Z][A-Z0-9_]*", name):
+                raise ValueError("invalid repository dictionary")
+            if name != "REC_ART":
+                result[tag].append(name)
+    return result
+
+
+def manifest_fields(stage):
+    with (stage / "manifest").open(encoding="ascii") as file:
+        fields = {}
+        for line in file:
+            key, separator, value = line.rstrip("\n").partition("=")
+            if not separator or key in fields:
+                raise ValueError("invalid staging manifest")
+            fields[key] = value
+    return fields
 
 
 def sql(sql_text):
@@ -22,11 +42,11 @@ def main():
     parser.add_argument("stage", type=Path)
     parser.add_argument("--dictionary", type=Path, required=True)
     args = parser.parse_args()
-    manifest = ingestion.manifest_fields(args.stage)
+    manifest = manifest_fields(args.stage)
     digest = manifest["archive_sha256"]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("invalid stage digest")
-    table_columns = ingestion.columns(args.dictionary)
+    table_columns = columns(args.dictionary)
     sql(f"connect to {args.database}")
     try:
         if sql("values rtrim(current server) || ':' || rtrim(session_user)") != f"{args.database}:CHADDRW":

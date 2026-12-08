@@ -19,8 +19,10 @@ def test_lines(path):
 
 
 def report(stream):
-    root = Path.cwd() / "src"
-    expected = set(root.rglob("*.rs"))
+    import tomllib
+    root = Path.cwd()
+    members = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["members"]
+    expected = {p for member in [".", *members] for p in (root / member / "src").rglob("*.rs")}
     seen = set()
     counts = {"Production": [0, 0], "Inline tests": [0, 0]}
     path = None

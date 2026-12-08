@@ -76,6 +76,15 @@ impl Staging {
 /// The destination must be new. Only a finished manifest makes the files
 /// eligible for import. A failed or interrupted stage can be retried in a new directory.
 pub fn stage_archive(source: &Path, destination: &Path) -> Result<ArchiveInspection, StageError> {
+    Ok(stage_tables(source, destination)?.archive)
+}
+
+pub struct StagedArchive {
+    pub archive: ArchiveInspection,
+    pub del_digests: [Sha256Digest; 9],
+}
+
+pub fn stage_tables(source: &Path, destination: &Path) -> Result<StagedArchive, StageError> {
     DirBuilder::new()
         .mode(0o700)
         .create(destination)
@@ -99,19 +108,20 @@ pub fn stage_archive(source: &Path, destination: &Path) -> Result<ArchiveInspect
     let pending = destination.join("manifest.partial");
     let mut manifest = BufWriter::new(private_file(&pending)?);
     write!(manifest, "{report}")?;
+    let mut del_digests = [Sha256Digest([0; 32]); 9];
     for (kind, mut table) in RecordKind::ALL.into_iter().zip(stage.tables) {
         table.file.flush()?;
         table.file.get_ref().sync_all()?;
-        writeln!(
-            manifest,
-            "del_sha256_{}={}",
-            kind.tag(),
-            Sha256Digest(table.sha256.finalize().into())
-        )?;
+        let digest = Sha256Digest(table.sha256.finalize().into());
+        del_digests[kind as usize] = digest;
+        writeln!(manifest, "del_sha256_{}={}", kind.tag(), digest)?;
     }
     manifest.flush()?;
     manifest.get_ref().sync_all()?;
     std::fs::rename(pending, destination.join("manifest"))?;
     File::open(destination)?.sync_all()?;
-    Ok(report)
+    Ok(StagedArchive {
+        archive: report,
+        del_digests,
+    })
 }

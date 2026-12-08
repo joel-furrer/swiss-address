@@ -8,3 +8,9 @@ reader = "CHADDRR"
 workers = 8
 connections = 32
 request_seconds = 30
+login_seconds = 5
+query_seconds = 12
+
+[import]
+batch_size = 5000
+# work_parent = "/var/lib/swiss-address-import"
