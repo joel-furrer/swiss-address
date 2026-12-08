@@ -41,9 +41,19 @@ fn diagnostic(error: odbc_api::Error) -> DbError {
     }
 }
 
+// A driver built for 32-bit SQLLEN can leave the upper half of the ODBC
+// length indicator untouched. A positive sentinel makes that result oversized
+// and rejectable before odbc-api interprets the bytes as a nullable value.
+fn text_output<const N: usize>() -> VarCharArray<N> {
+    VarCharArray::from_buffer(
+        [0; N],
+        odbc_api::buffers::Indicator::Length(isize::MAX as usize),
+    )
+}
+
 fn scalar(result: Option<impl Cursor>) -> Result<String, DbError> {
     let mut cursor = result.ok_or("missing result set")?;
-    let mut value = VarCharArray::<256>::default();
+    let mut value = text_output::<256>();
     cursor
         .next_row()
         .map_err(diagnostic)?

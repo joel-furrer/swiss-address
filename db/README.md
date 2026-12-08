@@ -1,6 +1,6 @@
 # Db2 deployment and verification
 
-The project uses two restrictive UTF-8 Db2 LUW databases on the Rocky VM. CHADDRT holds synthetic tests and import trials. CHADDR holds the service directory. The verified engine is Db2 Community 12.1.5.0, instance `db2inst1`. Its local IPC connection uses the effective OS identity. The project uses the existing instance and listener configuration.
+The reference Rocky installation uses restrictive UTF-8 Db2 LUW databases. CHADDR serves the directory, CHADDRT holds update and recovery tests, CHADDRI exercises first installation and CHADDRQ qualifies original publisher snapshots. Other installations choose their own database names. The verified engine is Db2 Community 12.1.5.0, instance `db2inst1`. Its local IPC connection uses the effective OS identity. The project uses the existing instance and listener configuration.
 
 | Local identity | Database privileges |
 | --- | --- |

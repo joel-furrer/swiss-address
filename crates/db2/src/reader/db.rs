@@ -1,4 +1,4 @@
-use odbc_api::{Cursor, IntoParameter, parameter::VarCharArray};
+use odbc_api::{Cursor, IntoParameter};
 use serde::Serialize;
 use swiss_address_protocol::response::{Address, Edition as EditionInfo, Matches, Outcome};
 
@@ -26,10 +26,10 @@ pub(crate) fn query<const N: usize>(
         }
         let mut values = std::array::from_fn(|_| String::new());
         for (index, value) in values.iter_mut().enumerate() {
-            let mut column = VarCharArray::<1024>::default();
+            let mut column = crate::text_output::<1024>();
             row.get_data(index as u16 + 1, &mut column)?;
             if !column.is_complete() {
-                return Err(ReadError::Result);
+                return Err(ReadError::TextLength);
             }
             *value = std::str::from_utf8(column.as_bytes().ok_or(ReadError::Result)?)
                 .map_err(|_| ReadError::Result)?
