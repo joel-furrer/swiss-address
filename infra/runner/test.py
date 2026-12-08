@@ -1,15 +1,27 @@
 """Exercise the dispatcher's data boundary without a runner, network or credentials."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-from launch import make_bundle, revisions
+from launch import diagnostic_tail, make_bundle, revisions
 
 
 class PilotTests(unittest.TestCase):
+    def test_readable_bounded_diagnostics(self):
+        lines = list(diagnostic_tail(b"\x1b[31merror: check failed\x1b[0m\n:::text ###tag\rliteral\xff"))
+        self.assertEqual(lines[0], "| error: check failed")
+        self.assertTrue(all(line.isascii() and line.isprintable() for line in lines))
+        self.assertNotRegex(lines[1], r"::|##")
+        large = list(diagnostic_tail((b'\x01"\\' * 500 + b"\n") * 64))
+        self.assertEqual(len(large), 32)
+        self.assertTrue(all(line.startswith("| ") and len(line) <= 382 for line in large))
+        wire = json.dumps({"code": 1, "log": "Checking " + "f" * 82 + "\n" + "\n".join(large)})
+        self.assertLess(len(wire.encode()), 32768)
+
     def setUp(self):
         self.event = {
             "SWISS_EVENT": "pull_request", "SWISS_TITLE": "test(ci): verify input",

@@ -1,6 +1,5 @@
 """Immutable pilot entry point. Checkout uses anonymous HTTPS on the fixed relay."""
 
-import base64
 import contextlib
 import io
 import json
@@ -55,6 +54,17 @@ def make_bundle(repository, destination, env, head, base, source_ref):
     destination.chmod(0o444)
 
 
+def diagnostic_tail(output):
+    """Render a bounded excerpt as inert, single-line messages in the Actions console."""
+    plain = re.sub(rb"\x1b\[[0-9;]*m", b"", output)
+    lines = plain.rstrip(b"\n").split(b"\n")[-32:]
+    for line in lines:
+        # ascii() escapes terminal controls, non-ASCII formatting and invalid bytes.
+        literal = ascii(line.decode("utf-8", errors="backslashreplace"))[1:-1]
+        literal = re.sub(r"([:#])(?=\1)", r"\1 ", literal)
+        yield "| " + (literal if len(literal) <= 380 else literal[:377] + "...")
+
+
 def run_payload(tools, ca_bundle, payload, identity, bundle, head, base):
     args = [
         f"{tools}/bwrap", "--unshare-user", "--unshare-pid", "--unshare-uts", "--unshare-ipc",
@@ -69,7 +79,7 @@ def run_payload(tools, ca_bundle, payload, identity, bundle, head, base):
         "--symlink", f"{tools}/sh", "/bin/sh", "--symlink", f"{tools}/env", "/usr/bin/env",
         "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--chdir", "/tmp",
         "--setenv", "PATH", tools, "--setenv", "NIX_REMOTE", "daemon",
-        "--setenv", "NIX_CONFIG", "experimental-features = nix-command flakes",
+        "--setenv", "NIX_CONFIG", "experimental-features = nix-command flakes\nsubstitute = false\nsubstituters =",
         "--setenv", "NIX_SSL_CERT_FILE", ca_bundle, "--setenv", "SSL_CERT_FILE", ca_bundle,
         "--setenv", "GIT_CONFIG_NOSYSTEM", "1", "--setenv", "GIT_TERMINAL_PROMPT", "0",
         "--", payload, head, base,
@@ -82,9 +92,10 @@ def run_payload(tools, ca_bundle, payload, identity, bundle, head, base):
         while chunk := process.stdout.read(16384):
             tail = (tail + chunk)[-8192:]
         code = process.wait()
-    if code and tail:
-        # One bounded line of literal data. Never interpret payload output as workflow commands.
-        print("Payload diagnostics (base64): " + base64.b64encode(tail).decode("ascii"), flush=True)
+    if tail:
+        print(f"Isolated checks exited with status {code}. Final output:")
+        for line in diagnostic_tail(tail):
+            print(line)
     return code if code >= 0 else 128 - code
 
 

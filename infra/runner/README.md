@@ -2,6 +2,8 @@
 
 [Issue #9](http://localhost:3000/joel/swiss-address/issues/9) tracks the tested revisions and merge protection. The pilot uses one dedicated x86_64 NixOS guest and one repository runner. Start the stock one-job runner once after a clean boot and credential provisioning. It polls automatically for this repository every 30 seconds. Forgejo's native PR trust policy and control over project write access govern admission. A rootless job container passes bounded event metadata to the dedicated guest's socket-activated worker; the worker runs anonymous checkout and the checks under `ci-job`. See the [security boundary and hosted acceptance tests](../../docs/proposals/runner.md).
 
+The guest daemon and the isolated Nix client use the seeded store with substitution disabled. If a locked input is missing, realize it on the workstation and rebuild the seed. The only network path is the restricted Forgejo relay. A completed job reports its exit status and up to 32 lines of diagnostics. Control characters and workflow command delimiters are escaped for display. [Runner diagnostics #51](http://localhost:3000/joel/swiss-address/issues/51)
+
 ## Check before provisioning
 
 Run the following from a full project checkout. The fixture uses a public issuer, an invalid DNS name, a dummy UUID and a synthetic digest.
