@@ -157,6 +157,7 @@ pub async fn serve(config: config::Config) -> Result<(), Box<dyn std::error::Err
     if doctor {
         match app.reader.query(&Filters::default(), Operation::Edition) {
             Ok(_) => println!("Verified reader identity, schema and active edition"),
+            Err(ReadError::TextLength) => return Err("Unexpected Db2 field length. Verify the DSN uses IBM’s 64-bit ODBC driver-manager adapter (libdb2o.so).".into()),
             Err(ReadError::Unavailable) => {
                 println!("Verified reader identity and schema. Import the first edition.")
             }

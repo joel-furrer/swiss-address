@@ -13,6 +13,8 @@ pub enum ReadError {
     Unavailable,
     #[error("The directory database could not complete the request.")]
     Db(#[from] odbc_api::Error),
+    #[error("The directory database returned an invalid field length.")]
+    TextLength,
     #[error("Unexpected directory result.")]
     Result,
 }
@@ -110,7 +112,10 @@ impl Reader {
             conn.rollback()?;
         }
         // Only a verified, healthy connection can return to another request.
-        if !matches!(data, Err(ReadError::Db(_) | ReadError::Result)) {
+        if !matches!(
+            data,
+            Err(ReadError::Db(_) | ReadError::Result | ReadError::TextLength)
+        ) {
             self.idle.lock().map_err(|_| ReadError::Result)?.push(conn);
         }
         data
