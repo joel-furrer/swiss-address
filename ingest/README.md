@@ -34,3 +34,5 @@ swiss-address stage /absolute/path/to/delivery.zip /var/lib/swiss-address/import
 python3 -B /opt/swiss-address/current/ingest/verify_edition.py CHADDRT \
     /var/lib/swiss-address/imports/edition-check --dictionary /opt/swiss-address/current/share/dictionary.tsv
 ```
+
+For another project database, set `SWISS_ADDRESS_ADMIN_DATABASE` to its uppercase database name and pass the same name to the verifier. It checks CURRENT SERVER and the writer identity before reading the edition.

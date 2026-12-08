@@ -2,6 +2,7 @@
 """Read-only comparison of all stored field byte totals and NULL counts with a verified stage."""
 import argparse
 import csv
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -38,10 +39,14 @@ def sql(sql_text):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("database", choices=("CHADDRT", "CHADDR"))
+    parser.add_argument("database", help="Explicitly selected project database")
     parser.add_argument("stage", type=Path)
     parser.add_argument("--dictionary", type=Path, required=True)
     args = parser.parse_args()
+    selected = os.environ.get("SWISS_ADDRESS_ADMIN_DATABASE")
+    allowed = ("CHADDR", "CHADDRT") if selected is None else (selected,)
+    if args.database not in allowed or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,7}", args.database):
+        parser.error("select the project database with SWISS_ADDRESS_ADMIN_DATABASE")
     manifest = manifest_fields(args.stage)
     digest = manifest["archive_sha256"]
     if not re.fullmatch("[0-9a-f]{64}", digest):
