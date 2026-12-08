@@ -1,5 +1,7 @@
 # Rocky Linux 9 inspector
 
+Historical M03 experiment. The current Rocky build targets glibc 2.34 and exports `.#rocky-service`. The following commands describe the earlier standalone inspector.
+
 Build the standalone x86_64 inspector from the project checkout. The first build fetches the pinned 49,068,592-byte Rocky Linux 9.9 Minimal OCI image to verify the runtime.
 
 ```sh

@@ -1,5 +1,4 @@
 use std::io::{self, BufReader, Cursor, Read};
-use std::process::{Command, Stdio};
 use swiss_address::schema::SchemaError;
 use swiss_address::{InspectError, MAX_RECORD_BYTES, RecordError, RecordKind, inspect};
 
@@ -139,35 +138,6 @@ fn reports_an_io_failure_after_a_valid_record() {
     assert!(
         matches!(&error, InspectError::Read { record: 2, source } if source.kind() == io::ErrorKind::Other)
     );
-}
-
-#[test]
-fn cli_reports_only_complete_results() {
-    use std::io::Write;
-    let run = |input: &[u8]| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_swiss-address"))
-            .args(["inspect", "-"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child.stdin.take().unwrap().write_all(input).unwrap();
-        child.wait_with_output().unwrap()
-    };
-    let good = run(&[HEADER, ROUTE].concat());
-    assert!(good.status.success());
-    assert!(
-        String::from_utf8(good.stdout)
-            .unwrap()
-            .contains("records=2\n")
-    );
-    let bad = run(&[HEADER, ROUTE, b"07;private\r\n"].concat());
-    assert!(!bad.status.success());
-    assert!(bad.stdout.is_empty());
-    let diagnostic = String::from_utf8(bad.stderr).unwrap();
-    assert!(diagnostic.contains("record 3"));
-    assert!(!diagnostic.contains("private"));
 }
 
 #[test]

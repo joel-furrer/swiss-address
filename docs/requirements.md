@@ -21,6 +21,7 @@ The owner authorized these project requirements and delegated reversible design 
 | REQ-0015 | Install the CLI, archive tools and configurable headless API from the locked Nix flake. Keep credentials external and the demo opt-in. | Productization sections 3–7 | Clean build, run and profile installation, CLI failure cases, TOML precedence, redaction and optional UI checks. |
 | REQ-0016 | Provide a NixOS service and a versioned, documented HTTP integration contract. Default queries and pins in product mode select only the active edition. | Productization sections 7, 10–16 | Boot a guest, exercise service lifecycle, external clients and contract, and verify the deployed Db2 reader. |
 | REQ-0017 | Manage complete local snapshot editions, retain rollback data, reject conflicting or older automatic updates and safely inspect and prune obsolete storage. | Productization sections 8–10, 17–21 | Isolated Db2 update, interruption, concurrency, rollback, retention and release acceptance. |
+| REQ-0018 | Ship one native Rust workspace for production commands, API, import orchestration and application database administration. | Native Rust architecture mandate | Locked workspace checks, package closure, independent installation, CHADDRT lifecycle and Rocky deployment. |
 
 ## Operational constraints
 

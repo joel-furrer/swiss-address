@@ -1,5 +1,7 @@
 # Native Rust coverage against Db2
 
+Historical recipe for M08 at `a5c8486`. For the native workspace use `nix develop -c just coverage` from the repository root.
+
 Use CHADDRT with a published real edition and the deployed project roles. The Rocky measurement used its packaged Rust 1.92.0 and LLVM 21.1.8. The release and local quality gates use the pinned Nix toolchain. Instrumentation is confined to the test binaries. The report counts mapped production lines separately from inline test bodies across the HTTP server and import-control binary.
 
 **NixOS developer, from the reviewed checkout.** Prepare the locked vendor tree in a temporary directory and transfer only the tracked measurement inputs. Record the printed Rocky directory as `D` for the remaining commands. Use the project SSH configuration with strict host verification and agent forwarding disabled.

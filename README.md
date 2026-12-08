@@ -2,6 +2,8 @@
 
 SwissAddress is a self-hosted HTTP service for searching and validating Swiss postal addresses against a published Swiss Post sorting directory in IBM Db2. The importer, read-only API and optional demonstration client can run independently. Address validation identifies matching postal entrances in an edition. Multiple entrances may share the same written address.
 
+The installed `swiss-address` executable handles HTTP requests, CLI queries, archive processing, Db2 migrations and edition management in Rust. Bulk ingestion and statistics use the separately installed IBM Db2 utilities. The service and HTTP client run without the CLP. [Native runtime architecture](docs/adr/0003-native-workspace.md)
+
 ## Install and run
 
 From a full source checkout on **x86_64 Linux** with Nix flakes enabled:
@@ -49,3 +51,5 @@ Post CH AG supplies the sorting directory. Operators acquire their own copy thro
 ## Use the deployed directory
 
 The original Rocky deployment and German school presentation have separate instructions. [Reference deployment and SSH tunnel](docs/operations.md#use-the-deployed-directory) · [Presentation](docs/presentation/README.md)
+
+Binary distributions include upstream dependency notices in `share/doc/swiss-address/third-party-notices.tar.gz`.

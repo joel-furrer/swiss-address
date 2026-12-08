@@ -32,9 +32,7 @@
           ;
       };
       formatting = (treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix).config.build;
-      application = import ./nix/application.nix { inherit pkgs; };
-      service = import ./nix/service.nix { inherit pkgs; };
-      product = import ./nix/product.nix { inherit pkgs application service; };
+      product = import ./nix/product.nix { inherit pkgs; };
       contract = import ./nix/api-contract.nix { inherit pkgs; };
       rustTools = with pkgs; [
         rustc
@@ -47,11 +45,7 @@
       nixosModules.default = self.nixosModules.swiss-address;
       nixosModules.swiss-address = import ./nix/module.nix { inherit self; };
       overlays.default = final: _: {
-        swiss-address = import ./nix/product.nix {
-          pkgs = final;
-          application = import ./nix/application.nix { pkgs = final; };
-          service = import ./nix/service.nix { pkgs = final; };
-        };
+        swiss-address = import ./nix/product.nix { pkgs = final; };
       };
       devShells.${system}.default = pkgs.mkShell {
         packages = rustTools ++ [
@@ -65,18 +59,15 @@
         default = product;
         swiss-address = product;
         swiss-address-headless = import ./nix/product.nix {
-          inherit pkgs application;
-          service = import ./nix/service.nix {
-            inherit pkgs;
-            withDemo = false;
-          };
+          inherit pkgs;
+          withDemo = false;
         };
         module-test = import ./nix/module-test.nix {
           inherit pkgs;
           module = self.nixosModules.default;
         };
-        rocky-service = import ./nix/rocky-service.nix { inherit pkgs service; };
-        rocky-inspector = import ./nix/rocky-inspector.nix { inherit pkgs application; };
+        rocky-service = import ./nix/rocky-service.nix { inherit pkgs product; };
+
         repository-hooks = quality.install;
         repository-check = quality.gate;
       };
@@ -94,7 +85,23 @@
       };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
-        inherit application service;
+        workspace = product;
+        native-runtime = pkgs.runCommand "swiss-address-native-runtime" { } ''
+          test "$(ls ${product}/bin)" = swiss-address
+          ${pkgs.binutils}/bin/readelf -h ${product}/bin/swiss-address > elf-header
+          env -i PATH= ${product}/bin/swiss-address --version
+          if grep -Ei '/[^/]*-(python[0-9.]|bash-|db2(clidriver)?-)' ${
+            pkgs.closureInfo { rootPaths = [ product ]; }
+          }/store-paths; then
+            echo 'Unexpected runtime interpreter or IBM distribution' >&2
+            exit 1
+          fi
+          touch "$out"
+        '';
+        rocky-loader = import ./nix/rocky-inspector.nix {
+          inherit pkgs;
+          rocky = self.packages.${system}.rocky-service;
+        };
         headless = pkgs.runCommand "swiss-address-headless-tests" { } ''
           ${pkgs.python3}/bin/python3 ${./acceptance/package.py} ${
             self.packages.${system}.swiss-address-headless
@@ -104,10 +111,6 @@
         distribution = pkgs.runCommand "swiss-address-distribution-tests" { } ''
           ${pkgs.python3}/bin/python3 ${./acceptance/package.py} ${product}/bin/swiss-address ${./docs/openapi.json} ${./examples/config.toml}
           ${pkgs.python3}/bin/python3 ${./acceptance/client_examples.py} ${product}/bin/swiss-address ${./examples/validate.py} ${./examples/cascade.mjs} ${pkgs.nodejs}/bin/node
-          touch "$out"
-        '';
-        ingestion = pkgs.runCommand "swiss-address-import-tests" { } ''
-          ${pkgs.python3}/bin/python3 -B ${./ingest}/test_import.py
           touch "$out"
         '';
         discovery = pkgs.runCommand "swiss-address-discovery-tests" { } ''

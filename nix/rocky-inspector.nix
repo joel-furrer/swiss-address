@@ -1,45 +1,37 @@
-{ pkgs, application }:
+{ pkgs, rocky }:
 let
   image = pkgs.fetchurl {
     url = "https://dl.rockylinux.org/pub/rocky/9.9/images/x86_64/Rocky-9-Container-Minimal-9.9-20261112.0.x86_64.oci.tar.xz";
     hash = "sha256-4hLHL0R+3bWf3kHUusb+ZjwAyMEFfN/b0yPkWeBnuNs=";
   };
   layer = "blobs/sha256/04a01148be4bd0bee640cac87973c41139f3afe02d36279855989bb071e0324a";
+  odbc = pkgs.fetchurl {
+    url = "https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/Packages/u/unixODBC-2.3.12-2.el9_8.x86_64.rpm";
+    hash = "sha256-IelUIAmPbtoLYjN9e46Vlkd1zW3xfUvlb7yE9wISoc0=";
+  };
+  ltdl = pkgs.fetchurl {
+    url = "https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/Packages/l/libtool-ltdl-2.4.6-46.el9.x86_64.rpm";
+    hash = "sha256-IiXxjiPTtLnohsEEjJPCPHTDJ1PLdBEoEtsfKmiO7VM=";
+  };
 in
-pkgs.runCommand "swiss-address-rocky9-inspector"
+pkgs.runCommand "swiss-address-rocky-loader-test"
   {
     nativeBuildInputs = [
-      pkgs.patchelf
+      pkgs.libarchive
       pkgs.xz
     ];
-    allowedReferences = [ ];
   }
   ''
     set -euo pipefail
-    binary="$out/bin/swiss-address"
-    install -Dm755 ${application}/bin/swiss-address "$binary"
-    # Clearing the string first removes the old path bytes from the ELF string table.
-    patchelf --set-rpath "" "$binary"
-    patchelf --remove-rpath --set-interpreter /lib64/ld-linux-x86-64.so.2 "$binary"
-    if grep -aFq '/nix/store/' "$binary"; then
-      echo 'Unexpected Nix store path in the Rocky executable' >&2
-      exit 1
-    fi
-
-    # Test every dynamic relocation with the target runtime. Missing symbols,
-    # version mismatches and new dependencies must surface during packaging.
-    tar -xOJf ${image} ${layer} | tar -xz \
-      usr/lib64/ld-linux-x86-64.so.2 usr/lib64/libc.so.6 \
-      usr/lib64/libgcc_s.so.1 usr/lib64/libgcc_s-11-20240719.so.1
+    tar -xOJf ${image} ${layer} | tar -xz usr/lib64
+    chmod u+w usr/lib64
+    bsdtar -xf ${odbc} './usr/lib64/*'
+    bsdtar -xf ${ltdl} './usr/lib64/*'
     libs="$PWD/usr/lib64"
-    patchelf --print-needed "$binary" | while IFS= read -r lib; do
-      case "$lib" in
-        libc.so.6|libgcc_s.so.1|ld-linux-x86-64.so.2) test -f "$libs/$lib";;
-        *) echo "Unaudited runtime library: $lib" >&2; exit 1;;
-      esac
-    done
+    binary="${rocky}/bin/swiss-address"
+    export LD_BIND_NOW=1
     printf '00;20440229;000003\r\n06;1;2;;;J;N;\r\n' | \
-      LD_BIND_NOW=1 "$libs/ld-linux-x86-64.so.2" --inhibit-cache \
-        --library-path "$libs" "$binary" inspect - > report
+      "$libs/ld-linux-x86-64.so.2" --inhibit-cache --library-path "$libs" "$binary" inspect - > report
     grep -Fx 'records=2' report
+    touch "$out"
   ''

@@ -1,34 +1,8 @@
 //! Edition-scoped selection by ONRP, STRID and HAUSKEY.
-use crate::db::{self, Edition, Matches, prefix, query};
-use crate::{ApiError, Filters};
-use odbc_api::Connection;
-use serde::Deserialize;
+use super::db::{self, Edition, prefix, query};
+use super::{Filters, ReadError};
 use serde_json::{Value, json};
-
-macro_rules! source_id {
-    ($name:ident, $width:literal) => {
-        #[derive(Deserialize)]
-        #[serde(try_from = "String")]
-        pub(crate) struct $name(String);
-
-        impl TryFrom<String> for $name {
-            type Error = &'static str;
-            fn try_from(value: String) -> Result<Self, Self::Error> {
-                if value.is_empty()
-                    || value.len() > $width
-                    || !value.bytes().all(|c| c.is_ascii_digit())
-                {
-                    return Err("Invalid directory identifier.");
-                }
-                Ok(Self(value))
-            }
-        }
-    };
-}
-
-source_id!(LocalityId, 10);
-source_id!(StreetId, 13);
-source_id!(HouseId, 13);
+use swiss_address_protocol::response::Matches;
 
 const LIST_LIMIT: usize = 12;
 
@@ -62,7 +36,11 @@ fn one_edit(a: &str, b: &str) -> bool {
     short[mismatch..] == long[(mismatch + 1)..]
 }
 
-pub fn localities(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Value, ApiError> {
+pub fn localities(
+    db: &super::ReadSession<'_>,
+    f: &Filters,
+    edition: Edition,
+) -> Result<Value, ReadError> {
     let attempt = &edition.attempt;
     let text = &f.prefix;
     let postal = text.bytes().all(|c| c.is_ascii_digit());
@@ -110,10 +88,18 @@ pub fn localities(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<
     )
 }
 
-pub fn streets(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Value, ApiError> {
+pub fn streets(
+    db: &super::ReadSession<'_>,
+    f: &Filters,
+    edition: Edition,
+) -> Result<Value, ReadError> {
     let mut args = vec![
         edition.attempt.clone(),
-        f.locality_id.as_ref().ok_or(ApiError::Result)?.0.clone(),
+        f.locality_id
+            .as_ref()
+            .ok_or(ReadError::Result)?
+            .as_str()
+            .to_owned(),
     ];
     let statement = if f.prefix.is_empty() {
         include_str!("cascade/street_browse.sql")
@@ -128,11 +114,23 @@ pub fn streets(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Val
     Ok(json!({"edition":edition,"suggestions":suggestions,"truncated":truncated}))
 }
 
-pub fn houses(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Value, ApiError> {
+pub fn houses(
+    db: &super::ReadSession<'_>,
+    f: &Filters,
+    edition: Edition,
+) -> Result<Value, ReadError> {
     let args = [
         edition.attempt.clone(),
-        f.locality_id.as_ref().ok_or(ApiError::Result)?.0.clone(),
-        f.street_id.as_ref().ok_or(ApiError::Result)?.0.clone(),
+        f.locality_id
+            .as_ref()
+            .ok_or(ReadError::Result)?
+            .as_str()
+            .to_owned(),
+        f.street_id
+            .as_ref()
+            .ok_or(ReadError::Result)?
+            .as_str()
+            .to_owned(),
         prefix(&f.prefix),
         u8::from(f.unnumbered).to_string(),
     ];
@@ -150,19 +148,27 @@ pub fn houses(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Valu
     Ok(json!({"edition":edition,"suggestions":suggestions,"truncated":truncated}))
 }
 
-pub fn addresses(db: &Connection<'_>, f: &Filters, edition: Edition) -> Result<Matches, ApiError> {
+pub fn addresses(
+    db: &super::ReadSession<'_>,
+    f: &Filters,
+    edition: Edition,
+) -> Result<Matches, ReadError> {
     let mut args = vec![
         edition.attempt.clone(),
-        f.locality_id.as_ref().ok_or(ApiError::Result)?.0.clone(),
+        f.locality_id
+            .as_ref()
+            .ok_or(ReadError::Result)?
+            .as_str()
+            .to_owned(),
     ];
     let mut statement = include_str!("cascade/addresses.sql").to_owned();
     if let Some(id) = &f.street_id {
         statement.push_str(" AND s.K_STRID=CAST(? AS BIGINT)");
-        args.push(id.0.clone());
+        args.push(id.as_str().to_owned());
     }
     if let Some(id) = &f.house_id {
         statement.push_str(" AND b.K_HAUSKEY=CAST(? AS BIGINT)");
-        args.push(id.0.clone());
+        args.push(id.as_str().to_owned());
     }
     statement.push_str(" ORDER BY s.STRBEZL,s.K_STRID,INTEGER(b.HNR) NULLS LAST,UPPER(COALESCE(b.HNRA,'')),b.K_HAUSKEY FETCH FIRST 21 ROWS ONLY");
     Ok(db::matches(edition, query(db, &statement, &args, 21)?))
@@ -185,15 +191,5 @@ mod tests {
         }
         assert!(!one_edit("Winterdorf", "Winterthur"));
         assert!(!one_edit("ABCDE", "ABEDC"));
-    }
-
-    #[test]
-    fn ids_reject_non_decimal_and_oversized_source_keys() {
-        assert!(LocalityId::try_from("000001".to_owned()).is_ok());
-        for value in ["", "２", "+1", "18446744073709551615"] {
-            assert!(HouseId::try_from(value.to_owned()).is_err());
-        }
-        assert!(LocalityId::try_from("12345678901".to_owned()).is_err());
-        assert!(StreetId::try_from("1234567890123".to_owned()).is_ok());
     }
 }
