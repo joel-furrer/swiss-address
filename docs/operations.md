@@ -4,9 +4,9 @@ The workstation builds the Rocky executable. The deployment script uses curl and
 
 ## Native application upgrade on 2026-12-08
 
-The reference Rocky host runs SwissAddress 0.2.0 from protected merge `34426eb`. The installer verified the release manifest `749eb687b1b9a7bff28225d1b1dfdda1bdb9bcc11f796fec8185bbb413f1b7fb` and waited for CHADDR readiness before activating the statistics helper. The enabled systemd unit runs the Rust executable as `chaddrr`. The rollout preserved the October 17 edition and its 4,094,306 records. The December 7 release remains available for rollback.
+The reference Rocky host runs SwissAddress 0.2.0 from protected merge `568893e`. The release manifest has SHA-256 `ff1e6d335d6ca34b280272fe49f4929fdc89b2ab50df27f9320bf39c621e687f`. The enabled systemd unit runs the Rust executable as `chaddrr`. The installer waited for CHADDR readiness and preserved the October 17 edition with 4,094,306 rows. The earlier native release, manifest `749eb687b1b9a7bff28225d1b1dfdda1bdb9bcc11f796fec8185bbb413f1b7fb`, remains available for rollback.
 
-Through the SSH tunnel, the installed CLI and the Python, Rust and JavaScript integration examples queried the running API. The browser completed locality, street and house selection and final validation. A sample of 32 exact validations at concurrency four measured 4.8 ms median and 26.6 ms p95. [Native import and recovery qualification](acceptance.md#m09-native-rust-qualification)
+The installed CLI and Python, Rust and JavaScript examples queried the deployed API through a host-key-verified SSH tunnel. The browser completed locality, street and house selection and final validation at desktop and mobile widths. Thirty-two exact validations at concurrency four measured 7.6 ms median and 82.4 ms p95. These timings include the tunnel. [Native import and recovery qualification](acceptance.md#m09-native-rust-qualification)
 
 ## Previous application upgrade on 2026-12-07
 
@@ -67,7 +67,7 @@ test "${#image[@]}" -eq 1
 db2ckbkp "${image[0]}"
 ```
 
-The recorded check verified the image format and contents at the backup location. A physical restore to replacement storage and an off-VM backup copy have not been exercised. For a disaster drill, use a separately authorized, isolated replacement instance, verify the saved image, restore there, check the edition digest and counts, reapply migration checksum checks and run the reader acceptance before switching traffic. Overwriting a live database would destroy its current state. The tested recovery for interrupted imports is independent of physical disaster recovery. [Interruption and replay](../ingest/README.md) · [Verification evidence](acceptance.md)
+The recorded check verified the image format and contents at the backup location. On December 8, an offline backup of the nine-record CHADDRI first-install fixture passed db2ckbkp. A disposable Db2 12.1.5 instance restored the image to private storage using its own registry, network and IPC namespaces. The restored database matched all six migration checksums, the original edition digest and the expected row count. The native reader verified the restored publication. The drill used the same Rocky host. Off-VM recovery of a full production backup remains unverified. For a disaster drill, use a separately authorized, isolated replacement instance, verify the saved image, restore there, check the edition digest and counts, reapply migration checksum checks and run the reader acceptance before switching traffic. Overwriting a live database would destroy its current state. The tested recovery for interrupted imports is independent of physical disaster recovery. [Interruption and replay](../ingest/README.md) · [Verification evidence](acceptance.md)
 
 ## Use the deployed directory
 
