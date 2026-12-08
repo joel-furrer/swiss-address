@@ -20,6 +20,11 @@ const FILES: &[(&str, &str)] = &[
 ];
 pub(super) const VERSION: i32 = FILES.len() as i32;
 
+// Db2 CLI can report its native undefined-name state or the ODBC table-not-found state.
+fn missing_ledger(sqlstate: &str, native_error: i32) -> bool {
+    native_error == -204 && matches!(sqlstate, "42S02" | "42704")
+}
+
 impl Owner {
     /// Each migration and its checksum share one transaction. On any error the
     /// connection is discarded after rollback, including uncertain commit outcomes.
@@ -42,7 +47,7 @@ impl Owner {
             match ledger {
                 Ok(cursor) => drop(cursor),
                 Err(odbc_api::Error::Diagnostics { record, .. })
-                    if record.state.as_str() == "42704" && record.native_error == -204 =>
+                    if missing_ledger(record.state.as_str(), record.native_error) =>
                 {
                     db.execute("CREATE TABLE chaddr.schema_migration (version INTEGER NOT NULL PRIMARY KEY, sha256 CHAR(64) NOT NULL, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT TIMESTAMP)", (), Some(60)).map_err(diagnostic)?;
                 }
@@ -94,5 +99,19 @@ impl Owner {
             db.rollback().map_err(diagnostic)?;
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::missing_ledger;
+
+    #[test]
+    fn only_an_undefined_ledger_allows_bootstrap() {
+        assert!(missing_ledger("42S02", -204));
+        assert!(missing_ledger("42704", -204));
+        assert!(!missing_ledger("42501", -551));
+        assert!(!missing_ledger("42S02", -551));
+        assert!(!missing_ledger("08001", -204));
     }
 }
