@@ -105,3 +105,16 @@ On December 8, an empty restrictive CHADDRI database exposed a bootstrap error. 
 The x86_64 NixOS reader authenticated to CHADDRT as CHADDRNX through a strict-host-key SSH tunnel to the Rocky listener. The 12.1.5 IBM client was provided privately at runtime. The full adapter’s 19 loader entries resolved with the scoped libraries in the [NixOS example](../examples/nixos.nix). An independent ODBC connection succeeded. The native service verified its database and reader identity, served the October metadata, searched for an entrance and validated the returned address. With the incompatible standalone 12.1.4 CLI library the corrected doctor instead exited with a driver selection diagnostic.
 
 A separate NixOS guest booted the module's headless package with its dedicated systemd user, a runtime credential and the same privately supplied client. Its network forwarded only the test database connection. The running service returned CHADDRT readiness, the expected edition and a live search result. The disabled demo returned 404. Stopping the service closed the listener. The server’s existing plain Db2 listener ran inside the authenticated SSH transport. Native Db2 TLS was outside this test. No IBM component or credential entered a Nix derivation.
+
+### Full native import of two publisher snapshots
+
+The final Rocky binary (SHA-256 `cf41ca4a4653ea5e1ab7a2192dd8400ed1de829890f485d0e3cba04212d72209`) bootstrapped an empty restrictive CHADDRQ database. The writer then loaded both unchanged, manually acquired ZIPs in header-date order. Elapsed times include the remote command and publication on this host.
+
+| Publisher header date | Published rows | Routing observations | Elapsed |
+| --- | ---: | ---: | ---: |
+| 2026-10-17 | 4,094,306 | 0 | 420.94 s |
+| 2026-12-19 | 4,092,193 | 10 | 438.60 s |
+
+Replaying each digest returned its original attempt. The independent verifier reconciled row counts, aggregate UTF-8 field lengths and NULL counts for all 74 source fields against each staged archive. A real entrance removed from the later snapshot disappeared from active validation and returned after guarded rollback. Twenty concurrent search samples during switches between the two retained editions matched the independently collected response for the edition named in each response. CHADDRQ ended on October with November protected as the previous selection.
+
+The initial full-import sampler sent an unsupported `limit` parameter and received HTTP 400. The corrected measurements above cover guarded activation and rollback of the genuine editions. The synthetic update suite separately exercised readers while a new edition was importing and publishing.

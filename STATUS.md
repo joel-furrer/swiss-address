@@ -4,9 +4,9 @@
 
 Protected PR #49 merged as `34426eb` and deployed the 0.2.0 native application on Rocky. The deployment preserved the October 17 edition in CHADDR with 4,094,306 rows. PR #52 merged as `2dea490` after hosted run 50. The isolated runner uses its seeded store and displays bounded job output. [Reference deployment](docs/operations.md) · [Runtime architecture](docs/adr/0003-native-workspace.md)
 
-The corrected native migrator applied all six migrations to an empty CHADDRI database. The dedicated CHADDRNX reader queried CHADDRT from a NixOS workstation and from a booted headless module guest. The locked workspace passed 57 tests and strict Clippy. A fresh Nix profile ran the CLI with an empty utility search path. Its nine runtime store paths contain the Rust application and unixODBC. Operators supply IBM components and publisher archives separately. [Db2 and NixOS qualification](docs/acceptance.md#m09-native-rust-qualification)
+PR #53 merged as `9d5faf4` after hosted run 53. The corrected native migrator applied all six migrations to an empty CHADDRI database. The dedicated CHADDRNX reader queried CHADDRT from a NixOS workstation and from a booted headless module guest. The locked workspace passed 57 tests and strict Clippy. A fresh Nix profile ran the CLI with an empty utility search path. Its nine runtime store paths contain the Rust application and unixODBC. Operators supply IBM components and publisher archives separately. [Db2 and NixOS qualification](docs/acceptance.md#m09-native-rust-qualification)
 
-CHADDRQ holds the full-volume publisher update qualification. CHADDRI retains the first-install fixture, and CHADDRT retains the integration and recovery test editions. The independently installed verifier accepts an explicitly selected project database. [Import and verification](ingest/README.md)
+CHADDRQ published both unchanged publisher archives, replayed both digests, reconciled the 74 source fields and restored October. CHADDRI retains the first-install fixture, and CHADDRT retains the integration and recovery test editions. The independently installed verifier accepts an explicitly selected project database. [Import and verification](ingest/README.md)
 
 ## Foundation
 
