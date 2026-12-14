@@ -62,6 +62,7 @@
           inherit pkgs;
           withDemo = false;
         };
+        greenfield-test = import ./nix/greenfield-test.nix { inherit pkgs self; };
         module-test = import ./nix/module-test.nix {
           inherit pkgs;
           module = self.nixosModules.default;

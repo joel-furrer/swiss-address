@@ -15,6 +15,13 @@ retains its locked product release and Db2 loopback binding. The optional
 Nginx configuration passed a separate private-network redirect and TLS proxy
 test. [Web deployment modes](examples/greenfield/web-access.md)
 
+[M10 #63](http://localhost:3000/joel/swiss-address/issues/63) refines the first
+installation on branch `feat/63-nixos-install`, based on reviewed main
+`0a8e1b3`. Packaged tools passed a private client installation and replay,
+credential preservation and a populated-catalog refusal. The native migrator
+verified the six existing checksums twice. Use the issue for the integration,
+public revision and post-reboot verification. [Installation guide](examples/greenfield/README.md)
+
 ## Native runtime
 
 Protected PR #54 merged as `568893e` and deployed the qualified 0.2.0 native application on Rocky, replacing the earlier PR #49 release. The deployment preserved the October 17 edition in CHADDR with 4,094,306 rows. PR #52 merged as `2dea490` after hosted run 50. The isolated runner uses its seeded store and displays bounded job output. [Reference deployment](docs/operations.md) · [Runtime architecture](docs/adr/0003-native-workspace.md)
