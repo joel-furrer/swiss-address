@@ -155,4 +155,16 @@ If the isolated reader fails, inspect `journalctl -u swiss-address-restore`, the
 
 ## Upgrades and retirement
 
-Keep the tested host lockfile, generation, configuration and an independently verified backup. Build before switching. Rehearse schema changes on a restored database. To undo a software-only switch use `nixos-rebuild switch --rollback` in guest root Bash, then recheck the edition and readiness. A generation rollback changes executables and system configuration. Db2 keeps its persistent data and migration ledger. IBM version changes require an IBM-supported upgrade path and a compatible client. [Upgrade and uninstall procedure](../../examples/greenfield/README.md#update-swissaddress-or-db2)
+Keep the tested host lockfile, generation, configuration and an independently verified backup. Build before switching. Rehearse schema changes on a restored database. IBM version changes require an IBM-supported upgrade path and a compatible client. [Upgrade and uninstall procedure](../../examples/greenfield/README.md#update-swissaddress-or-db2)
+
+To undo the last software or configuration switch on the standalone example, run the following in **guest root Bash**. Use the guest console when a generation changes its IP or SSH settings. Check that the preceding generation is the one you intend to restore. The public flake output is named `postdata` even on a guest with another hostname.
+
+```bash
+readlink -f /nix/var/nix/profiles/system
+nix-env --list-generations -p /nix/var/nix/profiles/system
+nixos-rebuild switch --rollback --flake path:/etc/nixos#postdata
+readlink -f /run/current-system
+systemctl is-active swiss-address docker-postdata
+```
+
+Verify the previous network settings, obtain a fresh SSH session and repeat readiness and edition checks using that generation's endpoint. A generation rollback selects earlier software and system configuration. Db2 retains its persistent data and migration ledger. Restore the corresponding host configuration files and lockfile from your saved copy before the next ordinary rebuild.
