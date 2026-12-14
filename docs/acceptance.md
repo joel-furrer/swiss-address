@@ -132,3 +132,17 @@ On Rocky, the running systemd process and the fixed statistics helper matched ex
 A booted NixOS systemd container on the Rocky test host ran the importer-only module with the operator-installed IBM 12.1.5 CLP and 64-bit ODBC adapter. It used local authentication to a private Db2 instance restored from the nine-record CHADDRI backup. The instance had isolated storage, catalog, network and IPC. Enabling the unit left it idle until explicitly started.
 
 The first start loaded all nine fixture rows as CHADDRW. The restricted owner helper refreshed the nine tables as CHADDRM, and the new edition became active. The second start returned the same published attempt. The owner’s edition list contained two nine-row editions, with only the newer one active. A repeat using the checked-in writer example verified the same two editions and the fixed owner command. The private instance then stopped cleanly. The NixOS API-to-CHADDRT check used a separate guest and credential. Full publisher archive timings above were measured on Rocky. [Writer host example](../examples/nixos-importer.nix)
+
+## Independent NixOS installation
+
+On December 14, 2026, a clean x86-64 NixOS 26.05 VM installed the public 0.2.0 flake at `5f841b7980108b91d34bdc17badc371fc3851468`. The VM ran its own IBM Db2 Community 12.1.5.0 instance, POSTDATA database and native API. The CLI applied all six migrations to a fresh schema, replayed their hashes and timestamps, and published the October 17 delivery. Reimport returned the same attempt. An independent verifier reconciled the nine source record types and 74 fields across 4,094,306 records. The December 19 delivery was staged privately for its future effective date. [Locked installation example](../examples/greenfield/README.md)
+
+| Measurement | Observed result |
+| --- | --- |
+| Guest allocation | 4 vCPUs, 8192 MiB RAM, 80 GiB virtual disk |
+| Full native import | 17 min 36 s elapsed, 874.43 CPU seconds in the server and import container |
+| Import container memory | 1.47 GiB highest one-second sample, including charged cache |
+| Root filesystem | 19.16 GiB highest deployment sample, 18.38 GiB used and 55.79 GiB available after reboot |
+| Compressed offline backup | 200,757,248 bytes, verified with db2ckbkp and restored into POSTQA on separate paths |
+
+The restored copy matched the original migration ledger and all 74 fields. A stopped importer retained its committed header, recovered to FAILED and preserved the selected edition. The drill published and switched synthetic editions on POSTQA, tested exact ambiguity and restored October. Production kept serving POSTDATA. The live API, OpenAPI contract, desktop and mobile browser, external JavaScript, Python and Rust clients, and the installed CLI passed. A service restart, container recreation and full VM reboot preserved the active digest and restored local connectivity. The physical backup remained on the guest disk. [Operational record](http://localhost:3000/joel/swiss-address/issues/58)

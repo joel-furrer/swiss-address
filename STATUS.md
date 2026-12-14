@@ -2,17 +2,12 @@
 
 ## Independent NixOS qualification
 
-[M10 issue #58](http://localhost:3000/joel/swiss-address/issues/58) is open on
-`m10/58-independent-nixos`, based on public commit `22da0fb`. The new guest
-booted with its approved four vCPUs, 8192 MiB RAM, original host-only adapter
-and a second NAT adapter. Dedicated SSH and administrative recovery worked
-after restart. The public 0.2.0 CLI applied and replayed all six migrations
-on the new POSTDATA database. The local Db2 12.1.5 Community server ingested
-the October directory. The later ZIP has a December 19 effective date and is
-staged privately. [PR #59](http://localhost:3000/joel/swiss-address/pulls/59)
-contains the first-install example and client name correction. Verify the live
-edition, recovery drills, protected CI and reboot before closing #58. If the
-PR has merged, reconcile the reviewed tree with the public mirror and guest lock.
+The independent guest runs SwissAddress 0.2.0 from public revision
+`5f841b7980108b91d34bdc17badc371fc3851468`. [PR #59](http://localhost:3000/joel/swiss-address/pulls/59)
+passed protected checks on its reviewed head and integrated tree. A fresh SSH
+connection verified the published October directory after a full guest reboot.
+The example lockfile reproduces the qualified release. [M10 issue #58](http://localhost:3000/joel/swiss-address/issues/58) · [Qualification evidence](docs/acceptance.md#independent-nixos-installation)
+
 
 ## Native runtime
 

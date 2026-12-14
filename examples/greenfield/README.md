@@ -8,7 +8,7 @@ Use a verified SSH host fingerprint, dedicated public key and tested console or 
 
 Check CPU, memory, swap and disk with `nproc`, `free -h`, `swapon --show` and `df -h /`. The qualified VM has four vCPUs, 8192 MiB RAM and an 80 GiB virtual disk. The Db2 12.1.5 Community certificate reports four cores and 8 GB. Limit the VM itself and review IBM's applicable terms before starting Db2. The configuration also limits the container to four CPUs and 6 GiB. [IBM edition limits](https://www.ibm.com/docs/en/db2/12.1.x?topic=editions-functionality-in-db2-product) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
 
-As guest root, back up the original `/etc/nixos` and preserve its boot, filesystem, network and `system.stateVersion` settings. Copy this example's `flake.nix` and `modules/` into that directory beside the guest's original `configuration.nix` and `hardware-configuration.nix`. Install the four scripts from `ops/` into root-owned `/var/lib/postdata-ops/` with mode 0755. The bootstrap generation enables the container engine and installs the public native CLI.
+As guest root, back up the original `/etc/nixos` and preserve its boot, filesystem, network and `system.stateVersion` settings. Copy this example's `flake.nix`, `flake.lock` and `modules/` into that directory beside the guest's original `configuration.nix` and `hardware-configuration.nix`. Install the four scripts from `ops/` into root-owned `/var/lib/postdata-ops/` with mode 0755. The bootstrap generation enables the container engine and installs the public native CLI.
 
 ```bash
 cd /etc/nixos
@@ -18,7 +18,7 @@ jq -r '.nodes["swiss-address"].locked.rev' flake.lock
 swiss-address --version
 ```
 
-Save the lockfile with the host configuration. On subsequent machines use the reviewed lockfile to reproduce both the NixOS and SwissAddress revisions.
+The supplied lockfile pins the qualified public revision. Save it with the host configuration. On subsequent machines use the reviewed lockfile to reproduce both the NixOS and SwissAddress revisions.
 
 ## Create the server and client
 
