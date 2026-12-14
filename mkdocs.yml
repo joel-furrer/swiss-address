@@ -1,0 +1,73 @@
+site_name: SwissAddress
+site_url: https://joel-furrer.github.io/swiss-address/
+site_description: Install and operate a self-hosted Swiss postal address service.
+repo_url: https://github.com/joel-furrer/swiss-address
+repo_name: SwissAddress on GitHub
+docs_dir: pages
+strict: true
+theme:
+    name: material
+    language: en
+    font: false
+    icon:
+        logo: material/map-marker-outline
+    features:
+        - content.code.copy
+        - navigation.footer
+        - navigation.sections
+        - search.highlight
+    palette:
+        - media: "(prefers-color-scheme: light)"
+          scheme: default
+          primary: white
+          accent: deep orange
+          toggle:
+              icon: material/weather-night
+              name: Switch to dark theme
+        - media: "(prefers-color-scheme: dark)"
+          scheme: slate
+          primary: black
+          accent: deep orange
+          toggle:
+              icon: material/weather-sunny
+              name: Switch to light theme
+plugins:
+    - search
+markdown_extensions:
+    - admonition
+    - attr_list
+    - pymdownx.highlight
+    - pymdownx.superfences
+    - tables
+    - toc:
+          permalink: true
+validation:
+    nav:
+        omitted_files: warn
+        not_found: warn
+    links:
+        not_found: warn
+        anchors: warn
+nav:
+    - Getting started: index.md
+    - Installation:
+          - CLI and API hosts: docs/guide/install.md
+          - Standalone NixOS with Db2: examples/greenfield/README.md
+    - Configuration:
+          - Service, database and environment: docs/product.md
+          - NixOS options: reference/options.md
+    - Deployment examples:
+          - Host configurations: docs/guide/examples.md
+          - Private HTTP, Nginx and TLS: examples/greenfield/web-access.md
+    - Dataset management: docs/guide/datasets.md
+    - Operations: docs/guide/operations.md
+    - Reference:
+          - CLI: docs/cli.md
+          - Executable help: reference/commands.md
+          - HTTP API and OpenAPI: docs/api.md
+          - Flake and platforms: docs/guide/platforms.md
+    - Troubleshooting: docs/guide/troubleshooting.md
+    - Development:
+          - Architecture and development: docs/guide/development.md
+          - Contributing and releases: CONTRIBUTING.md
+          - Security reporting: SECURITY.md
