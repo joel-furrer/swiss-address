@@ -47,7 +47,7 @@ Die Oberfläche grenzt nacheinander postalische Ortschaft, Strasse und Haus ein.
 
 ## 7. Warum spielen Index und Statistik unterschiedliche Rollen?
 
-Der Index `I06_LOOKUP` beginnt mit Versuch und Strassen-ID, gefolgt von Hausnummer und Zusatz. Dieser Aufbau passt zur Suche innerhalb einer Edition und einer Strasse. Der Db2-Optimierer entscheidet anhand von Prädikaten, Statistiken und geschätzten Kosten über den tatsächlichen Zugriffsplan. Ein Index im Schema beweist keine Nutzung für eine konkrete Anfrage. Der erfasste Vergleich auf CHADDR zeigte für dieselbe warme Validierung 10’417,2 ms Median vor RUNSTATS und 6,6 ms danach. Die [gemessenen Abfragepläne für die geführte Auswahl](../api.md#db2-plans-and-timings) zeigen unter anderem Zugriffe über I04_LOOKUP und I06_LOOKUP. [Messbedingungen](../acceptance.md) · [Indexdefinitionen](../../db/migrations/001_directory.sql)
+Der Index `I06_LOOKUP` beginnt mit Versuch und Strassen-ID, gefolgt von Hausnummer und Zusatz. Dieser Aufbau passt zur Suche innerhalb einer Edition und einer Strasse. Der Db2-Optimierer entscheidet anhand von Prädikaten, Statistiken und geschätzten Kosten über den tatsächlichen Zugriffsplan. Ein Index im Schema beweist keine Nutzung für eine konkrete Anfrage. Der erfasste Vergleich auf CHADDR zeigte für dieselbe warme Validierung 10’417,2 ms Median vor RUNSTATS und 6,6 ms danach. Die [gemessenen Abfragepläne für die geführte Auswahl](../acceptance.md#db2-plans-and-timings) zeigen unter anderem Zugriffe über I04_LOOKUP und I06_LOOKUP. [Messbedingungen](../acceptance.md) · [Indexdefinitionen](../../db/migrations/001_directory.sql)
 
 ## 8. Welche Schicht wurde wie geprüft?
 

@@ -21,6 +21,10 @@ Post_Adressdaten*.csv
 .env.*
 !.env.example
 
+# Python verification tools
+__pycache__/
+*.pyc
+
 # Temporary files
 *.tmp
 *.log

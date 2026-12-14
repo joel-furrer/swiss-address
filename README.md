@@ -1,57 +1,53 @@
 # SwissAddress
 
-SwissAddress is a self-hosted HTTP service for searching and validating Swiss postal addresses against a published Swiss Post sorting directory in IBM Db2. The importer, read-only API and optional demonstration client can run independently. Address validation identifies matching postal entrances in an edition. Multiple entrances may share the same written address.
+SwissAddress imports the Swiss Post *Street directory with sorting data* into IBM Db2 and serves the published edition through a read-only HTTP API. Use it to add postcode and street suggestions to a form, find a postal entrance, or validate an address against a specific delivery. Validation distinguishes a unique match, several matching entrances and no match.
 
-The installed `swiss-address` executable handles HTTP requests, CLI queries, archive processing, Db2 migrations and edition management in Rust. Bulk ingestion and statistics use the separately installed IBM Db2 utilities. The service and HTTP client run without the CLP. [Native runtime architecture](docs/adr/0003-native-workspace.md)
+Operators can inspect an original ZIP, verify its relationships before publication, and switch back to a retained edition. Clients can pin a lookup to the edition's SHA-256 digest. The directory's record count includes nine source record types, including localities, streets and buildings.
 
-[Release v0.2.0](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.0) · [NixOS quick start](examples/greenfield/README.md) · [German presentation and exercises](docs/presentation/README.md)
+![The optional SwissAddress browser interface showing a validated entrance from a synthetic test edition](docs/images/directory-validation.png)
 
-## Install and run
+## Install the CLI
 
-From a full source checkout on **x86_64 Linux** with Nix flakes enabled:
+On x86_64 Linux with Nix and flakes enabled, run the released CLI directly:
 
 ```sh
-nix build .#swiss-address
-nix run .#swiss-address -- --help
-nix profile install .#swiss-address
-swiss-address --version
-swiss-address config-check --config examples/config.toml
-swiss-address serve --config examples/config.toml
+nix run github:joel-furrer/swiss-address/v0.2.0 -- --help
 ```
 
-The API listens on loopback port 8786 by default. Liveness works immediately. Database readiness requires an installed 64-bit IBM client, a configured unixODBC DSN, a reader identity and a migrated project database. An operator with a separately authorized writer identity imports local ZIP files. To display the same-origin demonstration, start with `--demo` and open the server's root URL.
+For a temporary shell, use `nix shell github:joel-furrer/swiss-address/v0.2.0`. For a persistent user installation, use `nix profile install github:joel-furrer/swiss-address/v0.2.0` (`nix profile add` on newer Nix). HTTP queries and local archive inspection work without an IBM client, database server or Docker.
+
+With an existing API, set the base URL to your deployment, including `/api/v1`. The example uses the default loopback listener and requires a published edition for search.
 
 ```sh
-curl -fsS http://127.0.0.1:8786/api/v1/live
-swiss-address doctor --config examples/config.toml
-swiss-address health
-swiss-address edition
+export SWISS_ADDRESS_API_URL=http://127.0.0.1:8786/api/v1
 swiss-address search --postcode 8406
-swiss-address validate --postcode "$postcode" --locality "$locality" --street "$street" --house "$house"
+curl -fsSG "$SWISS_ADDRESS_API_URL/search" --data-urlencode postcode=8406
 ```
 
-For a package built without any frontend assets, install `.#swiss-address-headless`. It exposes the same API and CLI and rejects the demo option.
+To try the process before configuring a database, run `swiss-address serve` and request `curl -fsS http://127.0.0.1:8786/api/v1/live` from another terminal. A live process returns `{"live":true}`. Use `swiss-address health` to check database readiness.
 
-Query commands return JSON. Validation returns `unique`, `multiple` or `none`. Service failure has a nonzero CLI exit code. The HTTP client needs only the API URL. Set `SWISS_ADDRESS_API_URL` or pass `--url` to target another deployment.
+## Deploy on NixOS
 
-## Operate and integrate
+Add a release input to your host flake and commit its lockfile:
 
-- [Installation, IBM driver setup, configuration, upgrades and troubleshooting](docs/product.md)
-- [NixOS quick start: CLI only, existing Db2, or an independent local server](examples/greenfield/README.md) and [service settings](examples/config.toml)
-- [API reference](docs/api.md), [OpenAPI contract](docs/openapi.json), [Python validation example](examples/validate.py) and [JavaScript cascading selections](examples/cascade.mjs)
-- [Import, recovery and verification](ingest/README.md), [database migrations](db/README.md), [backup and recovery](docs/operations.md)
-- [Source profile and archive limits](docs/data/discovery.md), [architecture](docs/architecture.md), [engineering and release checks](CONTRIBUTING.md)
+```nix
+inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.0";
+```
 
-The Rust archive reader validates and stages a bounded stream. The importer uses native Db2 bulk utilities and parameterized Rust control calls. The HTTP process uses a bounded unixODBC pool. The demo uses the public API and ships as static assets embedded in the service. The service needs no browser or JavaScript runtime.
+| Deployment | What to configure |
+| --- | --- |
+| CLI only | Add `inputs.swiss-address.packages.x86_64-linux.default` to `environment.systemPackages`. The default overlay also provides `pkgs.swiss-address`. [Host configuration](examples/greenfield/README.md#quick-start) |
+| API with an existing Db2 server | Import `inputs.swiss-address.nixosModules.swiss-address`. Install the IBM client with its unixODBC adapter, configure a DSN and supply a read-only identity. The module defaults to a headless loopback service. [Reader configuration](docs/product.md#configure-a-reader) · [NixOS module example](examples/nixos.nix) |
+| Complete non-production system | The independent NixOS example runs the native application alongside a digest-pinned IBM Db2 container. It includes explicit license acceptance, credential creation, migration, import, backup and an isolated restore exercise. [Installation from an empty guest](examples/greenfield/README.md#prepare-the-independent-guest) |
 
-## Delivery status and rights
+Obtain the complete sorting ZIP from Swiss Post under your own access rights. A DBA provisions the database and migration owner, writer and reader identities. The writer needs the IBM command-line processor for bulk import. Successful import publishes immediately, so inspect the header date and schedule the import for the intended edition. [Dataset acquisition and publication](docs/product.md#initial-import-and-update)
 
-The package targets x86_64 Linux. The reference database deployment runs Db2 LUW 12.1 on Rocky Linux. The native service has passed deployment and live API checks on the reference Rocky host. The native migrator has installed all six schema versions on an empty database. The NixOS module has served live Db2 queries with an operator-supplied IBM client. Its optional writer unit has published and replayed a synthetic snapshot against a local Db2 instance. The optional non-production NixOS example uses IBM’s official Db2 container and runs SwissAddress natively. Additional architectures and an application container distribution are unqualified. [Release checkpoint](STATUS.md)
+## Platforms and documentation
 
-Post CH AG supplies the sorting directory. Operators acquire their own copy through the publisher. The source tree excludes the directory, upstream manual and proprietary IBM driver. SwissAddress project code is available under the [MIT License](LICENSE). Swiss Post data, IBM software and third-party dependencies retain their own license terms.
+The Flake targets `x86_64-linux`. The native service has been qualified on NixOS and Rocky Linux 9 with Db2 LUW 12.1.5. The Rocky bundle and installer were qualified for a specific deployment. Other Linux distributions, ARM64, macOS, Windows and direct Db2 TLS have no recorded qualification. Distribution is through this repository's Flake. The optional IBM container supplies only the database in the independent example.
 
-## Use the deployed directory
+- [Documentation index](docs/README.md) · [Configuration and operations](docs/product.md)
+- [CLI reference](docs/cli.md) · [HTTP API and integration examples](docs/api.md) · [OpenAPI contract](docs/openapi.json)
+- [Contributing](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Release notes](CHANGELOG.md) · [v0.2.0 release](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.0)
 
-The original Rocky deployment and German school presentation have separate instructions. [Reference deployment and SSH tunnel](docs/operations.md#use-the-deployed-directory) · [Presentation](docs/presentation/README.md)
-
-Binary distributions include upstream dependency notices in `share/doc/swiss-address/third-party-notices.tar.gz`.
+SwissAddress code and project documentation are MIT-licensed. Swiss Post data and manuals, IBM software and third-party dependencies retain their own terms. Operators supply the publisher archive and IBM components separately. Binary packages include dependency notices in `share/doc/swiss-address/third-party-notices.tar.gz`. [MIT license](LICENSE)

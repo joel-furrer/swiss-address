@@ -8,7 +8,7 @@
 | API with an existing Db2 server | Import the public service module, supply an IBM client, DSN and runtime reader credential, then rebuild. |
 | Independent non-production VM | Install the locked guest example below, accept IBM's terms, prepare the client and explicitly provision, migrate and import. |
 
-For either of the first two installations, add `inputs.swiss-address.url = "github:joel-furrer/swiss-address";` to your host flake. Pass `specialArgs = { inherit inputs; };` to `nixpkgs.lib.nixosSystem`. For CLI only, add this host module:
+For either of the first two installations, add `inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.0";` to your host flake. Pass `specialArgs = { inherit inputs; };` to `nixpkgs.lib.nixosSystem`. For CLI only, add this host module:
 
 ```nix
 { inputs, pkgs, ... }:
@@ -37,15 +37,14 @@ Use a dedicated x86-64 NixOS test VM. Verify the guest's SSH fingerprint, key-on
 
 Inspect `nproc`, `free -h`, `swapon --show`, `df -h /` and `ip -br address` on the guest. The qualified guest has four vCPUs, 8192 MiB RAM and an 80 GiB virtual disk. The Db2 12.1.5 Community certificate reports four cores and 8 GB. Check the VM allocation and applicable terms. The container also has four CPUs and 6 GiB. Its privileged mode and Docker socket grant guest-level administrative access. Reserve both for this dedicated deployment. [IBM edition limits](https://www.ibm.com/docs/en/db2/12.1.x?topic=editions-functionality-in-db2-product) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
 
-In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example. Supply its public Git commit at the prompt. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
+In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example. Use the verified public release commit in the commands below. The example lockfile pins its independently qualified product revision. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
 
 ```bash
 set -euo pipefail
 cd /etc/nixos
 backup=$(mktemp -d /root/nixos-before-postdata.XXXXXXXX)
 cp -a /etc/nixos "$backup/"
-read -rp 'Reviewed SwissAddress example commit (40 hex characters): ' rev
-[[ $rev =~ ^[0-9a-f]{40}$ ]]
+rev=a6e14c5899d26dd027a6748e2f880301325321a3
 source=$(nix --extra-experimental-features 'nix-command flakes' eval --raw \
   --expr "(builtins.getFlake \"github:joel-furrer/swiss-address/$rev\").outPath")
 cp -R --no-preserve=mode "$source/examples/greenfield/"{flake.nix,flake.lock,image.nix,modules,ops} .

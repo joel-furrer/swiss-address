@@ -1,5 +1,7 @@
 # Importing a sorting edition
 
+This runbook records the Rocky reference installation. For independent deployments, follow the [dataset import and update procedure](../docs/product.md#initial-import-and-update).
+
 On the Rocky target, run the released importer under the dedicated local writer. Supply a read-only original ZIP accessible to `chaddrw`. For a new delivery, verify CHADDRT before running the same command with CHADDR. The first line of output identifies the private run directory. Source validation errors identify the failed check on stderr. Db2 utility output remains in private run files.
 
 ```bash

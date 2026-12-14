@@ -1,5 +1,7 @@
 # Operator setup
 
+Maintainer runbook for the reference Forgejo runner and test database. For a public installation, start with the [installation and configuration guide](product.md).
+
 For normal application operation, release health, backups and troubleshooting, use the [Rocky service runbook](operations.md). This guide covers CI activation and initial database access.
 
 Start in the active project checkout. The runner and database use separate machines and credentials. Either sequence can be completed first.
