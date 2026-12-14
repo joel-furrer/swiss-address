@@ -1,5 +1,19 @@
 # SwissAddress release checkpoint
 
+## Independent NixOS qualification
+
+[M10 issue #58](http://localhost:3000/joel/swiss-address/issues/58) is open on
+`m10/58-independent-nixos`, based on public commit `22da0fb`. The new guest
+booted with its approved four vCPUs, 8192 MiB RAM, original host-only adapter
+and a second NAT adapter. Dedicated SSH and administrative recovery worked
+after restart. The public 0.2.0 CLI applied and replayed all six migrations
+on the new POSTDATA database. The local Db2 12.1.5 Community server ingested
+the October directory. The later ZIP has a December 19 effective date and is
+staged privately. [PR #59](http://localhost:3000/joel/swiss-address/pulls/59)
+contains the first-install example and client name correction. Verify the live
+edition, recovery drills, protected CI and reboot before closing #58. If the
+PR has merged, reconcile the reviewed tree with the public mirror and guest lock.
+
 ## Native runtime
 
 Protected PR #54 merged as `568893e` and deployed the qualified 0.2.0 native application on Rocky, replacing the earlier PR #49 release. The deployment preserved the October 17 edition in CHADDR with 4,094,306 rows. PR #52 merged as `2dea490` after hosted run 50. The isolated runner uses its seeded store and displays bounded job output. [Reference deployment](docs/operations.md) · [Runtime architecture](docs/adr/0003-native-workspace.md)
