@@ -161,7 +161,7 @@ swiss-address edition
     nixos-rebuild build --flake path:/etc/nixos#postdata
     ```
 
-3. Rehearse on an isolated guest with a restored **POSTDATA** database as described below. On the real host, install the same reviewed configuration and lockfile during the maintenance window. Build, switch, apply the explicit migration, verify readiness and compare the active digest. Review upstream example changes separately before merging them into site configuration.
+3. Rehearse on an isolated guest with a restored **POSTDATA** database as described below. On the real host, install the same reviewed configuration and lockfile during the maintenance window. Use the switch, container restart, binary verification and migration commands below with writers stopped. The OCI definition bind-mounts the application executable. Recreating the container selects the newly installed executable while preserving its database volumes. Verify readiness and compare the active digest. Review upstream example changes separately before merging them into site configuration.
 
 ### Rehearse a software upgrade on a separate guest
 
@@ -213,7 +213,19 @@ docker exec postdata su - db2inst1 -c "db2ckbkp '$inside/$image'"
 docker exec postdata test ! -e /database/upgrade-drill
 docker exec postdata install -d -o db2inst1 -g db2iadm1 -m 0700 /database/upgrade-drill
 docker exec postdata su - db2inst1 -c "db2 restore database POSTDATA from '$inside' taken at $stamp on /database/upgrade-drill dbpath on /database/upgrade-drill into POSTDATA without prompting"
+```
+
+With the verified backup restored, run these commands in rehearsal guest root Bash. Use the same sequence on the serving guest only after the rehearsal passes and its maintenance window begins.
+
+```bash
+set -euo pipefail
 nixos-rebuild switch --flake path:/etc/nixos#postdata
+export PATH=/run/current-system/sw/bin:$PATH
+systemctl restart docker-postdata
+timeout 10m bash -c 'until [[ $(docker inspect -f "{{.State.Health.Status}}" postdata) == healthy ]] && docker exec postdata id chaddrw >/dev/null; do sleep 5; done'
+native_hash=$(sha256sum "$(command -v swiss-address)" | cut -d' ' -f1)
+container_hash=$(docker exec postdata sha256sum /usr/local/bin/swiss-address | cut -d' ' -f1)
+test "$native_hash" = "$container_hash"
 postdata-role chaddrm swiss-address migrate POSTDATA
 postdata-role chaddrm swiss-address migrate POSTDATA
 swiss-address health
