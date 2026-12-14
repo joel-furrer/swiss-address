@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add public installation, command and integration references and separate qualification evidence from API guidance.
+- Include the project license in the standalone Rocky package as well as in the deployment bundle.
+
 ## 0.2.0 — 2026-12-14
 
 - Qualify independent NixOS and Rocky deployments, direct private web access, and recovery from a verified physical backup. Package the optional local Db2 administration commands in the NixOS generation.

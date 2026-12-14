@@ -1,5 +1,7 @@
 # Db2 deployment and verification
 
+For a new database on an existing server use the [independent provisioning procedure](../docs/product.md#independent-database-preparation). The following commands target the qualified Rocky reference installation.
+
 The reference Rocky installation uses restrictive UTF-8 Db2 LUW databases. CHADDR serves the directory, CHADDRT holds update and recovery tests, CHADDRI exercises first installation and CHADDRQ qualifies original publisher snapshots. Other installations choose their own database names. The verified engine is Db2 Community 12.1.5.0, instance `db2inst1`. Its local IPC connection uses the effective OS identity. The project uses the existing instance and listener configuration.
 
 | Local identity | Database privileges |

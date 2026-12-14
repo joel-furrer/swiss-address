@@ -2,7 +2,7 @@
 
 ## Guided directory (M07)
 
-The final Rust API and embedded interface were tested with the full CHADDRT edition. The seven Db2 query plans and warm latency measurements are in the [API reference](api.md#db2-plans-and-timings). No migration or new index was required. The October edition has 4,072 eligible postal localities.
+The final Rust API and embedded interface were tested with the full CHADDRT edition. The seven Db2 query plans and warm latency measurements are in the [plan and timing measurements](#db2-plans-and-timings). No migration or new index was required. The October edition has 4,072 eligible postal localities.
 
 | Criterion | Verification |
 | --- | --- |
@@ -48,7 +48,7 @@ The final importer refreshed all nine tables and 15 indexes under the migration 
 
 ## Reproduce
 
-Start in the full project checkout. Open the SSH tunnel described in the [README](../README.md), then run the following from the workstation.
+Start in the full project checkout. Open the SSH tunnel described in the [Rocky reference runbook](operations.md#use-the-deployed-directory), then run the following from the workstation.
 
 ```bash
 nix develop --no-update-lock-file -c just ci
@@ -146,3 +146,44 @@ On December 14, 2026, a clean x86-64 NixOS 26.05 VM installed the public 0.2.0 f
 | Compressed offline backup | 200,757,248 bytes, verified with db2ckbkp and restored into POSTQA on separate paths |
 
 The restored copy matched the original migration ledger and all 74 fields. A stopped importer retained its committed header, recovered to FAILED and preserved the selected edition. The drill published and switched synthetic editions on POSTQA, tested exact ambiguity and restored October. Production kept serving POSTDATA. The live API, OpenAPI contract, desktop and mobile browser, external JavaScript, Python and Rust clients, and the installed CLI passed. A service restart, container recreation and full VM reboot preserved the active digest and restored local connectivity. The physical backup remained on the guest disk. [Operational record](http://localhost:3000/joel/swiss-address/issues/58)
+
+## Db2 plans and timings
+
+IBM `db2expln` compiled seven parameterized suggestion and validation shapes on CHADDR and CHADDRT under Db2 12.1.5.0. Both used existing edition and source identity indexes. Locality matching reads edition-scoped locality/alias rows and uses a correlated first-street and first-building eligibility probe through I04_LOOKUP and I06_LOOKUP. Named streets also use I05_LOOKUP for aliases. Houses use the street key and I06_LOOKUP. Final validation probes the locality, street and building keys.
+
+The first production rollout exposed a difference hidden by CHADDRT’s synthetic attempts. With one edition in CHADDR, the optimizer converted the original nested existence predicates to a hash join scanning R06. The package monitor recorded 21,172,698 rows read for 11 postcode-prefix executions. Legacy text lookup read 9,174,190 rows across five executions. Production had accurate table and index cardinalities. Adding `OPTIMIZE FOR 1 ROW` or substituting a postcode range retained the full scan in the explain plan.
+
+The first-row membership probes eliminated the R06 scan. On three isolated requests per route, Db2 connection counters for the read-only candidate process increased by 21 rows for postcode-prefix `8406` (7 per call) and by 7,290 rows for legacy postcode `8001` (2,430 per call). These counters include the edition lookup. Legacy text lookup now filters houses **within** each candidate street before retaining its first 21 buildings by source key. Every street is contiguous in the final sort, so this preserves the original global 21-row result. Postcode-only search's estimated Db2 cost changed from 43,386 to 235. The release uses the existing indexes and grants. Side-by-side requests on CHADDR returned identical payloads for postcode and name prefixes, spelling, legacy text search, both original autocomplete modes and exact positive/negative validations. The original guide-derived alias, blank designation and suffix-only cases passed. A CHADDRT regression verifies that a house after the 21st position remains searchable and validatable.
+
+These HTTP measurements used the same service binary, loopback on Rocky, 32 warm requests per scenario and four workers. Both databases published the same 4,094,306-record edition. The CHADDR session used its read-only service identity. The spelling scenario includes the initial lookup that found no match.
+
+| Request | CHADDRT median (ms) | CHADDRT p95 (ms) | CHADDR median (ms) | CHADDR p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Postcode prefix | 2.2 | 16.2 | 4.2 | 17.5 |
+| Locality name | 16.9 | 32.5 | 11.0 | 22.3 |
+| Locality spelling suggestion | 28.7 | 30.8 | 14.7 | 23.1 |
+| Street browse | 3.1 | 7.4 | 3.8 | 9.1 |
+| Street prefix | 52.9 | 65.5 | 3.9 | 8.8 |
+| House prefix | 2.6 | 19.5 | 2.8 | 9.9 |
+| Scoped address browse | 2.7 | 9.5 | 3.7 | 14.2 |
+| Selected address validation | 2.2 | 7.8 | 3.1 | 8.2 |
+
+The production postcode-only legacy search measured 15.6 ms median and 32.3 ms p95. Exact legacy validation measured 5.3 ms median and 26.3 ms p95. First requests on a fresh CHADDR service process took 37 ms for `8406` and 97 ms for postcode-only `8001`. Immediate repeats took 18 ms and 12 ms. Earlier queries against the deployed release took 0.6–1.1 seconds each on the same database. Db2's shared caches stayed active throughout.
+
+Run the acceptance on a CHADDRT service through its SSH tunnel. `--history` additionally exercises the retained synthetic ambiguous edition. `--blank-case ONRP STRID HAUSKEY` verifies a separately selected building without a designation. The SQL for finding a real example as the project reader is shown below.
+
+```bash
+python3 -B acceptance/cascade_api.py http://127.0.0.1:19787 --history --timings
+```
+
+```sql
+SELECT s.K_ONRP, s.K_STRID, b.K_HAUSKEY
+FROM CHADDR.V04 s JOIN CHADDR.V06 b ON s.K_STRID=b.K_STRID
+WHERE b.HNR IS NULL AND b.HNRA IS NULL FETCH FIRST 1 ROW ONLY
+```
+
+To reproduce an access plan, the project operator can run the IBM explain utility from a writable project scratch directory on the VM with the Db2 instance profile loaded, against CHADDRT. Set `checkout` to the path of the reviewed project files. For example:
+
+```bash
+db2expln -database CHADDRT -statement "$(tr '\n' ' ' < "$checkout/crates/db2/src/reader/cascade/houses.sql")" -terminal -graph
+```

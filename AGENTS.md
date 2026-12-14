@@ -1,5 +1,7 @@
 # SwissAddress — Agent Instructions
 
+For public setup and contributions, start with the [documentation index](docs/README.md) and [contributor guide](CONTRIBUTING.md). The host-specific instructions below govern authorized work on the reference infrastructure.
+
 ## 1. Mission
 
 Build a reliable, maintainable, reproducible and well-tested system for importing, managing, searching and validating Swiss postal address data using IBM Db2.
@@ -303,7 +305,7 @@ Do not request elevated permissions when ordinary permissions are sufficient.
 
 ## 16. Infrastructure and Remote Access
 
-The target VM is accessible through bbwuser@192.168.56.101.
+Use the locally configured SSH aliases below for the reference VM.
 
 Prefer a dedicated SSH alias and controlled SSH access.
 

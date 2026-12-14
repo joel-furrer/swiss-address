@@ -10,12 +10,12 @@ SwissAddress serves the demo at `/` and the API at `/api/v1/` from the same Axum
 
 ## Loopback with SSH forwarding
 
-Use the stock `postdata` configuration. The SSH session authenticates the workstation and encrypts HTTP traffic between it and the guest. On the workstation run:
+Use the stock `postdata` configuration. Configure key-based SSH for your guest and verify its host key first. The SSH session authenticates the workstation and encrypts HTTP traffic between it and the guest. On the workstation run:
 
 ```bash
-ssh -F /dev/null -i ~/.ssh/id_ed25519_swiss_postdata -o IdentitiesOnly=yes \
-  -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no \
-  -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18786:127.0.0.1:8786 nixos@192.168.56.109
+read -rp 'Verified SSH destination (user@host or configured alias): ' guest
+ssh -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ExitOnForwardFailure=yes \
+  -N -L 127.0.0.1:18786:127.0.0.1:8786 "$guest"
 ```
 
 Open <http://127.0.0.1:18786/> while the session is open.
@@ -42,7 +42,7 @@ curl --noproxy '*' -fsS http://192.168.56.109:8786/api/v1/edition
 Use `./modules/web-proxy.nix` as the single optional web module in the same `postdata` list. The [Nginx example](modules/web-proxy.nix) keeps Axum on its default loopback address, redirects private HTTP port 80 to HTTPS on 443, and proxies demo assets and API requests to the native server. Both listeners bind to the host-only IPv4 address. The firewall admits the specified workstation on those two ports. The dedicated proxy disables access logging so address query strings stay out of its access log.
 
 1. Set the module's interface, guest address, allowed workstation and virtual host name. Configure private DNS or the workstation's hosts file to resolve that name to the guest's host-only IP.
-2. Supply a certificate whose subject alternative name matches the host. Install its full chain at `/var/lib/swiss-address-tls/fullchain.pem` and private key at `/var/lib/swiss-address-tls/key.pem`, or set the module to your certificate manager's paths. Use runtime files outside the Nix store. The NixOS service runs as `nginx:nginx`. Give it read access through a dedicated group, for example a root-owned key with group `nginx` and mode 0640 inside a `root:nginx` directory with mode 0750. Configure the workstation to trust the issuing CA.
+2. Supply a certificate whose subject alternative name matches the host. Install its full chain at `/var/lib/swiss-address-tls/fullchain.pem` and private key at `/var/lib/swiss-address-tls/key.pem`, or set the module to your certificate manager's paths. Use runtime files outside the Nix store. The NixOS service runs as `nginx:nginx`. Give it read access through a dedicated group, for example a root-owned key with group `nginx` and mode 0640 inside a `root:nginx` directory with mode 0750. Configure the browser and curl to trust the issuing CA. The v0.2.0 CLI and Rust client use bundled public trust roots. For a privately issued certificate, use the SSH forwarding mode above for those clients.
 3. Rebuild with the same command above. Visit the HTTPS URL. Verify the HTTP redirect with `curl -I http://swiss-address.example.test/` and readiness with `curl -fsS https://swiss-address.example.test/api/v1/ready`. Reload Nginx after certificate renewal.
 
 ## Verify the boundary

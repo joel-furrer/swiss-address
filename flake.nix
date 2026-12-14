@@ -87,6 +87,12 @@
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
         workspace = product;
+        documentation = pkgs.runCommand "swiss-address-documentation" { } ''
+          ${
+            pkgs.python3.withPackages (p: [ p.markdown-it-py ])
+          }/bin/python3 ${./scripts/check-docs.py} ${self}
+          touch "$out"
+        '';
         native-runtime = pkgs.runCommand "swiss-address-native-runtime" { } ''
           test "$(ls ${product}/bin)" = swiss-address
           ${pkgs.binutils}/bin/readelf -h ${product}/bin/swiss-address > elf-header

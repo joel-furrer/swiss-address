@@ -1,5 +1,7 @@
 # Operating the Rocky service
 
+Site-specific procedures and historical qualification evidence. For a new deployment, use the [public operator guide](product.md) or the [independent NixOS installation](../examples/greenfield/README.md).
+
 The workstation builds the Rocky executable. The deployment script uses curl and jq on Rocky to check readiness, the database name and publication before accepting a release. The Rocky VM stores the database and runs the service. All commands below use the project SSH aliases with verified host keys and no agent forwarding. Use the ordinary account for the tunnel. The named administrative actions require project VM sudo. [Tunnel and API quick start](#use-the-deployed-directory) · [Initial database setup](../db/README.md) · [Runner activation and status checks](operator-setup.md)
 
 ## Native application upgrade on 2026-12-08

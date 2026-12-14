@@ -2,10 +2,10 @@
 
 Historical M03 experiment. The current Rocky build targets glibc 2.34 and exports `.#rocky-service`. The following commands describe the earlier standalone inspector.
 
-Build the standalone x86_64 inspector from the project checkout. The first build fetches the pinned 49,068,592-byte Rocky Linux 9.9 Minimal OCI image to verify the runtime.
+To reproduce the standalone x86_64 inspector experiment, use the historical revision. The first build fetches the pinned 49,068,592-byte Rocky Linux 9.9 Minimal OCI image to verify the runtime.
 
 ```sh
-nix build --no-update-lock-file .#rocky-inspector
+nix build --no-update-lock-file github:joel-furrer/swiss-address/3f13c3c014366592d532dc6d5caf230dbc46bf49#rocky-inspector
 sha256sum result/bin/swiss-address
 ```
 
@@ -13,7 +13,7 @@ Copy the executable at `result/bin/swiss-address` to a project-owned directory o
 
 ## Verification
 
-The package copies the tested Rust inspector, sets its ELF interpreter to `/lib64/ld-linux-x86-64.so.2` and clears its Nix library search path. The build checks the imported library names and requires zero output store references. It runs a synthetic two-record inspection under the pinned Rocky loader with eager symbol binding and Rocky libraries. [Package definition](../../nix/rocky-inspector.nix) · [Image provenance and signing key](db2.md)
+The package copies the tested Rust inspector, sets its ELF interpreter to `/lib64/ld-linux-x86-64.so.2` and clears its Nix library search path. The build checks the imported library names and requires zero output store references. It runs a synthetic two-record inspection under the pinned Rocky loader with eager symbol binding and Rocky libraries. [Package definition](https://github.com/joel-furrer/swiss-address/blob/3f13c3c014366592d532dc6d5caf230dbc46bf49/nix/rocky-inspector.nix) · [Image provenance and signing key](db2.md)
 
 With application source `9ba4baf`, the packaged executable's SHA-256 was `d1e143833c1547e74c5f557722fdfecb79e5f60114f52b4468baeda5b53db8ab`. GNU readelf listed the required objects `libc.so.6`, `libgcc_s.so.1` and `ld-linux-x86-64.so.2`. The dynamic section contained no RPATH or RUNPATH, a byte scan found zero Nix store paths, and `nix-store -q --references` returned no entries.
 
