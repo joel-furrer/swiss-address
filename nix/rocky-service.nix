@@ -35,6 +35,7 @@ product.overrideAttrs (old: {
     done
   '';
   installPhase = ''
+    install -Dm644 LICENSE "$out/share/doc/swiss-address/LICENSE"
     install -Dm644 ${
       import ./notices.nix { inherit pkgs; }
     } "$out/share/doc/swiss-address/third-party-notices.tar.gz"
