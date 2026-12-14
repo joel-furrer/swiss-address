@@ -90,7 +90,7 @@ On a new installation with Nix available, run the following in the instance owne
 . "$HOME/sqllib/db2profile"
 export SWISS_ADDRESS_ADMIN_DATABASE=POSTDATA
 db2 'CREATE DATABASE POSTDATA USING CODESET UTF-8 TERRITORY CH RESTRICTIVE'
-package=$(nix build --no-link --print-out-paths github:joel-furrer/swiss-address/v0.2.0)
+package=$(nix build --no-link --print-out-paths github:joel-furrer/swiss-address/v0.2.1)
 bash "$package/share/swiss-address/db/authorize.sh" POSTDATA
 ```
 

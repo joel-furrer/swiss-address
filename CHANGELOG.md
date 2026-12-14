@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — 2026-12-14
 
-- Add public installation, command and integration references and separate qualification evidence from API guidance.
+- Document release-pinned CLI and NixOS installation, reader configuration, CLI commands and HTTP integration examples. Separate site qualification results from the public API guide.
+- Add a documentation index and contributor guide, and check local Markdown links and headings in CI.
 - Include the project license in the standalone Rocky package as well as in the deployment bundle.
 
 ## 0.2.0 — 2026-12-14

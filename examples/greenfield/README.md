@@ -8,7 +8,7 @@
 | API with an existing Db2 server | Import the public service module, supply an IBM client, DSN and runtime reader credential, then rebuild. |
 | Independent non-production VM | Install the locked guest example below, accept IBM's terms, prepare the client and explicitly provision, migrate and import. |
 
-For either of the first two installations, add `inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.0";` to your host flake. Pass `specialArgs = { inherit inputs; };` to `nixpkgs.lib.nixosSystem`. For CLI only, add this host module:
+For either of the first two installations, add `inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.1";` to your host flake. Pass `specialArgs = { inherit inputs; };` to `nixpkgs.lib.nixosSystem`. For CLI only, add this host module:
 
 ```nix
 { inputs, pkgs, ... }:
