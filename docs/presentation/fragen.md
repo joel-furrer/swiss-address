@@ -1,4 +1,4 @@
-# 45 Fragen für das Fachgespräch
+# 56 Fragen für das Fachgespräch
 
 Die Antworten beziehen sich auf die geprüfte Sortierausgabe und die implementierten Projektentscheide. Die Links unter jedem Themenblock führen zu Code, Messwerten und Originalentscheidungen.
 
@@ -70,4 +70,20 @@ Die Antworten beziehen sich auf die geprüfte Sortierausgabe und die implementie
 44. **Was bedeutet die gemessene Coverage?** Sie zählt, welche gemappten Produktionszeilen die ausgeführten Szenarien berührt haben. Der Anteil für Inline-Testcode wird separat ausgewiesen. Ein nicht getesteter Fachfall kann dennoch dieselben Zeilen ablaufen wie ein getesteter.
 45. **Was ist der Unterschied zwischen einem grünen PR und erzwungenen Statusprüfungen?** Grün belegt, dass die konfigurierte Prüfung für den konkreten Stand bestanden wurde. Erst die geschützte Branchregel verhindert das Zusammenführen bei Rot. Einen roten Lauf, die grüne Korrektur und die tatsächlich wirksame Sperre muss man separat nachweisen.
 
-[HTTP-Anwendung](../../service/src/main.rs) · [Bedienlogik](../../service/web/directory.js) · [Live-Abnahme](../acceptance.md) · [Aktueller Integrationsstand](../../STATUS.md)
+[HTTP-Anwendung](../../service/src/lib.rs) · [Bedienlogik](../../service/web/directory.js) · [Live-Abnahme](../acceptance.md) · [Aktueller Integrationsstand](../../STATUS.md)
+
+## Installation, Betrieb und Übergabe
+
+46. **Welche Crate kann ein eigener Rust-Client übernehmen?** `swiss-address-client`. Sie nutzt die Protokolltypen und sendet HTTP-Anfragen. Db2-Verbindungsdaten bleiben beim Dienst.
+47. **Wie unterscheiden sich `flake.lock` und `Cargo.lock`?** Der Flake-Lock pinnt etwa Nixpkgs und beim Gast den Produktstand. Cargo löst die Rust-Pakete über den eigenen Lockfile auf. Beide betreffen Software und enthalten keine Postausgabe.
+48. **Was passiert bei einem Rebuild auf einem leeren Gast?** NixOS installiert Dienst, CLI und Werkzeuge und legt Verzeichnisse an. Fehlende Laufzeitdateien halten den Start zurück. Lizenzannahme, Datenbankanlage und Import bleiben explizite Schritte.
+49. **Wie prüft man die Erstinstallation ohne Millionen Datensätze?** Der isolierte Boot-Test prüft den Zustand vor der Initialisierung. Ein gesonderter Test auf dem lizenzierten Gast hat zusätzlich eine leere Db2-Datenbank angelegt und alle sechs Migrationen wiederholt.
+50. **Warum genügt der HTTP-Liveness-Test allein nicht?** Er zeigt, dass der Prozess antwortet. Die Bereitschaft prüft den Datenbankzugriff; `published` und `edition` zeigen, ob und welche Ausgabe verfügbar ist.
+51. **Weshalb kommt das Db2-Passwort nicht in den Flake?** Ein Flake wird in den Nix Store kopiert. Die geschützte Laufzeitdatei und die systemd-Credential bleiben ausserhalb der öffentlich lesbaren Build-Eingaben.
+52. **Woran erkennen wir zwei unabhängige Installationen?** Rocky antwortet mit CHADDR, der NixOS-Gast mit POSTDATA. Jede Instanz besitzt eigene Daten. Der gleiche Archivhash erklärt, warum beide dieselbe fachliche Ausgabe zeigen.
+53. **Wieso wird die Dezemberlieferung am 14. Dezember noch nicht importiert?** Der Kopf nennt den 19. Dezember. Der reguläre Import publiziert nach erfolgreicher Prüfung. Bis dahin bleiben Original und geprüfte DEL-Dateien privat.
+54. **Was sichert `--expect-active` bei einer Rückschaltung?** Die Operation setzt den erwarteten aktuellen Hash voraus. Hat ein anderer Operator inzwischen umgeschaltet, darf die veraltete Anweisung dessen Auswahl nicht überschreiben.
+55. **Beweist ein übereinstimmender Backup-Hash die Wiederherstellbarkeit?** Er belegt unveränderte Bytes nach der Übertragung. Erst der geprüfte Restore unter separatem Namen und die Abfragen von Migrationsstand und Ausgabe zeigen die Nutzbarkeit.
+56. **Warum wird auch der Merge-Commit geprüft?** Er hat eine eigene Identität und kann sich beim Zusammenführen ändern. Der Vergleich der Git-Bäume und ein eigener Lauf auf `main` verbinden den geprüften Inhalt mit dem verteilten Stand.
+
+[Installation und Betrieb](../../examples/greenfield/README.md) · [Freigabeverfahren](../../CONTRIBUTING.md#release-procedure)

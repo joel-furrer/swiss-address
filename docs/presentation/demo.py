@@ -1,4 +1,4 @@
-"""Resolve a live demonstration on the local tunnel and optionally emit a fixed read-only SQL join."""
+"""Resolve a live demonstration on the selected API and optionally emit a fixed read-only SQL join."""
 import argparse
 import json
 import re
@@ -6,8 +6,8 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 
-def resolve(port):
-    base = f"http://127.0.0.1:{port}/api/v1/"
+def resolve(url):
+    base = url.rstrip("/") + "/api/v1/"
 
     def get(route, **values):
         with urlopen(base + route + "?" + urlencode(values), timeout=25) as response:
@@ -51,11 +51,12 @@ def resolve(port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8786)
+    parser.add_argument("--base-url", help="HTTP base URL of the demonstration server")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--sql", action="store_true")
     output.add_argument("--check", action="store_true", help="Avoid printing addresses and SQL")
     args = parser.parse_args()
-    edition, address, keys, absent = resolve(args.port)
+    edition, address, keys, absent = resolve(args.base_url or f"http://127.0.0.1:{args.port}")
     # Only fixed SQL or source identifiers of verified decimal/hex form may reach the CLP.
     if not all(re.fullmatch(r"[0-9]{1,13}", key) for key in keys):
         raise ValueError("Invalid source identifier")

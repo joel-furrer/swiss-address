@@ -1,5 +1,9 @@
 # SwissAddress release checkpoint
 
+## Final release
+
+0.2.0 is feature-frozen. The [closure work package #65](http://localhost:3000/joel/swiss-address/issues/65) records the reviewed release SHA, tag, protected checks and GitHub publication. PR #64 integrated the installation refinement at `06bbdd974fdad525adb90181b84b99be2104cff0`. On 2026-12-14 the two installed CLIs, both HTTP APIs and both browser demos passed against the October edition. Rocky’s executable SHA-256 matched the reviewed Rocky build. POSTDATA’s verified backup and full qualification bundle were copied to private workstation storage with SHA-256 verification. The December 19 input remains staged privately. [Installation](examples/greenfield/README.md) · [Edition handover](docs/operations.md#december-2026-edition-on-postdata) · [Presentation](docs/presentation/README.md)
+
 ## Independent NixOS qualification
 
 The independent guest runs SwissAddress 0.2.0 from public revision

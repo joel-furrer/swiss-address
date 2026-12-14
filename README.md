@@ -4,6 +4,8 @@ SwissAddress is a self-hosted HTTP service for searching and validating Swiss po
 
 The installed `swiss-address` executable handles HTTP requests, CLI queries, archive processing, Db2 migrations and edition management in Rust. Bulk ingestion and statistics use the separately installed IBM Db2 utilities. The service and HTTP client run without the CLP. [Native runtime architecture](docs/adr/0003-native-workspace.md)
 
+[Release v0.2.0](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.0) · [NixOS quick start](examples/greenfield/README.md) · [German presentation and exercises](docs/presentation/README.md)
+
 ## Install and run
 
 From a full source checkout on **x86_64 Linux** with Nix flakes enabled:
@@ -44,7 +46,7 @@ The Rust archive reader validates and stages a bounded stream. The importer uses
 
 ## Delivery status and rights
 
-The package targets x86_64 Linux. The reference database deployment runs Db2 LUW 12.1 on Rocky Linux. The native service has passed deployment and live API checks on the reference Rocky host. The native migrator has installed all six schema versions on an empty database. The NixOS module has served live Db2 queries with an operator-supplied IBM client. Its optional writer unit has published and replayed a synthetic snapshot against a local Db2 instance. Additional architectures and OCI deployment are unverified. [Release checkpoint](STATUS.md)
+The package targets x86_64 Linux. The reference database deployment runs Db2 LUW 12.1 on Rocky Linux. The native service has passed deployment and live API checks on the reference Rocky host. The native migrator has installed all six schema versions on an empty database. The NixOS module has served live Db2 queries with an operator-supplied IBM client. Its optional writer unit has published and replayed a synthetic snapshot against a local Db2 instance. The optional non-production NixOS example uses IBM’s official Db2 container and runs SwissAddress natively. Additional architectures and an application container distribution are unqualified. [Release checkpoint](STATUS.md)
 
 Post CH AG supplies the sorting directory. Operators acquire their own copy through the publisher. The source tree excludes the directory, upstream manual and proprietary IBM driver. SwissAddress project code is available under the [MIT License](LICENSE). Swiss Post data, IBM software and third-party dependencies retain their own license terms.
 

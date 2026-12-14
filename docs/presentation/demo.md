@@ -2,9 +2,23 @@
 
 **Ziel in vier Minuten:** Einen echten Eingang auswählen, dieselbe Zuordnung in IBM Db2 zeigen und einen fehlenden Eingang von einem technischen Fehler unterscheiden. Das Hilfsprogramm liest die veröffentlichte Edition, wählt einen vorhandenen eindeutigen Eingang und prüft auch die fehlende Hausbezeichnung. Es braucht nur Python 3 mit Standardbibliothek. Es erzeugt keine Datenbankobjekte und veröffentlicht keine Edition. Die lokalen Ausgaben mit Adressen bleiben im Vorführraum.
 
-## Vor dem Vortrag
+## Direkt auf der unabhängigen NixOS-VM
 
-Am Projektarbeitsplatz vom vollständigen Checkout aus arbeiten. Das erste Terminal bleibt für den SSH-Tunnel offen. Die Befehle verwenden die vorhandenen projektspezifischen SSH-Aliasse und die bekannte Hostidentität.
+Vom Arbeitsplatz im Host-only-Netz zuerst die Datenbank und die Edition prüfen. Im Browser <http://192.168.56.109:8786/> öffnen. Der native Axum-Dienst liefert das Formular und alle API-Antworten. Db2 bleibt auf dem Gast über Loopback erreichbar.
+
+```bash
+url=http://192.168.56.109:8786
+curl --noproxy '*' -fsS "$url/api/v1/ready"
+curl --noproxy '*' -fsS "$url/api/v1/edition"
+python3 -B docs/presentation/demo.py --base-url "$url" --check
+python3 -B docs/presentation/demo.py --base-url "$url"
+```
+
+Die Bereitschaft muss POSTDATA und zweimal `true` ergeben. Am Abschlussdatum 14.12.2026 war die Ausgabe vom 17.10.2026 mit 4’094’306 Zeilen aktiv. Nach einer späteren Freigabe die angezeigte Edition und ein frisch ermitteltes Beispiel verwenden. Fällt der NixOS-Gast aus, ist Rocky ein unabhängiger Ersatz mit eigener Datenbank.
+
+## Rocky mit SSH-Tunnel
+
+Am Projektarbeitsplatz vom vollständigen Checkout aus arbeiten. Für die Rocky-Variante bleibt das erste Terminal für den SSH-Tunnel offen. Die Befehle verwenden die vorhandenen projektspezifischen SSH-Aliasse und die bekannte Hostidentität.
 
 ```bash
 ssh -F "$HOME/.ssh/config" -o StrictHostKeyChecking=yes -o ForwardAgent=no \
