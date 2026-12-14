@@ -36,6 +36,7 @@ assert guest.services.swiss-address.package == product.default;
 assert guest.virtualisation.oci-containers.containers.postdata.ports == [ "127.0.0.1:50000:50000" ];
 assert direct.services.swiss-address.settings.listen == "192.168.56.109:8786";
 assert builtins.match ".*--dport 8786.*" direct.networking.firewall.extraCommands != null;
+assert builtins.isInt proxy.users.groups.nginx.gid;
 assert nginx.forceSSL && nginx.locations."/".proxyPass == "http://127.0.0.1:8786";
 assert proxy.services.swiss-address.settings.listen == "127.0.0.1:8786";
 pkgs.runCommand "swiss-address-deployment-examples" { } ''
