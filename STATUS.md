@@ -8,6 +8,12 @@ passed protected checks on its reviewed head and integrated tree. A fresh SSH
 connection verified the published October directory after a full guest reboot.
 The example lockfile reproduces the qualified release. [M10 issue #58](http://localhost:3000/joel/swiss-address/issues/58) · [Qualification evidence](docs/acceptance.md#independent-nixos-installation)
 
+[M10 #61](http://localhost:3000/joel/swiss-address/issues/61) qualified direct
+workstation access on branch `docs/61-private-web`. The native API on the
+host-only address passed live HTTP and browser checks after reboot. The guest
+retains its locked product release and Db2 loopback binding. The optional
+Nginx configuration passed a separate private-network redirect and TLS proxy
+test. [Web deployment modes](examples/greenfield/web-access.md)
 
 ## Native runtime
 
