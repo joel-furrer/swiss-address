@@ -40,7 +40,7 @@ Record the active digest. In guest root Bash, restart the API with `systemctl re
     chmod 0400 "$exchange/$image.sha256"
     ```
 
-3. In **workstation Bash** as the backup operator, transfer the image to a separate access-controlled volume with sufficient free space, using your backup encryption policy. Verify the guest's SSH host key. Keep the verified copy on this separate storage. For a drill, transfer it back to a fresh directory on the guest.
+3. In **workstation Bash** as the backup operator, transfer the image to a separate access-controlled volume with sufficient free space, using your backup encryption policy. For recovery after loss of the hypervisor, choose storage on another physical system or independent backup media. Verify the guest's SSH host key. Keep the verified copy on this separate storage. For a drill, transfer it back to a fresh directory on the guest.
 
     ```bash
     set -euo pipefail
@@ -142,12 +142,26 @@ On the standalone guest, enter root Bash after restoring the backup into **POSTD
     ```bash
     source_url=${SWISS_ADDRESS_API_URL:-http://127.0.0.1:8786/api/v1}
     restored_url=http://127.0.0.1:18787/api/v1
-    swiss-address health --url "$restored_url"
-    test "$(swiss-address edition --url "$restored_url" | jq -er .id)" = \
-         "$(swiss-address edition --url "$source_url" | jq -er .id)"
-    read -rp 'Postcode present in the source edition: ' postcode
-    diff -u <(swiss-address search --url "$source_url" --postcode "$postcode") \
-            <(swiss-address search --url "$restored_url" --postcode "$postcode")
+    set -euo pipefail
+    swiss-address health --url "$source_url" > "$evidence/source-health.json"
+    swiss-address health --url "$restored_url" > "$evidence/restored-health.json"
+    for side in source restored; do
+        jq -e '.ready == true and .published == true' "$evidence/$side-health.json" >/dev/null
+    done
+    swiss-address edition --url "$source_url" > "$evidence/source-edition.json"
+    swiss-address edition --url "$restored_url" > "$evidence/restored-edition.json"
+    source_id=$(jq -er '.id | select(type == "string" and test("^[0-9a-f]{64}$"))' "$evidence/source-edition.json")
+    restored_id=$(jq -er '.id | select(type == "string" and test("^[0-9a-f]{64}$"))' "$evidence/restored-edition.json")
+    test "$source_id" = "$restored_id"
+    read -rp 'Postcode with a known address in the source edition: ' postcode
+    [[ $postcode =~ ^[0-9]{4}$ ]]
+    swiss-address search --url "$source_url" --postcode "$postcode" > "$evidence/source-search.json"
+    swiss-address search --url "$restored_url" --postcode "$postcode" > "$evidence/restored-search.json"
+    for side in source restored; do
+        jq -e --arg id "$source_id" '.edition.id == $id and (.addresses | type == "array" and length > 0)' \
+            "$evidence/$side-search.json" >/dev/null
+    done
+    cmp -- "$evidence/source-search.json" "$evidence/restored-search.json"
     systemctl stop swiss-address-restore
     ```
 
