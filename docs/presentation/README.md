@@ -8,7 +8,9 @@
 | Ich führe die Anwendung vor. | [Geprüfter, lesender Demoablauf mit Ersatzprogramm](demo.md) |
 | Ich möchte den Weg eines Datensatzes verstehen. | [Technischer Rundgang vom ZIP bis zum Browser](technik.md) |
 | Ich öffne den Quellcode zum ersten Mal. | [Lesepfad mit Symbolen, Fehlerfällen und Tests](lesepfad.md) |
-| Ich bereite mich auf Nachfragen vor. | [45 Prüfungsfragen mit Antworten](fragen.md) |
+| Ich bereite mich auf Nachfragen vor. | [56 Prüfungsfragen mit Antworten](fragen.md) |
+| Ich übe selbst oder brauche einen Spickzettel. | [Übungen mit Erfolgskriterien und Kurzkarte](uebungen.md) |
+| Ich möchte die acht Crates einordnen. | [Workspace und Abhängigkeitsgraph](lesepfad.md#die-acht-crates) |
 | Mir fehlt ein Fachbegriff. | [Projektglossar](glossar.md) |
 
 ### Was die Zahlen bedeuten

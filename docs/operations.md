@@ -83,3 +83,48 @@ ssh -F "$HOME/.ssh/config" -o StrictHostKeyChecking=yes -o ForwardAgent=no \
 3. Validate the selection. The server checks the three IDs together against Db2. Editing a parent clears its dependent selections. The page keeps the selected edition stable throughout.
 
 [Mobile view on CHADDR](images/directory-mobile.png) · [Completed validation of the synthetic CHADDRT edition](images/directory-validation.png) · [API behavior, limits and examples](api.md) · [German presentation and live demo](presentation/README.md)
+
+## December 2026 edition on POSTDATA
+
+On December 14 the independent NixOS guest re-inspected the unchanged November 25 ZIP. Its publisher date is **December 19, 2026**, edition code 280275, with 4,092,193 source records. All nine private staged DEL hashes matched their manifest. POSTDATA listed only the October edition. Database referential checks for the new edition take place during import. Staging alone cannot establish their outcome.
+
+Run the following in **root Bash on the independent NixOS guest**, during an approved publication window. This is an operator action. The regular import stages the authorized ZIP itself and publishes on success. A retained edition that was subsequently rolled back can be selected again with the guarded activation below.
+
+```bash
+(
+  set -euo pipefail
+  today=$(TZ=Europe/Zurich date +%Y%m%d)
+  (( 10#$today >= 20261219 ))
+  old=4c791e3df6c08c755da6a7079a0cc310a5af243934fb01a4c28483095a379e39
+  new=475bf72f42ec9ec166204a6992b03b55ada5748900caa6a4200fc85556773762
+  zip=Post_Adressdaten-20261125.zip
+  api=http://192.168.56.109:8786/api/v1
+  current=$(curl -fsS "$api/edition" | jq -er .id)
+  [[ $current == "$old" || $current == "$new" ]]
+  printf '%s  %s\n' "$new" "/srv/postdata/incoming/$zip" | sha256sum -c -
+  info=$(swiss-address inspect-archive "/srv/postdata/incoming/$zip")
+  grep -Fxq effective_date=20261219 <<< "$info"
+  grep -Fxq records=4092193 <<< "$info"
+  postdata-role chaddrw swiss-address import POSTDATA --archive "/incoming/$zip" --work-parent /work
+  active=$(curl -fsS "$api/edition" | jq -er .id)
+  if [[ $active != "$new" ]]; then
+    postdata-role chaddrm swiss-address dataset activate POSTDATA "$new" --expect-active "$old"
+  fi
+  curl -fsS "$api/edition" | jq -e --arg digest "$new" '.id==$digest and .effective_date=="20261219" and .records==4092193'
+  postdata-role chaddrm swiss-address dataset list POSTDATA
+)
+```
+
+If acceptance fails **after December became active**, roll back in guest root Bash. The expected digest protects against a concurrent edition switch.
+
+```bash
+(
+  set -euo pipefail
+  old=4c791e3df6c08c755da6a7079a0cc310a5af243934fb01a4c28483095a379e39
+  new=475bf72f42ec9ec166204a6992b03b55ada5748900caa6a4200fc85556773762
+  postdata-role chaddrm swiss-address dataset activate POSTDATA "$old" --expect-active "$new"
+  curl -fsS http://192.168.56.109:8786/api/v1/edition | jq -e --arg digest "$old" '.id==$digest and .records==4094306'
+)
+```
+
+Use the [offline backup and isolated restore procedure](../examples/greenfield/README.md#back-up-recover-and-uninstall) for physical recovery. Edition rollback uses an existing retained edition and requires no restore.

@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased — 0.2.0 candidate
+## 0.2.0 — 2026-12-14
 
+- Qualify independent NixOS and Rocky deployments, direct private web access, and recovery from a verified physical backup. Package the optional local Db2 administration commands in the NixOS generation.
 - Replace the Python CLI and importer, shell migration runner and statistics scripts with one installed Rust executable. Preserve API v1, schema 006, existing import receipts and the documented public commands.
 - Build and test all production crates against a shared Cargo lockfile.
 
