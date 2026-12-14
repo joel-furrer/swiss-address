@@ -39,4 +39,4 @@ The root Flake exports these names for `x86_64-linux`. Run `nix flake show githu
 
 The release checks are `discovery`, `distribution`, `documentation`, `formatting`, `headless`, `native-runtime`, `repository`, `rocky-loader`, `runner`, `toolchain` and `workspace`. The documentation check validates repository-local Markdown links and headings.
 
-The independent example is a separate host flake. Its `postdata` and `postdata-bootstrap` configurations use the guest's own `configuration.nix` and the example's qualified lockfile.
+The independent example is a separate host flake. Its `postdata` and `postdata-bootstrap` configurations use the guest's own `configuration.nix` and the example's checked-in lockfile.
