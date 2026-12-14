@@ -4,6 +4,7 @@ Start in Bash on the affected host. Run systemd, Docker and private-storage chec
 
 | Symptom | Check | Recovery |
 | --- | --- | --- |
+| GitHub returns 403 and reports an anonymous API rate limit | Check the response message and the reset time in the `X-RateLimit-Reset` header. A shared NAT address shares the quota. | Use the standalone guide’s hash-verified public archive URL. For a rate-limited request on a later locked input, retain the lockfile and retry after the stated reset time. |
 | Nix rejects flakes or cannot resolve an input | `nix --version`, `nix flake metadata --no-update-lock-file path:/etc/nixos`, system time, DNS and HTTPS | Enable flakes, retain both lockfiles and confirm the public input revision. Reference the host's actual hardware configuration. |
 | Rebuild reports conflicting values or missing file | Read the first two definition locations in the evaluation error. Compare existing host settings with the selected example. | Reconcile host and example definitions explicitly, retain the console session and run `nixos-rebuild build` before switching. |
 | Reader or container skipped at boot | `systemctl show swiss-address docker-postdata -p ConditionResult` | Check runtime prerequisite files with `stat`. Finish the explicit initialization sequence. Protect existing credential pairs. |

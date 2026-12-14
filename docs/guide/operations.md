@@ -19,37 +19,139 @@ Record the active digest. In guest root Bash, restart the API with `systemctl re
 ## Back up, transfer and restore
 
 1. On the guest, reserve an idle window and stop writers. Follow the [offline backup and IBM image check](../../examples/greenfield/README.md#back-up-recover-and-uninstall). Keep the printed 14-digit timestamp. Record the current digest and six migration hashes privately.
-2. With the guest's root Bash shell and a trusted off-host backup service, transfer the image and checksum to a new private directory. Set the backup SSH target and an **existing**, access-controlled absolute directory for this backup. Verify the host key independently. The example assumes the remote path contains only letters, digits, slash, dot, underscore or hyphen.
+2. Export a copy for an authorized backup operator. In **guest root Bash**, enter the existing non-root SSH account and the timestamp from Db2. The account must be authorized to hold the complete licensed database. The commands create a new mode-0700 directory under that user's home.
 
     ```bash
     set -euo pipefail
+    read -rp 'Backup operator login on this guest: ' operator
+    home_dir=$(getent passwd "$operator" | cut -d: -f6)
+    test -n "$home_dir"
+    test -d "$home_dir"
     read -rp 'IBM backup timestamp: ' stamp
     [[ $stamp =~ ^[0-9]{14}$ ]]
-    cd /srv/postdata/backup
     image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
-    test -s "$image"
-    umask 077
-    sha256sum "$image" > "$image.sha256"
-    read -rp 'Off-host SSH destination: ' vault
-    read -rp 'New private backup directory on that host: ' directory
-    [[ $directory =~ ^/[a-zA-Z0-9_./-]+$ ]]
-    ssh -o StrictHostKeyChecking=yes "$vault" "test -d '$directory' && test ! -e '$directory/$image'"
-    scp -o StrictHostKeyChecking=yes "$image" "$image.sha256" "$vault:$directory/"
-    ssh -o StrictHostKeyChecking=yes "$vault" "cd '$directory' && sha256sum -c '$image.sha256'"
+    test -s "/srv/postdata/backup/$image"
+    exchange="$home_dir/swiss-backup-$stamp"
+    test ! -e "$exchange"
+    install -d -m 0700 -o "$operator" "$exchange"
+    install -m 0400 -o "$operator" "/srv/postdata/backup/$image" "$exchange/$image"
+    (cd "$exchange" && sha256sum "$image" > "$image.sha256")
+    chown "$operator" "$exchange/$image.sha256"
+    chmod 0400 "$exchange/$image.sha256"
     ```
 
-3. For the restore drill, fetch the transferred pair into a **new** guest backup subdirectory. Verify it again and run IBM's image validator on that copy. The filename and timestamp must match the successful backup.
+3. In **workstation Bash** as the backup operator, transfer the image to a separate access-controlled volume with sufficient free space, using your backup encryption policy. Verify the guest's SSH host key. Keep the verified copy on this separate storage. For a drill, transfer it back to a fresh directory on the guest.
 
     ```bash
+    set -euo pipefail
+    umask 077
+    read -rp 'Verified guest SSH login: ' guest
+    read -rp 'IBM backup timestamp: ' stamp
+    [[ $stamp =~ ^[0-9]{14}$ ]]
+    read -rp 'Existing secured backup volume directory: ' vault
+    test -d "$vault"
+    image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
+    mkdir "$vault/$stamp"
+    cd "$vault/$stamp"
+    scp -o StrictHostKeyChecking=yes "$guest:swiss-backup-$stamp/$image" .
+    scp -o StrictHostKeyChecking=yes "$guest:swiss-backup-$stamp/$image.sha256" .
+    sha256sum -c "$image.sha256"
+    ssh -o StrictHostKeyChecking=yes "$guest" "umask 077; mkdir swiss-return-$stamp"
+    scp -o StrictHostKeyChecking=yes "$image" "$image.sha256" "$guest:swiss-return-$stamp/"
+    ```
+
+    In the same **guest root Bash** session as step 2, verify the returned pair, place it under the existing private backup mount and validate that copy with IBM's tool.
+
+    ```bash
+    returned="$home_dir/swiss-return-$stamp"
+    (cd "$returned" && sha256sum -c "$image.sha256")
+    cmp "$exchange/$image.sha256" "$returned/$image.sha256"
     restored=$(mktemp -d /srv/postdata/backup/drill.XXXXXXXX)
-    scp -o StrictHostKeyChecking=yes "$vault:$directory/$image" "$vault:$directory/$image.sha256" "$restored/"
-    (cd "$restored" && sha256sum -c "$image.sha256")
+    install -m 0400 "$returned/$image" "$restored/$image"
     inside=/backup/${restored##*/}
     docker exec postdata chown -R db2inst1:db2iadm1 "$inside"
     docker exec postdata su - db2inst1 -c "db2ckbkp '$inside/$image'"
     ```
 
-4. Follow the [isolated restore procedure](../../examples/greenfield/README.md#back-up-recover-and-uninstall) with the new target alias and empty paths. In its `restore database` command substitute the verified `$inside` directory for `/backup`. Compare all six ledger entries, the published digest and counts against the source. Configure a separate test reader with the restored alias and DSN, using a separate port, and repeat the [API verification](../api.md). Retain the original installation until the restore has been checked.
+4. Follow the [isolated restore procedure](../../examples/greenfield/README.md#back-up-recover-and-uninstall) with the new target alias and empty paths. In its `restore database` command substitute the verified `$inside` directory for `/backup`. Compare all six ledger entries, the published digest and counts against the source. Use the isolated reader procedure below to repeat [API verification](../api.md). Retain the original installation until the restore has been checked.
+
+## Verify a restored database through an isolated reader
+
+On the standalone guest, enter root Bash after restoring the backup into **POSTDR**. Keep the normal POSTDATA service on its existing port. The restored database contains the same reader grants and uses the same instance identities. Verify in a maintenance window; the verification reads the restore.
+
+1. Record the source and restored ledgers, active edition and nine view counts. The two files must match. Keep diagnostics in a private directory.
+
+    ```bash
+    set -euo pipefail
+    umask 077
+    evidence=$(mktemp -d)
+    for db in POSTDATA POSTDR; do
+        {
+            echo "connect to $db;"
+            echo "select version,sha256,applied_at from chaddr.schema_migration order by version;"
+            echo "select a.archive_sha256,a.expected_rows from chaddr.attempt a join chaddr.publication p on p.edition_id=a.attempt_id;"
+            for n in 00 01 02 03 04 05 06 07 08; do
+                echo "select '$n',count_big(*) from chaddr.v$n;"
+            done
+        } | docker exec -i postdata su - db2inst1 -c 'db2 -xts' > "$evidence/$db"
+    done
+    diff -u <(sed '/Database Connection Information/,/Local database alias/d' "$evidence/POSTDATA") \
+            <(sed '/Database Connection Information/,/Local database alias/d' "$evidence/POSTDR")
+    ```
+
+2. Reserve an unused loopback port and a fresh runtime directory for the test DSN. These files contain public connection settings. The test service reads the existing reader password using a systemd credential.
+
+    ```bash
+    test -z "$(ss -H -ltn 'sport = :18787')"
+    cfg=$(mktemp -d /run/swiss-address-restore.XXXXXXXX)
+    chmod 0755 "$cfg"
+    cat > "$cfg/odbc.ini" <<'INI'
+    [POSTDR]
+    Driver=/opt/ibm/db2/V12.1/lib64/libdb2o.so
+    Database=POSTDR
+    INI
+    cat > "$cfg/db2cli.ini" <<'INI'
+    [POSTDR]
+    Database=POSTDR
+    Hostname=127.0.0.1
+    Port=50000
+    Protocol=TCPIP
+    INI
+    cat > "$cfg/db2dsdriver.cfg" <<'XML'
+    <configuration>
+        <dsncollection><dsn alias="POSTDR" name="POSTDR" host="127.0.0.1" port="50000"/></dsncollection>
+        <databases><database name="POSTDR" host="127.0.0.1" port="50000"/></databases>
+    </configuration>
+    XML
+    chmod 0644 "$cfg"/{odbc.ini,db2cli.ini,db2dsdriver.cfg}
+    libs=$(systemctl show swiss-address -p Environment --value | tr ' ' '\n' | sed -n 's/^LD_LIBRARY_PATH=//p')
+    test -n "$libs"
+    systemd-run --unit=swiss-address-restore --collect \
+        -p User=swiss-address -p Group=swiss-address -p NoNewPrivileges=yes \
+        -p LoadCredential=db-password:/var/lib/postdata-private/reader \
+        -E SWISS_ADDRESS_PASSWORD_FILE=/run/credentials/swiss-address-restore.service/db-password \
+        -E SWISS_ADDRESS_DATABASE=POSTDR -E SWISS_ADDRESS_DSN=POSTDR \
+        -E DB2INSTANCE=db2cli -E DB2CODEPAGE=1208 -E LD_LIBRARY_PATH="$libs" \
+        -E ODBCSYSINI="$cfg" -E ODBCINI="$cfg/odbc.ini" -E DB2CLIINIPATH="$cfg" \
+        -E DB2DSDRIVER_CFG_PATH="$cfg/db2dsdriver.cfg" \
+        /run/current-system/sw/bin/swiss-address serve --listen 127.0.0.1:18787
+    ```
+
+3. In the same shell compare edition IDs, check readiness and run a lookup on the restore. For direct private mode set the source endpoint to the configured private URL. The restored API should return the same edition and query results as the source. Stop the temporary service after verification. Keep both databases and backup images.
+
+    ```bash
+    source_url=${SWISS_ADDRESS_API_URL:-http://127.0.0.1:8786/api/v1}
+    restored_url=http://127.0.0.1:18787/api/v1
+    swiss-address health --url "$restored_url"
+    test "$(swiss-address edition --url "$restored_url" | jq -er .id)" = \
+         "$(swiss-address edition --url "$source_url" | jq -er .id)"
+    read -rp 'Postcode present in the source edition: ' postcode
+    diff -u <(swiss-address search --url "$source_url" --postcode "$postcode") \
+            <(swiss-address search --url "$restored_url" --postcode "$postcode")
+    systemctl stop swiss-address-restore
+    ```
+
+If the isolated reader fails, inspect `journalctl -u swiss-address-restore`, the runtime DSN files and the POSTDR catalogue. Check the source API separately.
 
 ## Upgrades and retirement
 
