@@ -122,3 +122,5 @@ Depend on `swiss-address-client` by path in a source checkout. It uses HTTP(S) a
 cargo run --locked -p swiss-address-client --example validate -- \
   "$SWISS_ADDRESS_API_URL" "$POSTCODE" "$LOCALITY" "$STREET" "$HOUSE"
 ```
+
+The [complete NixOS first-install example](../examples/greenfield/README.md) provisions an independent Community Edition instance and a new POSTDATA database for non-production qualification.

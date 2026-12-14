@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Install the same VM's private client runtime from its verified IBM image.
+set -euo pipefail
+image=icr.io/db2_community/db2@sha256:e48ca934c29ab72d9e8b602929e6a52b64841cb7f8ef9426ee8cf5e1bc3e5fb3
+ibm=/opt/ibm/db2/V12.1
+instance=/var/lib/db2cli/sqllib
+test "$(id -u)" = 0
+if [[ -e "$ibm" || -e "$instance/db2systm" ]]; then
+    echo "An IBM client installation already exists. Verify its version and client profile before proceeding." >&2
+    exit 1
+fi
+staging=$(mktemp -d /var/lib/postdata-private/client.XXXXXXXX)
+# Expose only the IBM client files needed on this guest. Keep the instance
+# creation utility in the vendor userland and omit vendor set-id permissions.
+docker run --rm --network none --hostname postclient --volume "$staging:/out" \
+    --entrypoint /bin/bash "$image" -ec '
+    ibm=/opt/ibm/db2/V12.1
+    useradd -m -d /var/lib/db2cli -s /bin/bash db2cli
+    "$ibm/instance/db2icrt" -s client -nosharedgroup db2cli
+    install -d /out/runtime/bin /out/profile
+    cp -a "$ibm"/{lib64,msg,conv,security64} /out/runtime/
+    cp -L "$ibm/bin/db2greg_exe" /out/runtime/bin/
+    for f in db2systm profile.env db2nodes.cfg; do
+        if test -f "/var/lib/db2cli/sqllib/$f"; then cp -L "/var/lib/db2cli/sqllib/$f" /out/profile/; fi
+    done
+    test -s /out/profile/db2systm
+    chown -hR root:root /out/runtime
+    find /out/runtime -type f -exec chmod a-s,u+rw,go+r,go-w {} +
+    find /out/runtime -type d -exec chmod 0755 {} +
+  '
+test -s "$staging/runtime/lib64/libdb2o.so"
+install -d -m0755 "$(dirname "$ibm")" "$instance" /var/db2
+mv "$staging/runtime" "$ibm"
+chmod 0755 "$ibm"
+for sub in bin lib64 msg conv security64; do ln -sfn "$ibm/$sub" "$instance/$sub"; done
+install -m0644 "$staging/profile/"* "$instance/"
