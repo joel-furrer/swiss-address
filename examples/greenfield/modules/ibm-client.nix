@@ -28,6 +28,7 @@ in
     "d ${instance}/db2dump 0750 swiss-address swiss-address -"
   ];
   systemd.services.postdata-client-registry = {
+    unitConfig.ConditionPathExists = "${instance}/db2systm";
     before = [ "swiss-address.service" ];
     serviceConfig = {
       Type = "oneshot";
@@ -54,6 +55,10 @@ in
     '';
   };
   systemd.services.swiss-address = {
+    unitConfig.ConditionPathExists = [
+      "${instance}/db2systm"
+      "/var/lib/postdata-private/reader"
+    ];
     requires = [ "postdata-client-registry.service" ];
     after = [
       "docker-postdata.service"

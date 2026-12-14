@@ -35,7 +35,7 @@ Query commands return JSON. Validation returns `unique`, `multiple` or `none`. S
 ## Operate and integrate
 
 - [Installation, IBM driver setup, configuration, upgrades and troubleshooting](docs/product.md)
-- [Declarative NixOS installation](examples/nixos.nix) and [service settings](examples/config.toml)
+- [NixOS quick start: CLI only, existing Db2, or an independent local server](examples/greenfield/README.md) and [service settings](examples/config.toml)
 - [API reference](docs/api.md), [OpenAPI contract](docs/openapi.json), [Python validation example](examples/validate.py) and [JavaScript cascading selections](examples/cascade.mjs)
 - [Import, recovery and verification](ingest/README.md), [database migrations](db/README.md), [backup and recovery](docs/operations.md)
 - [Source profile and archive limits](docs/data/discovery.md), [architecture](docs/architecture.md), [engineering and release checks](CONTRIBUTING.md)

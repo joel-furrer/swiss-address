@@ -15,6 +15,7 @@
           modules = [
             ./configuration.nix
             ./modules/foundation.nix
+            ./modules/admin.nix
           ]
           ++ modules;
         };

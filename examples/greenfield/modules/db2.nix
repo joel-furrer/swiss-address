@@ -1,11 +1,9 @@
 { ... }:
-let
-  image = "icr.io/db2_community/db2@sha256:e48ca934c29ab72d9e8b602929e6a52b64841cb7f8ef9426ee8cf5e1bc3e5fb3";
-in
 {
   virtualisation.oci-containers.backend = "docker";
   virtualisation.oci-containers.containers.postdata = {
-    inherit image;
+    image = import ../image.nix;
+    pull = "missing";
     log-driver = "local";
     environmentFiles = [ "/var/lib/postdata-private/db2.env" ];
     ports = [ "127.0.0.1:50000:50000" ];
@@ -40,11 +38,16 @@ in
       "--log-opt=max-file=3"
     ];
   };
+  systemd.services.docker-postdata.unitConfig.ConditionPathExists = [
+    "/var/lib/postdata-private/db2.env"
+    "/var/lib/postdata-private/reader"
+  ];
   systemd.tmpfiles.rules = [
     "d /srv/postdata 0700 root root -"
     "d /srv/postdata/database 0755 root root -"
     "d /srv/postdata/hadr 0700 root root -"
     "d /srv/postdata/backup 0700 - - -"
+    "d /srv/postdata/incoming 0750 root 24002 -"
     "d /srv/postdata/work 0700 24002 24002 -"
   ];
   environment.etc."postdata-tools/owner" = {

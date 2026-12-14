@@ -1,5 +1,3 @@
-#!/usr/bin/env bash
-set -euo pipefail
 case ${1:-} in
   chaddrm|chaddrw|chaddrr) account=$1; shift ;;
   *) exit 2 ;;
@@ -8,9 +6,10 @@ if [[ ${1:-} == swiss-address ]]; then
     shift
     # Keep the Nix adapter dependencies local to the Rust process. IBM CLP
     # children run under the image's own ELF interpreter and system libraries.
-    loader=$(ldd "$(command -v swiss-address)" | awk '$1 ~ /\/ld-linux-x86-64.so.2$/ {print $1}')
+    loader=$(patchelf --print-interpreter "$(command -v swiss-address)")
     libraries=$(systemctl show swiss-address -p Environment --value | tr ' ' '\n' | sed -n 's/^LD_LIBRARY_PATH=//p')
-    test -x "$loader" && test -n "$libraries"
+    test -x "$loader"
+    test -n "$libraries"
     set -- "$loader" --library-path "$libraries" /usr/local/bin/swiss-address "$@"
 fi
 exec docker exec -i --user "$account" -w "/home/$account" \
