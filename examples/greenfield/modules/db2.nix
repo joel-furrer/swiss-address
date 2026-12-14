@@ -44,7 +44,7 @@ in
     "d /srv/postdata 0700 root root -"
     "d /srv/postdata/database 0755 root root -"
     "d /srv/postdata/hadr 0700 root root -"
-    "d /srv/postdata/backup 0700 root root -"
+    "d /srv/postdata/backup 0700 - - -"
     "d /srv/postdata/work 0700 24002 24002 -"
   ];
   environment.etc."postdata-tools/owner" = {
