@@ -1,5 +1,7 @@
 # SwissAddress documentation
 
+[Public operator manual](https://joel-furrer.github.io/swiss-address/) · [Build and preview the site](guide/development.md#build-and-preview-the-manual)
+
 | Task | Start here |
 | --- | --- |
 | Install the CLI and make a first request | [Release quick start](../README.md#install-the-cli) |

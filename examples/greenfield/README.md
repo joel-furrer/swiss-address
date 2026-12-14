@@ -37,22 +37,28 @@ Use a dedicated x86-64 NixOS test VM. Verify the guest's SSH fingerprint, key-on
 
 Inspect `nproc`, `free -h`, `swapon --show`, `df -h /` and `ip -br address` on the guest. The qualified guest has four vCPUs, 8192 MiB RAM and an 80 GiB virtual disk. The Db2 12.1.5 Community certificate reports four cores and 8 GB. Check the VM allocation and applicable terms. The container also has four CPUs and 6 GiB. Its privileged mode and Docker socket grant guest-level administrative access. Reserve both for this dedicated deployment. [IBM edition limits](https://www.ibm.com/docs/en/db2/12.1.x?topic=editions-functionality-in-db2-product) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
 
-In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example. Copy the example from the release tag. Its lockfile pins the 0.2.1 package source at `f51abd0f90e4f7c230fe2944ffa94b28b077bcd5`, a commit included in that release. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
+In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example from the release tag. This procedure assumes a clean host with an existing configuration.nix and no host flake. Its lockfile pins the 0.2.1 package source at `f51abd0f90e4f7c230fe2944ffa94b28b077bcd5`, a commit included in that release. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
 
 ```bash
 set -euo pipefail
 cd /etc/nixos
 backup=$(mktemp -d /root/nixos-before-postdata.XXXXXXXX)
+test -f configuration.nix
+for file in flake.nix flake.lock image.nix modules ops; do
+    test ! -e "$file"
+done
 cp -a /etc/nixos "$backup/"
 source=$(nix --extra-experimental-features 'nix-command flakes' eval --impure --raw \
   --expr '(builtins.getFlake "github:joel-furrer/swiss-address/v0.2.1").outPath')
 cp -R --no-preserve=mode "$source/examples/greenfield/"{flake.nix,flake.lock,image.nix,modules,ops} .
 ```
 
-Keep the guest's hardware, boot, user and network settings in its original configuration. Match the SSH firewall interface in `modules/foundation.nix` to the trusted adapter before switching. The base listener is loopback. To enable direct access or Nginx, select the corresponding host module now. [Web access modes](web-access.md)
+Keep the guest's hardware, boot, user and network settings in its original configuration. For a non-root administrator, first verify a second key-based SSH session and run `sudo -i` to enter guest root Bash. Confirm `id -u` prints 0. Inspect `ip -br address` and `ip route` to identify the management interface. If the base host already defines SSH or firewall settings, reconcile overlapping values before switching. Match the SSH firewall interface in `modules/foundation.nix` to the trusted adapter before switching. The base listener is loopback. To enable direct access or Nginx, select the corresponding host module now. [Web access modes](web-access.md)
 
 ```bash
+nixos-rebuild build --flake path:/etc/nixos#postdata
 nixos-rebuild switch --flake path:/etc/nixos#postdata
+export PATH=/run/current-system/sw/bin:$PATH
 jq -r '.nodes["swiss-address"].locked.rev' /etc/nixos/flake.lock
 swiss-address --version
 ```
@@ -80,7 +86,7 @@ Credential initialization retains a complete pair. Client preparation checks the
 
 ## Import or update a dataset
 
-Run in **guest root Bash** for each authorized Swiss Post archive. Transfer the intact ZIP privately to the root-managed directory at `/srv/postdata/incoming`. Preserve its original filename. Check its checksum against your source and inspect the effective date before running the separate publication command.
+Run in **guest root Bash** for each authorized Swiss Post archive. Use the [private archive transfer procedure](../../docs/guide/datasets.md) to place the intact ZIP in `/srv/postdata/incoming`. Preserve its original filename. Check its checksum against your source and inspect the effective date before running the separate publication command.
 
 ```bash
 read -rp 'Original ZIP filename in /srv/postdata/incoming: ' name
@@ -147,7 +153,7 @@ docker exec postdata su - db2inst1 -c "db2ckbkp /backup/POSTDATA.0.db2inst1.DBPA
 swiss-address edition
 ```
 
-For a restore drill **on the guest as root**, check available space first. Use a new alias and empty, separate container path. The commands below reserve POSTDR. They stop if it or the target path exists. Use the verified timestamp from the preceding block.
+For a backup kept on a separate system, [transfer and verify the image](../../docs/guide/operations.md#back-up-transfer-and-restore) first. For a restore drill **on the guest as root**, check available space first. Use a new alias and empty, separate container path. The commands below reserve POSTDR. They stop if it or the target path exists. Use the verified timestamp from the preceding block.
 
 ```bash
 (

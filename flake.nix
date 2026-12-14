@@ -33,6 +33,7 @@
       };
       formatting = (treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix).config.build;
       product = import ./nix/product.nix { inherit pkgs; };
+      manual = import ./nix/manual.nix { inherit pkgs self product; };
       contract = import ./nix/api-contract.nix { inherit pkgs; };
       rustTools = with pkgs; [
         rustc
@@ -56,6 +57,7 @@
       };
 
       packages.${system} = {
+        inherit manual;
         default = product;
         swiss-address = product;
         swiss-address-headless = import ./nix/product.nix {
@@ -86,6 +88,8 @@
       };
       formatter.${system} = formatting.wrapper;
       checks.${system} = {
+        inherit manual;
+        examples = import ./nix/example-check.nix { inherit pkgs self; };
         workspace = product;
         documentation = pkgs.runCommand "swiss-address-documentation" { } ''
           ${

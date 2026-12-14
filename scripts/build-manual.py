@@ -1,0 +1,133 @@
+"""Build a curated operator manual from the repository and installed interfaces."""
+import json
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
+
+import yaml
+
+
+def navigation(items):
+    for item in items:
+        for value in item.values():
+            if isinstance(value, list):
+                yield from navigation(value)
+            else:
+                yield value
+
+
+def command_reference(cli_guide):
+    sections = []
+    pending = [()]
+    while pending:
+        args = pending.pop(0)
+        help_text = subprocess.check_output(["swiss-address", *args, "--help"], text=True)
+        sections.append("## swiss-address " + " ".join(args) + "\n\n```text\n" + help_text + "```")
+        commands = re.search(r"^Commands:\n((?:  .+\n)+)", help_text, re.M)
+        if commands:
+            names = re.findall(r"^  ([\w-]+) ", commands[1], re.M)
+            pending.extend((*args, name) for name in names if name != "help")
+        elif not re.search(r"`" + re.escape(" ".join(args)) + r"(?:`| )", cli_guide):
+            raise ValueError(f"Missing operator CLI reference for {args}")
+    return "# Executable command help\n\n" + "\n\n".join(sections)
+
+
+class References(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+        self.targets = []
+
+    def handle_starttag(self, tag, pairs):
+        attrs = dict(pairs)
+        if attrs.get("id"):
+            self.ids.add(attrs["id"])
+        for attr in ("src", "href"):
+            if attrs.get(attr):
+                self.targets.append(attrs[attr])
+
+
+def check_rendered(site, base):
+    documents = {}
+    for page in site.rglob("*.html"):
+        parser = References()
+        parser.feed(page.read_text())
+        documents[page] = parser
+    for page, parsed in documents.items():
+        for target in parsed.targets:
+            url = urlsplit(urljoin(base + page.relative_to(site).as_posix(), target))
+            if url.netloc != urlsplit(base).netloc or url.scheme not in ("https", "http"):
+                continue
+            prefix = urlsplit(base).path
+            if not url.path.startswith(prefix):
+                raise ValueError(f"{page.name}: link outside Pages base: {target}")
+            dest = site / unquote(url.path[len(prefix):])
+            if dest.is_dir():
+                dest /= "index.html"
+            if not dest.exists() or (url.fragment and dest in documents
+                                     and unquote(url.fragment) not in documents[dest].ids):
+                raise ValueError(f"{page.relative_to(site)}: broken rendered link {target}")
+
+
+def build(root, options, site, work):
+    config = yaml.safe_load((root / "mkdocs.yml").read_text())
+    pages = work / "pages"
+    sources = {name: name for name in navigation(config["nav"])}
+    sources["docs/guide/index.md"] = "index.md"
+    del sources["index.md"]
+    assets = ["docs/openapi.json", "examples/config.toml", "examples/nixos.nix", "examples/nixos-importer.nix"]
+    assets.extend(p.relative_to(root).as_posix() for p in (root / "examples/host").iterdir() if p.is_file())
+    version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    assert subprocess.check_output(["swiss-address", "--version"], text=True).strip() == f"swiss-address {version}"
+    config["site_name"] += " " + version
+    for asset in assets:
+        dst = pages / asset
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / asset, dst)
+    for source, dest in sources.items():
+        dst = pages / dest
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dest == "reference/commands.md":
+            dst.write_text(command_reference((root / "docs/cli.md").read_text()))
+            continue
+        if dest == "reference/options.md":
+            lines = ["# NixOS module options", "Options under `services.swiss-address` in the released module. Enabling the demo selects the full package.", "| Option | Type | Default | Purpose |", "| --- | --- | --- | --- |"]
+            for opt in sorted(json.loads(options.read_text()), key=lambda o: o["name"]):
+                name = opt["name"].removeprefix("services.swiss-address.")
+                lines.append(f'| `{name}` | {opt["type"]} | `{json.dumps(opt["default"])}` | {opt["description"]} |')
+            dst.write_text("\n\n".join(lines[:2]) + "\n\n" + "\n".join(lines[2:]) + "\n")
+            continue
+        def link(match):
+            raw = match[1]
+            url = urlsplit(raw)
+            if url.scheme or url.netloc or not url.path:
+                return match[0]
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(source), unquote(url.path)))
+            if not (root / path).exists():
+                raise ValueError(f"{source}: missing repository link {raw}")
+            if path in sources or path in assets:
+                target = posixpath.relpath(sources.get(path, path), posixpath.dirname(dest) or ".")
+            else:
+                kind = "tree" if (root / path).is_dir() else "blob"
+                target = f'{config["repo_url"]}/{kind}/main/{path}'
+            return "](" + target + ("#" + url.fragment if url.fragment else "") + ")"
+        content = re.sub(r"\]\(([^\s)]+)\)", link, (root / source).read_text())
+        dst.write_text(content)
+    (work / "mkdocs.yml").write_text(yaml.safe_dump(config, sort_keys=False))
+    subprocess.run(["mkdocs", "build", "--strict", "--site-dir", str(site)], cwd=work, check=True)
+    check_rendered(site, config["site_url"])
+    index = json.loads((site / "search/search_index.json").read_text())
+    if not index["docs"]:
+        raise ValueError("Empty full-text index")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        build(*(Path(arg).resolve() for arg in sys.argv[1:]), Path(tmp))
