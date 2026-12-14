@@ -11,7 +11,7 @@ SwissAddress validates Swiss postal addresses and serves search and autocomplete
 
 ## Plan the standalone host
 
-Use a dedicated non-production guest for the privileged Community container. A previously qualified NixOS 26.05 installation used four vCPUs, 8 GiB RAM and an 80 GiB virtual disk. Its measured root filesystem peak was 19.16 GiB. Allow additional space for edition history, Docker layers, database logs, physical backups and a second restored database. The earlier measurement covers one installation. Check free space before each import or restore. [Qualification measurements](../acceptance.md#independent-nixos-installation)
+Use a dedicated, non-production x86_64 guest for the privileged Community container. The independent installation used four vCPUs, 8 GiB RAM and a 52 GiB virtual disk. With one 4.09-million-record edition, guest root usage reached 17.291 GiB during import and 18.192 GiB during a restore into a second database. These readings cover the measured intervals. Plan extra capacity for retained editions, Docker layers, database logs and backup copies. [Independent installation measurements](../qualification.md#isolated-installation-replay) · [Earlier qualification](../acceptance.md#independent-nixos-installation)
 
 Arrange outbound HTTPS for GitHub, the Nix binary cache and IBM Container Registry. Provide console recovery and a non-root administrator with key-based SSH and sudo. Record the management interface and restrict incoming traffic before starting services. Decide where a separate system will retain encrypted backups.
 

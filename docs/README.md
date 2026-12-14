@@ -1,6 +1,6 @@
 # SwissAddress documentation
 
-[Public operator manual](https://joel-furrer.github.io/swiss-address/) · [Build and preview the site](guide/development.md#build-and-preview-the-manual)
+[Public operator manual](https://joel-furrer.github.io/swiss-address/) · [Independent installation qualification](qualification.md) · [Build and preview the site](guide/development.md#build-and-preview-the-manual)
 
 | Task | Start here |
 | --- | --- |

@@ -2,6 +2,16 @@
 
 One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer stages an original ZIP privately and validates the database attempt before selecting it for readers. Six immutable SQL migrations define the schema. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
 
+## Data and service boundaries
+
+```text
+Swiss Post ZIP → writer → private staging → Db2 validation → selected edition
+                                                                   │
+Browser or API client → HTTP service → read-only ODBC session ──────┘
+```
+
+The HTTP service uses the restricted reader identity. An administrator runs provisioning and migration explicitly. The writer imports and validates deliveries before they become available to readers.
+
 ## Build and preview the manual
 
 From a full clone of the public repository's main branch, use Bash on x86_64 Linux with Nix flakes. No IBM client, database credentials or address dataset is needed.

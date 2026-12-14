@@ -69,5 +69,6 @@ nav:
     - Troubleshooting: docs/guide/troubleshooting.md
     - Development:
           - Architecture and development: docs/guide/development.md
+          - Independent qualification: docs/qualification.md
           - Contributing and releases: CONTRIBUTING.md
           - Security reporting: SECURITY.md
