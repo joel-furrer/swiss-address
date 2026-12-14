@@ -27,11 +27,14 @@ pkgs.runCommand "swiss-address-manual-${product.version}"
     nativeBuildInputs = [
       tools
       product
+      pkgs.fakeroot
+      pkgs.jq
     ];
     optionData = pkgs.writeText "swiss-address-options.json" (builtins.toJSON (map describe options));
   }
   ''
     export HOME=$TMPDIR SOURCE_DATE_EPOCH=$documentationTimestamp
     python -B ${../scripts/check-docs.py} ${self}
+    python -B ${../scripts/check-operator-examples.py} ${self}
     python -B ${../scripts/build-manual.py} ${self} "$optionData" "$out"
   ''

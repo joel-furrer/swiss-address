@@ -24,6 +24,17 @@
 
     Readiness reports whether an edition is published. An empty installation can accept a database connection before its first edition is available. [Connection diagnostics](troubleshooting.md)
 
+## Remove a user-profile installation
+
+In workstation Bash, as the same user that installed the CLI, run `nix profile list`. Identify the entry for the SwissAddress flake by its name or index and remove only that entry. Check the resulting profile. A system-wide or declarative installation is managed separately by the host configuration.
+
+```bash
+nix profile list
+read -rp 'SwissAddress profile entry name or index: ' entry
+test -n "$entry" && nix profile remove "$entry"
+nix profile list
+```
+
 ## Configure a declarative host
 
 In a root Bash shell on the NixOS host, retain its existing boot and hardware configuration. For a host already managed by a flake, merge the input and module into its current configuration. On a fresh host with `/etc/nixos/configuration.nix` and no host flake, the following installs the complete template. The template selects the CLI and names the configuration `address`.
