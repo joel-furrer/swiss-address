@@ -83,11 +83,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797244326,
-        "narHash": "sha256-mlg/KDp8SMM+eviLtH++CIhdFYEgajVjo2FZVSkQ4e4=",
+        "lastModified": 1797258719,
+        "narHash": "sha256-niBgn2cjTBGMn5Qc4gy6PjwrZ7W4T54gFyJ71vP7TAU=",
         "owner": "joel-furrer",
         "repo": "swiss-address",
-        "rev": "5f841b7980108b91d34bdc17badc371fc3851468",
+        "rev": "f51abd0f90e4f7c230fe2944ffa94b28b077bcd5",
         "type": "github"
       },
       "original": {

@@ -11,10 +11,10 @@ Operators can inspect an original ZIP, verify its relationships before publicati
 On x86_64 Linux with Nix and flakes enabled, run the released CLI directly:
 
 ```sh
-nix run github:joel-furrer/swiss-address/v0.2.0 -- --help
+nix run github:joel-furrer/swiss-address/v0.2.1 -- --help
 ```
 
-For a temporary shell, use `nix shell github:joel-furrer/swiss-address/v0.2.0`. For a persistent user installation, use `nix profile install github:joel-furrer/swiss-address/v0.2.0` (`nix profile add` on newer Nix). HTTP queries and local archive inspection work without an IBM client, database server or Docker.
+For a temporary shell, use `nix shell github:joel-furrer/swiss-address/v0.2.1`. For a persistent user installation, use `nix profile install github:joel-furrer/swiss-address/v0.2.1` (`nix profile add` on newer Nix). HTTP queries and local archive inspection work without an IBM client, database server or Docker.
 
 With an existing API, set the base URL to your deployment, including `/api/v1`. The example uses the default loopback listener and requires a published edition for search.
 
@@ -31,7 +31,7 @@ To try the process before configuring a database, run `swiss-address serve` and 
 Add a release input to your host flake and commit its lockfile:
 
 ```nix
-inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.0";
+inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.1";
 ```
 
 | Deployment | What to configure |
@@ -48,6 +48,6 @@ The Flake targets `x86_64-linux`. The native service has been qualified on NixOS
 
 - [Documentation index](docs/README.md) · [Configuration and operations](docs/product.md)
 - [CLI reference](docs/cli.md) · [HTTP API and integration examples](docs/api.md) · [OpenAPI contract](docs/openapi.json)
-- [Contributing](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Release notes](CHANGELOG.md) · [v0.2.0 release](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.0)
+- [Contributing](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Release notes](CHANGELOG.md) · [v0.2.1 release](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1)
 
 SwissAddress code and project documentation are MIT-licensed. Swiss Post data and manuals, IBM software and third-party dependencies retain their own terms. Operators supply the publisher archive and IBM components separately. Binary packages include dependency notices in `share/doc/swiss-address/third-party-notices.tar.gz`. [MIT license](LICENSE)

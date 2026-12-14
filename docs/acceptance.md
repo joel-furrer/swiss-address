@@ -135,7 +135,7 @@ The first start loaded all nine fixture rows as CHADDRW. The restricted owner he
 
 ## Independent NixOS installation
 
-On December 14, 2026, a clean x86-64 NixOS 26.05 VM installed the public 0.2.0 flake at `5f841b7980108b91d34bdc17badc371fc3851468`. The VM ran its own IBM Db2 Community 12.1.5.0 instance, POSTDATA database and native API. The CLI applied all six migrations to a fresh schema, replayed their hashes and timestamps, and published the October 17 delivery. Reimport returned the same attempt. An independent verifier reconciled the nine source record types and 74 fields across 4,094,306 records. The December 19 delivery was staged privately for its future effective date. [Locked installation example](../examples/greenfield/README.md)
+On December 14, 2026, a clean x86-64 NixOS 26.05 VM installed the public 0.2.0 flake at `5f841b7980108b91d34bdc17badc371fc3851468`. The VM ran its own IBM Db2 Community 12.1.5.0 instance, POSTDATA database and native API. The CLI applied all six migrations to a fresh schema, replayed their hashes and timestamps, and published the October 17 delivery. Reimport returned the same attempt. An independent verifier reconciled the nine source record types and 74 fields across 4,094,306 records. The December 19 delivery was staged privately for its future effective date. [Qualified 0.2.0 installation example](https://github.com/joel-furrer/swiss-address/tree/v0.2.0/examples/greenfield)
 
 | Measurement | Observed result |
 | --- | --- |

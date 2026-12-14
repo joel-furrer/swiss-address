@@ -27,7 +27,7 @@
 
 ## Flake outputs
 
-The root Flake exports these names for `x86_64-linux`. Run `nix flake show github:joel-furrer/swiss-address/v0.2.0` to inspect the release.
+The root Flake exports these names for `x86_64-linux`. Run `nix flake show github:joel-furrer/swiss-address/v0.2.1` to inspect the release.
 
 | Output | Names |
 | --- | --- |
@@ -37,6 +37,6 @@ The root Flake exports these names for `x86_64-linux`. Run `nix flake show githu
 | `nixosModules` | `default` and `swiss-address` export the same service module |
 | Development | `devShells.x86_64-linux.default`, `formatter.x86_64-linux` and `checks.x86_64-linux` |
 
-The release checks are `discovery`, `distribution`, `formatting`, `headless`, `native-runtime`, `repository`, `rocky-loader`, `runner`, `toolchain` and `workspace`. The post-release tree also checks repository-local documentation links.
+The release checks are `discovery`, `distribution`, `documentation`, `formatting`, `headless`, `native-runtime`, `repository`, `rocky-loader`, `runner`, `toolchain` and `workspace`. The documentation check validates repository-local Markdown links and headings.
 
-The independent example is a separate host flake. Its `postdata` and `postdata-bootstrap` configurations use the guest's own `configuration.nix` and the example's qualified lockfile.
+The independent example is a separate host flake. Its `postdata` and `postdata-bootstrap` configurations use the guest's own `configuration.nix` and the example's checked-in lockfile.
