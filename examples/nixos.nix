@@ -23,7 +23,7 @@ in
   };
 
   systemd.services.swiss-address.environment = {
-    DB2INSTANCE = "db2client";
+    DB2INSTANCE = "db2cli";
     DB2CLIINIPATH = "/etc/swiss-address";
     DB2DSDRIVER_CFG_PATH = "/etc/swiss-address/db2dsdriver.cfg";
     LD_LIBRARY_PATH =
@@ -38,7 +38,7 @@ in
 
   # Provision these IBM instance directories for the service account.
   systemd.services.swiss-address.serviceConfig.ReadWritePaths = [
-    "/var/lib/db2client/sqllib/cfgcache"
-    "/var/lib/db2client/sqllib/db2dump"
+    "/var/lib/db2cli/sqllib/cfgcache"
+    "/var/lib/db2cli/sqllib/db2dump"
   ];
 }
