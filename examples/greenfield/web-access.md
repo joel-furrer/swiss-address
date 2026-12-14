@@ -20,6 +20,54 @@ ssh -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ExitOnForwardFailure=yes 
 
 Open <http://127.0.0.1:18786/> while the session is open.
 
+## Establish the private address first
+
+Direct HTTP and Nginx bind a specific guest address. Set up and test that address while SwissAddress still uses the default loopback listener. If the guest already has a working static address or DHCP reservation, skip to the second-login check in step 3.
+
+1. At the guest console, open root Bash. Use `ip -br link`, `ip -br -4 address` and `ip -4 route` to identify the private adapter and the outbound adapter. Obtain the private address, prefix length and allowed client address from the network administrator. A manually assigned address must be reserved for this guest and outside the dynamic pool. Keep a console session open throughout the change.
+2. On a host using scripted NixOS networking, edit the existing `/etc/nixos/configuration.nix` to configure the private adapter. Merge the following settings into the module, replacing the interface, address and prefix with the assigned values. Keep the outbound adapter's existing DHCP or static configuration. For NetworkManager or systemd-networkd use the host's existing network configuration mechanism.
+
+    ```nix
+    networking.interfaces.enp0s3 = {
+      useDHCP = false;
+      ipv4.addresses = [
+        {
+          address = "192.0.2.10";
+          prefixLength = 24;
+        }
+      ];
+    };
+    ```
+
+    In guest console root Bash, switch the loopback configuration and verify the new address and route. The management SSH firewall in `modules/foundation.nix` must admit your private interface.
+
+    ```bash
+    read -rp 'Private interface: ' iface
+    read -rp 'Assigned private IPv4 address and prefix (IP/prefix): ' cidr
+    nixos-rebuild switch --flake path:/etc/nixos#postdata
+    ip -4 -o address show dev "$iface"
+    ip -4 route
+    ```
+
+    If the old DHCP address was removed and the new address is missing, inspect `systemctl status "network-addresses-$iface.service"` and `journalctl -b -u "network-addresses-$iface.service"` on the guest console. For the scripted NixOS configuration above, start or restart that interface’s static-address unit with `systemctl restart "network-addresses-$iface.service"`. Recheck the assigned address and the separate outbound route. Keep the API on loopback until access is verified.
+
+3. From guest console Bash confirm the exact address appears and read the SSH host-key fingerprint. Set `iface` and `cidr` as above if you skipped the address change.
+
+    ```bash
+    ip -4 -o address show dev "$iface" | awk '{print $4}' | grep -Fx -- "$cidr"
+    ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+    ```
+
+    From a **second workstation Bash session**, log in to the new address using the authorized account and private key. Verify the fingerprint against the guest console when enrolling this address in known hosts. Stop on an unexpected key. A successful login should print the guest host name.
+
+    ```bash
+    read -rp 'Authorized user@private-address: ' guest
+    ssh -o ForwardAgent=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=ask "$guest" hostname
+    ssh -o ForwardAgent=no -o StrictHostKeyChecking=yes "$guest" hostname
+    ```
+
+Once both SSH checks succeed, select one of the web modes below in a separate generation.
+
 ## Direct private HTTP
 
 In guest Bash run `ip -br link`, `ip -br -4 address` and `ip -4 route`. Match the interface MAC to the hypervisor's private adapter and identify the default route separately. On the workstation, use its network settings to find the client address on that private network. The table shows example addresses. Substitute your guest's stable private address and your authorized client's source address before applying either web module.
