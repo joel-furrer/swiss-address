@@ -68,12 +68,6 @@ The writer stages nine streams, checks native Db2 IMPORT diagnostics and counts,
 
 ## Use and recover the installation
 
-Forward workstation loopback to the guest. Substitute the verified host and key for another deployment.
+Choose [loopback with SSH forwarding, direct private HTTP, or a private Nginx TLS proxy](web-access.md). The base example uses loopback. After a service restart or reboot, compare the active digest through the selected endpoint.
 
-```bash
-ssh -F /dev/null -i ~/.ssh/id_ed25519_swiss_postdata -o IdentitiesOnly=yes \
-  -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ForwardAgent=no \
-  -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18786:127.0.0.1:8786 nixos@192.168.56.109
-```
-
-Open <http://127.0.0.1:18786/> and check `/api/v1/live`, `/api/v1/ready` and `/api/v1/edition`. Compare the active digest after a service restart and a guest reboot. For a physical backup, stop the API during an idle window and use the instance owner's `db2 backup database POSTDATA to /backup compress without prompting`. Restart the API, verify the image with `db2ckbkp` and restore it into a new database on separate paths. Check its six hashes, edition, row counts and API behavior. A backup on this same disk covers a local restore drill. Keep a separately secured copy for disk-loss recovery. [Edition management and guarded activation](../../docs/product.md#edition-management)
+For a physical backup, stop the API during an idle window and use the instance owner's `db2 backup database POSTDATA to /backup compress without prompting`. Restart the API, verify the image with `db2ckbkp` and restore it into a new database on separate paths. Check its six hashes, edition, row counts and API behavior. A backup on this same disk covers a local restore drill. Keep a separately secured copy for disk-loss recovery. [Edition management and guarded activation](../../docs/product.md#edition-management)

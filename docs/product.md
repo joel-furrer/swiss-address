@@ -40,7 +40,7 @@ Flags override environment variables, which override TOML, which overrides built
 | request_seconds | 30 | File, range 1–120. Includes partial reads and client writes. When exhausted the socket closes. |
 | historical_reads | false | SWISS_ADDRESS_HISTORICAL_READS. Enables explicit old digests for the original historical demo. |
 
-ODBC login and query timeouts are 5 and 12 seconds. Search returns up to 20 candidates and guided suggestions up to 12. HTTP/1 limits buffers to 16 KiB and 64 headers. The API uses GET query parameters, bounded field lengths and no request body. SIGTERM stops admission and drains accepted connections. Logs go to stderr and journald. Set `SWISS_ADDRESS_LOG` or `--log-level` to error, warn, info, debug or trace. Configure TLS termination, access policy and any browser cross-origin allowlist in a reverse proxy. Forward only required routes. Disable query-string logging there to keep addresses out of access logs.
+ODBC login and query timeouts are 5 and 12 seconds. Search returns up to 20 candidates and guided suggestions up to 12. HTTP/1 limits buffers to 16 KiB and 64 headers. The API uses GET query parameters, bounded field lengths and no request body. SIGTERM stops admission and drains accepted connections. Logs go to stderr and journald. Set `SWISS_ADDRESS_LOG` or `--log-level` to error, warn, info, debug or trace. Configure TLS termination, access policy and any browser cross-origin allowlist in a reverse proxy. Forward only required routes. Disable query-string logging there to keep addresses out of access logs. [NixOS web access modes](../examples/greenfield/web-access.md)
 
 ## NixOS deployment
 

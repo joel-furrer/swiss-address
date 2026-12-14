@@ -9,7 +9,6 @@
       demo = true;
       database = "POSTDATA";
       dsn = "POSTDATA";
-      listen = "127.0.0.1:8786";
     };
   };
 }
