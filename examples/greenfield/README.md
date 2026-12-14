@@ -37,13 +37,18 @@ Use a dedicated x86-64 NixOS test VM. Verify the guest's SSH fingerprint, key-on
 
 Start from an installed NixOS base with its own disk, boot configuration, verified SSH key and administrator account. For a blank disk, first follow the [upstream NixOS installation manual](https://nixos.org/manual/nixos/stable/#ch-installation). For an independent qualification, inspect guest mounts using `findmnt`. Remove host shared folders from the guest before installation. A hypervisor can inherit a global mapping even when its per-VM list is empty.
 
-For a dedicated VirtualBox guest that needs no Guest Additions, add the settings below to the guest's existing NixOS configuration. Include `lib` in that module's top-level arguments. Keep console access, rebuild the base OS through its normal entry point and reboot **before copying SwissAddress or licensed material**. These settings disable the automount service and exclude the shared-folder driver at boot.
+For a dedicated VirtualBox guest that needs no Guest Additions, save the following as `/etc/nixos/guest-isolation.nix` in guest root Bash. Add `./guest-isolation.nix` to the existing `imports` list in `/etc/nixos/configuration.nix` alongside the hardware module. A separate module preserves existing kernel parameters. Keep console access throughout.
 
 ```nix
-virtualisation.virtualbox.guest.enable = lib.mkForce false;
-boot.blacklistedKernelModules = [ "vboxsf" ];
-boot.kernelParams = [ "module_blacklist=vboxsf" ];
+{ lib, ... }:
+{
+  virtualisation.virtualbox.guest.enable = lib.mkForce false;
+  boot.blacklistedKernelModules = [ "vboxsf" ];
+  boot.kernelParams = [ "module_blacklist=vboxsf" ];
+}
 ```
+
+On the fresh non-flake base, run `nixos-rebuild boot` and `systemctl reboot` from the guest root console. On an existing flake-managed host use its named configuration for the build. Reboot **before copying SwissAddress or licensed material**. The new generation disables the automount service and excludes the shared-folder driver at boot.
 
 From guest root Bash, run `findmnt -t vboxsf,9p,virtiofs` and `grep -w vboxsf /proc/filesystems /proc/modules`. Both should return no matches on this isolated VM. Also inspect `findmnt /`, confirm the root filesystem belongs to the VM disk and verify a new key-authenticated SSH connection. If host storage is still present, stop here and reconcile the guest configuration.
 
@@ -195,7 +200,7 @@ if grep -Eiq 'Database (name|alias)[[:space:]]*=' <<< "$catalog"; then
 fi
 ```
 
-In the **same shell** after the guards succeed, run the following on the rehearsal guest. Create the target directory with the instance identity and restore the physical image. The workflow leaves the original instance and its backup available.
+In the **same shell** after the guards succeed, run the following on the rehearsal guest. The instance owner needs write access to the new restore parent. The local migration identity needs search permission to reach its Db2 catalogue. Give its dedicated group traversal only. Keep IBM-created files and directories at their original permissions. The workflow leaves the original instance and its backup available.
 
 ```bash
 set -euo pipefail
@@ -211,7 +216,8 @@ inside=/backup/${drill##*/}
 docker exec postdata chown -R db2inst1:db2iadm1 "$inside"
 docker exec postdata su - db2inst1 -c "db2ckbkp '$inside/$image'"
 docker exec postdata test ! -e /database/upgrade-drill
-docker exec postdata install -d -o db2inst1 -g db2iadm1 -m 0700 /database/upgrade-drill
+docker exec postdata install -d -o db2inst1 -g chaddrm -m 0710 /database/upgrade-drill
+docker exec --user chaddrm postdata test -x /database/upgrade-drill
 docker exec postdata su - db2inst1 -c "db2 restore database POSTDATA from '$inside' taken at $stamp on /database/upgrade-drill dbpath on /database/upgrade-drill into POSTDATA without prompting"
 ```
 

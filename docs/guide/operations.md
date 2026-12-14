@@ -165,7 +165,7 @@ On the standalone guest, enter root Bash after restoring the backup into **POSTD
     systemctl stop swiss-address-restore
     ```
 
-If the isolated reader fails, inspect `journalctl -u swiss-address-restore`, the runtime DSN files and the POSTDR catalogue. Check the source API separately.
+If a comparison fails, keep the private evidence and inspect `journalctl -u swiss-address-restore`, the runtime DSN files and the POSTDR catalogue. Check the source API separately. In guest root Bash, run `systemctl stop swiss-address-restore` and verify `ss -H -ltn 'sport = :18787'` returns no listener before retrying setup. The ordinary POSTDATA service stays on its configured port.
 
 ## Upgrades and retirement
 

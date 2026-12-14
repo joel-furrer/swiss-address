@@ -11,6 +11,8 @@ Use the [declarative host procedure](install.md#configure-a-declarative-host) fo
 | Nginx and HTTPS | Add [web-proxy.nix](../../examples/greenfield/modules/web-proxy.nix). Configure the DNS name, address, interface, client CIDR, full certificate chain and private key. | HTTP redirects to HTTPS. With a trusted CA, HTTPS serves the demo and API. |
 | Dedicated importer | Add the [writer module](../../examples/nixos-importer.nix) on a host with a local Db2 instance and OS identities. Supply the intact ZIP, protected working space and CLP. | The import unit is idle after rebuild. Only an explicit start runs an import. |
 
+The locked example check evaluates the CLI, existing-server reader, standalone, private-access, proxy/TLS and importer configurations. The [independent qualification](../qualification.md) records the modes exercised on the fresh guest. The [earlier qualification](../acceptance.md#declarative-nixos-writer) records the live dedicated writer test. For the headless reader with a remote Db2 server, supply your own server and IBM client configuration.
+
 ## Dedicated importer
 
 1. In root Bash on the writer, save the linked writer module as `/etc/nixos/writer.nix` and add `./writer.nix` to the host module list. Configure the existing database alias, CLP directory, instance, and absolute path of the ZIP. Confirm the instance profile and ODBC entry with the DBA. The restricted helper invokes statistics as the table owner.
