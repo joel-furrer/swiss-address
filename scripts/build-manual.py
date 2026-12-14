@@ -1,5 +1,6 @@
 """Build a curated operator manual from the repository and installed interfaces."""
 import json
+import os
 import posixpath
 import re
 import shutil
@@ -91,6 +92,14 @@ def build(root, options, site, work):
     version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     assert subprocess.check_output(["swiss-address", "--version"], text=True).strip() == f"swiss-address {version}"
     config["site_name"] += " " + version
+    revision = os.environ["documentationRevision"]
+    source_ref = "main"
+    if re.fullmatch(r"[0-9a-f]{40}", revision):
+        source_ref = revision
+        config["copyright"] = (
+            f'Documentation revision <a href="{config["repo_url"]}/tree/{revision}">{revision[:12]}</a>'
+            f' · SwissAddress {version}'
+        )
     for asset in assets:
         dst = pages / asset
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -120,7 +129,7 @@ def build(root, options, site, work):
                 target = posixpath.relpath(sources.get(path, path), posixpath.dirname(dest) or ".")
             else:
                 kind = "tree" if (root / path).is_dir() else "blob"
-                target = f'{config["repo_url"]}/{kind}/main/{path}'
+                target = f'{config["repo_url"]}/{kind}/{source_ref}/{path}'
             return "](" + target + ("#" + url.fragment if url.fragment else "") + ")"
         content = re.sub(r"\]\(([^\s)]+)\)", link, (root / source).read_text())
         dst.write_text(content)

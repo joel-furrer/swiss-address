@@ -22,7 +22,7 @@ Open <http://127.0.0.1:18786/> while the session is open.
 
 ## Direct private HTTP
 
-In the guest use `ip -br -4 address` and `ip -4 route`. Match the interface MAC to the hypervisor's host-only adapter. On the qualified guest, `enp0s3` has `192.168.56.109/24` and `enp0s8` carries the NAT default route. The workstation's `vboxnet0` address is `192.168.56.1`.
+In guest Bash run `ip -br link`, `ip -br -4 address` and `ip -4 route`. Match the interface MAC to the hypervisor's private adapter and identify the default route separately. On the workstation, use its network settings to find the client address on that private network. The table shows example addresses. Substitute your guest's stable private address and your authorized client's source address before applying either web module.
 
 Add `./modules/web-private.nix` to the `nixosConfigurations.postdata = guest [ ... ]` list in `/etc/nixos/flake.nix`. The [direct-access module](modules/web-private.nix) binds Axum to the guest's host-only IPv4 address and permits TCP 8786 from the workstation's `/32` on that interface. HTTP is plaintext, and allowed clients can use the demo and API without an application login. Keep this mode on a trusted private network. Set the module's address, interface and workstation source for your installation. Use a stable guest address or DHCP reservation. Leave NAT port forwarding empty.
 
@@ -30,20 +30,53 @@ Add `./modules/web-private.nix` to the `nixosConfigurations.postdata = guest [ .
 sudo nixos-rebuild switch --flake path:/etc/nixos#postdata
 ```
 
-Open <http://192.168.56.109:8786/> directly on the workstation. New guest login shells receive the matching `SWISS_ADDRESS_API_URL` for the CLI. For existing shells and unattended clients, supply the URL explicitly:
+In workstation Bash, enter the private IPv4 address configured above. Open the printed browser URL. The CLI and curl should report a ready database and the current edition after import. New guest login shells receive the matching `SWISS_ADDRESS_API_URL` automatically.
 
 ```bash
-swiss-address health --url http://192.168.56.109:8786/api/v1
-curl --noproxy '*' -fsS http://192.168.56.109:8786/api/v1/edition
+read -rp 'Guest private IPv4 address: ' address
+base=http://$address:8786
+printf 'Browser URL: %s/\n' "$base"
+swiss-address health --url "$base/api/v1"
+curl --noproxy '*' -fsS "$base/api/v1/edition"
 ```
 
 ## Private reverse proxy with TLS
 
 Use `./modules/web-proxy.nix` as the single optional web module in the same `postdata` list. The [Nginx example](modules/web-proxy.nix) keeps Axum on its default loopback address, redirects private HTTP port 80 to HTTPS on 443, and proxies demo assets and API requests to the native server. Both listeners bind to the host-only IPv4 address. The firewall admits the specified workstation on those two ports. The dedicated proxy disables access logging so address query strings stay out of its access log.
 
-1. Set the module's interface, guest address, allowed workstation and virtual host name. Configure private DNS or the workstation's hosts file to resolve that name to the guest's host-only IP.
-2. Supply a certificate whose subject alternative name matches the host. Install its full chain at `/var/lib/swiss-address-tls/fullchain.pem` and private key at `/var/lib/swiss-address-tls/key.pem`, or set the module to your certificate manager's paths. Use runtime files outside the Nix store. The NixOS service runs as `nginx:nginx`. Give it read access through a dedicated group, for example a root-owned key with group `nginx` and mode 0640 inside a `root:nginx` directory with mode 0750. Configure the browser and curl to trust the issuing CA. The v0.2.1 CLI and Rust client use bundled public trust roots. For a privately issued certificate, use the SSH forwarding mode above for those clients.
-3. Rebuild with the same command above. Visit the HTTPS URL. Verify the HTTP redirect with `curl -I http://swiss-address.example.test/` and readiness with `curl -fsS https://swiss-address.example.test/api/v1/ready`. Reload Nginx after certificate renewal.
+1. On the guest, set the module's interface, guest address, allowed client address and virtual host name. Configure private DNS or the workstation's hosts file so the name resolves to that guest address. Keep console or SSH access open.
+2. Obtain a server certificate for that DNS name with its complete chain and matching private key. Transfer them over an authenticated channel to root-only staging outside the Nix store. Configure the workstation's browser and curl to trust the issuing CA. For the v0.2.1 CLI with a private CA, use the authenticated SSH forwarding mode above.
+3. In **guest root Bash**, after adding the proxy module to the host flake and before the first switch, stage the certificate files. A new host can lack a local `nginx` group until activation. Read its numeric GID from the evaluated host configuration. The example below uses the module's default file paths and checks those destinations are unused.
+
+    ```bash
+    set -euo pipefail
+    cd /etc/nixos
+    gid=$(nix eval --json path:/etc/nixos#nixosConfigurations.postdata.config.users.groups.nginx.gid)
+    [[ $gid =~ ^[0-9]+$ ]]
+    read -rp 'Absolute path to staged full certificate chain: ' chain
+    read -rp 'Absolute path to staged private key: ' key
+    [[ $chain == /* && $key == /* && -s $chain && -s $key ]]
+    tls=/var/lib/swiss-address-tls
+    test ! -e "$tls/fullchain.pem"
+    test ! -e "$tls/key.pem"
+    install -d -o root -g "$gid" -m 0750 "$tls"
+    install -o root -g "$gid" -m 0644 -- "$chain" "$tls/fullchain.pem"
+    install -o root -g "$gid" -m 0640 -- "$key" "$tls/key.pem"
+    nixos-rebuild build --flake path:/etc/nixos#postdata
+    nixos-rebuild switch --flake path:/etc/nixos#postdata
+    systemctl is-active nginx swiss-address
+    ```
+
+4. In **workstation Bash** as an authorized client, enter the DNS name and check the redirect, demo and API. The redirect must point to the matching HTTPS name, the demo must return HTML, and readiness must report `ready: true`. If the private CA is installed only in a file, add `--cacert /path/to/ca.pem` to both HTTPS requests. Diagnose a failure with the [TLS troubleshooting table](../../docs/guide/troubleshooting.md).
+
+    ```bash
+    read -rp 'Private DNS name in the server certificate: ' host
+    curl --head "http://$host/"
+    curl --fail --silent --show-error "https://$host/" --output /dev/null --write-out '%{content_type}\n'
+    curl --fail --silent --show-error "https://$host/api/v1/ready"
+    ```
+
+For renewal, use your certificate manager to replace the chain and key at the configured paths, retaining their ownership and modes. Run `systemctl reload nginx` in guest root Bash and repeat the workstation checks.
 
 ## Verify the boundary
 
