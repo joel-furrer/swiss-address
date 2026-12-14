@@ -37,7 +37,7 @@ Use a dedicated x86-64 NixOS test VM. Verify the guest's SSH fingerprint, key-on
 
 Inspect `nproc`, `free -h`, `swapon --show`, `df -h /` and `ip -br address` on the guest. The qualified guest has four vCPUs, 8192 MiB RAM and an 80 GiB virtual disk. The Db2 12.1.5 Community certificate reports four cores and 8 GB. Check the VM allocation and applicable terms. The container also has four CPUs and 6 GiB. Its privileged mode and Docker socket grant guest-level administrative access. Reserve both for this dedicated deployment. [IBM edition limits](https://www.ibm.com/docs/en/db2/12.1.x?topic=editions-functionality-in-db2-product) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
 
-In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example from the release tag. This procedure assumes a clean host with an existing configuration.nix and no host flake. Its lockfile pins the 0.2.1 package source at `f51abd0f90e4f7c230fe2944ffa94b28b077bcd5`, a commit included in that release. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
+In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example from the release tag. This procedure assumes a clean host with an existing configuration.nix and no host flake. The archive URL uses the release commit and Nix verifies its unpacked content hash, so the copy step also works when anonymous GitHub API requests are rate-limited. Its lockfile pins the 0.2.1 package source at `f51abd0f90e4f7c230fe2944ffa94b28b077bcd5`, a commit included in that release. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
 
 ```bash
 set -euo pipefail
@@ -48,8 +48,11 @@ for file in flake.nix flake.lock image.nix modules ops; do
     test ! -e "$file"
 done
 cp -a /etc/nixos "$backup/"
-source=$(nix --extra-experimental-features 'nix-command flakes' eval --impure --raw \
-  --expr '(builtins.getFlake "github:joel-furrer/swiss-address/v0.2.1").outPath')
+source=$(nix --extra-experimental-features 'nix-command flakes' eval --raw --expr '
+    builtins.fetchTarball {
+        url = "https://codeload.github.com/joel-furrer/swiss-address/tar.gz/26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec";
+        sha256 = "sha256-JkSSU/2qTegopb6zjM2UhMG7SZzNo1z8NofWsgmIm+s=";
+    }')
 cp -R --no-preserve=mode "$source/examples/greenfield/"{flake.nix,flake.lock,image.nix,modules,ops} .
 ```
 

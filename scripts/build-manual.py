@@ -83,7 +83,11 @@ def build(root, options, site, work):
     sources["docs/guide/index.md"] = "index.md"
     del sources["index.md"]
     assets = ["docs/openapi.json", "examples/config.toml", "examples/nixos.nix", "examples/nixos-importer.nix"]
-    assets.extend(p.relative_to(root).as_posix() for p in (root / "examples/host").iterdir() if p.is_file())
+    assets.extend("examples/host/" + name for name in ("flake.nix", "flake.lock", "cli.nix"))
+    release = json.loads((root / "examples/host/flake.lock").read_text())["nodes"]["swiss-address"]["locked"]
+    guide = (root / "examples/greenfield/README.md").read_text()
+    if f'/tar.gz/{release["rev"]}"' not in guide or f'sha256 = "{release["narHash"]}"' not in guide:
+        raise ValueError("Standalone example archive must match the locked public release")
     version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     assert subprocess.check_output(["swiss-address", "--version"], text=True).strip() == f"swiss-address {version}"
     config["site_name"] += " " + version
