@@ -105,9 +105,10 @@ def input_provenance():
 def bulk_lease():
     old = current()
     attempts = [begin(hashlib.sha256(uuid.uuid4().bytes).hexdigest())[0] for _ in range(2)]
-    def claim(attempt, state=None):
-        clp(f"CALL chaddr.record_import_build({attempt},'0.1.0',6)", state=state)
+    def claim(attempt, state=None, version=7):
+        clp(f"CALL chaddr.record_import_build({attempt},'0.1.0',{version})", state=state)
     try:
+        claim(attempts[0], "75021", version=6)
         claim(attempts[0])
         claim(attempts[0])
         claim(attempts[1], "23505")
