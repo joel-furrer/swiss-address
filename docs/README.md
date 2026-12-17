@@ -29,16 +29,4 @@
 
 ## Flake outputs
 
-The root Flake exports these names for `x86_64-linux`. Run `nix flake show github:joel-furrer/swiss-address/v0.2.1` to inspect the release.
-
-| Output | Names |
-| --- | --- |
-| `packages.x86_64-linux` | `default` and `swiss-address` (full CLI, optional demo), `swiss-address-headless`, `rocky-service`, `module-test`, `greenfield-test`, `repository-check`, `repository-hooks` |
-| `apps.x86_64-linux` | `default` (CLI), `verify-api` (contract verifier) |
-| `overlays.default` | Adds `pkgs.swiss-address` to the importing package set |
-| `nixosModules` | `default` and `swiss-address` export the same service module |
-| Development | `devShells.x86_64-linux.default`, `formatter.x86_64-linux` and `checks.x86_64-linux` |
-
-The release checks are `discovery`, `distribution`, `documentation`, `formatting`, `headless`, `native-runtime`, `repository`, `rocky-loader`, `runner`, `toolchain` and `workspace`. The documentation check validates repository-local Markdown links and headings.
-
-The independent example is a separate host flake. Its `postdata` and `postdata-bootstrap` configurations use the guest's own `configuration.nix` and the example's checked-in lockfile.
+See the [package, application and module inventory](guide/platforms.md), [host input](guide/install.md#configure-a-declarative-host) and [deployment examples](guide/examples.md). The independent guest keeps its own hardware and network configuration. Pin the candidate before using its `postdata` and `postdata-bootstrap` configurations.

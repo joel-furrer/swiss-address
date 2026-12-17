@@ -96,7 +96,7 @@ Compare the digest or signature to IBM's separately supplied verification inform
 
 Conventional packaging remains the first choice. A public fetch and publication require verified rights. The private candidate pins the supplied bytes and selects the inventoried adapter layout. An operator-supplied fixed-output input is implemented for the private route. The following procedure realizes **the unchanged archive only**. Use a private x86_64-linux builder whose store readers, build logs and backup scope are authorized. Disable upload hooks and public cache publication for that builder and all downstream unit/system closures. Store files are readable by other local users. Nix metadata cannot enforce cache upload policy.
 
-Only after confirming these rights, run from the project checkout with the pinned flake inputs already present.
+For the measured 12.1.5.0 archive use the [private reader procedure](#private-reader-candidate) directly. The standalone media-only check below is optional. Only run it after confirming these rights, from the project checkout with the pinned flake inputs already present.
 
 ```bash
 set -eu
@@ -119,7 +119,7 @@ nix build --offline --no-link --print-out-paths --option builders '' \
 
 Compare the independently verified SRI with the private package pin before building an adapter. Use readelf -hW, -lW and -dW on extracted ELF files, including helpers, to inventory architecture, interpreters, SONAME, NEEDED and RUNPATH. Inspect transitive dependencies, dlopen components, authentication plugins, PAM, libcrypt, libaio, ICU/conversion tables, GSKit and locale/message catalogs. Compare with the existing greenfield registry, profile and writable cache paths. Separate administrative executables from the reader when supported. Use standard ELF setup hooks for verified dependencies. Establish where the client actually writes under the service user with a read-only package, a clean HOME, limited PATH and explicit private state. Any installation needing mutable registry entries must be rehearsed for replay and interruption before integration.
 
-Once an entitled package exposes its adapter, select the private test as `import ./nix/tests/db2-client.nix { inherit pkgs client; }` in the private consumer. Build that expression on the isolated builder using the same offline/no-substitute/no-remote-builder arguments. It checks the ELF class/machine, eager dynamic loading and ODBC symbols in a clean process. Then use the candidate-generated DSN on an authorized isolated instance to exercise the project's read-only probe, UTF-8, SQL NULL, empty results, scalar length, authentication and three TLS rejection cases. Confirm real file accesses, runtime writes and pool reconnection and record the identity and observations. Compare two independent package builds before claiming reproducibility. [Read-only probe](../../research/db2/examples/read_only.rs)
+Once an entitled package exposes its adapter, select the private test as `import (project + "/nix/tests/db2-client.nix") { inherit pkgs client; }` in the private consumer. Build that expression on the isolated builder using the same offline/no-substitute/no-remote-builder arguments. It checks the ELF class/machine, eager dynamic loading and ODBC symbols in a clean process. Then use the candidate-generated DSN on an authorized isolated instance to exercise the project's read-only probe, UTF-8, SQL NULL, empty results, scalar length, authentication and three TLS rejection cases. Confirm real file accesses, runtime writes and pool reconnection and record the identity and observations. Compare two independent package builds before claiming reproducibility. [Read-only probe](../../research/db2/examples/read_only.rs)
 
 A verified versioned external runtime is the third route if license review or a reproducible private build establishes a concrete blocker. Private licensing and runtime qualification remain open. Existing externally qualified deployments can keep using their current DSN while this work proceeds.
 
@@ -154,8 +154,28 @@ nix build --offline --impure --no-link --print-out-paths --option builders '' \
                 "swiss-address-private-db2-loader"
             ];
         };
-        client = pkgs.callPackage ./nix/packages/db2-client.nix { acceptLicense = true; };
-    in [ client (import ./nix/tests/db2-client.nix { inherit pkgs client; }) ]'
+        client = pkgs.callPackage project.lib.db2Client { acceptLicense = true; };
+    in [ client (import (project + "/nix/tests/db2-client.nix") { inherit pkgs client; }) ]'
 ```
 
-Record both output paths and NAR hashes. Use the client as services.swiss-address.odbc.driverPackage in the private consumer with the managed DSN, then run the authenticated controls. Confirm the immutable objects and private writable paths under the service account and repeat the build on a second authorized builder. The public build exercises the layout with invented archive entries. The private candidate has not been realized or loaded. The existing Rocky CHADDRT probe wrapper expects a full installation with db2cli. With the minimal package use the compiled read_only example directly in the managed service environment, set the test DSN and expected server to CHADDRT and pass the protected password file on standard input. [Private rehearsal](security-and-recovery.md#authorization-for-the-private-rehearsal)
+Record both output paths and NAR hashes. Append this host module to the [managed reader example](examples.md) only inside the approved private test boundary. The acceptance setting records the operator's prior decision. The loader check above has its own unfree name. It is unnecessary on readers.
+
+```nix
+{ inputs, pkgs, ... }:
+{
+    nixpkgs.config.allowUnfreePredicate = p: builtins.elem (p.pname or p.name) [
+        "v12.1.5_linuxx64_client.tar.gz"
+        "ibm-db2-reader-candidate"
+    ];
+    services.swiss-address.odbc = {
+        driverLibrary = null;
+        driverPackage = pkgs.callPackage inputs.swiss-address.lib.db2Client {
+            acceptLicense = true;
+        };
+    };
+}
+```
+
+Leave `services.swiss-address.odbc.acceptLicense` false. The module reserves it for a future qualified default. `lib.db2Client` is a function. Public package enumeration does not instantiate the unfree derivation. Pass an already qualified package with the same layout instead where available. No overlay or file copy is required. If using an approved private store transfer, authorize both endpoints and every reader of the destination store. Verify the transferred NAR and signatures against the builder record. Never let a public uploader see a host closure referring to the client. Keep the managed ODBC profile separate from the Greenfield compatibility profile.
+
+Run the authenticated controls. Confirm the immutable objects and private writable paths under the service account and repeat the build on a second authorized builder. The public build exercises the layout with invented archive entries. The private candidate has not been realized or loaded. The existing Rocky CHADDRT probe wrapper expects a full installation with db2cli. With the minimal package use the compiled read_only example directly in the managed service environment, set the test DSN and expected server to CHADDRT and pass the protected password file on standard input. [Private rehearsal](security-and-recovery.md#authorization-for-the-private-rehearsal)

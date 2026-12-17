@@ -1,24 +1,66 @@
 # Deployment examples
 
-Use the [declarative host procedure](install.md#configure-a-declarative-host) for CLI, reader and writer hosts. Use the [independent guest](../../examples/greenfield/README.md#prepare-the-independent-guest) for a local Db2 instance. Its host flake retains the machine's existing hardware and boot configuration.
+Use the [host flake](install.md#configure-a-declarative-host) with a reviewed candidate input. Place a module path in the host's `modules` list. For example, the following reader needs the existing host configuration, a qualified IBM runtime, a public CA and a protected credential. It has no container or administrative services.
 
-| Configuration | Starting files and operator settings | Verify after activation |
+```nix
+modules = [
+    ./configuration.nix
+    (swiss-address + "/examples/nixos/remote-tls.nix")
+    { services.swiss-address.database.host = "db2.internal.example.ch"; }
+];
+```
+
+The example files travel with the input revision. Use them directly with `specialArgs = { inherit inputs; };` or import the public modules and supply equivalent site settings. For the remote reader the interface is `inputs.swiss-address.nixosModules.default` and `services.swiss-address.enable = true`. Administrative capabilities share that namespace and work with the API disabled. The independent server uses `nixosModules.db2` and `services.swiss-address-db2`.
+
+| Deployment | Module within the input | Site decision |
 | --- | --- | --- |
-| CLI only | [Host flake](../../examples/host/flake.nix), [lock](../../examples/host/flake.lock), [CLI module](../../examples/host/cli.nix) and your existing configuration | `swiss-address --version` |
-| Existing database, headless API | Add the [reader module](../../examples/nixos.nix). Set database, DSN, IBM installation and instance paths. Supply the reader credential at runtime. The service selects the asset-free package by default. | `swiss-address health` succeeds. The API responds at `/api/v1/ready`. |
-| Standalone server with demo | [Locked guest](../../examples/greenfield/README.md), including local Db2, full package, IBM client and private reader credential | After import, `swiss-address edition` returns the delivery digest. Open the forwarded root URL in a browser. |
-| Private HTTP | Add [web-private.nix](../../examples/greenfield/modules/web-private.nix) to the guest's modules. Replace the illustrative address, interface and allowed client CIDR. Use a trusted network. | From the allowed client, fetch readiness. From other interfaces the application port should be unreachable. |
-| Nginx and HTTPS | Add [web-proxy.nix](../../examples/greenfield/modules/web-proxy.nix). Configure the DNS name, address, interface, client CIDR, full certificate chain and private key. | HTTP redirects to HTTPS. With a trusted CA, HTTPS serves the demo and API. |
-| Dedicated importer | Add the [writer module](../../examples/nixos-importer.nix) on a host with a local Db2 instance and OS identities. Supply the intact ZIP, protected working space and CLP. | The import unit is idle after rebuild. Only an explicit start runs an import. |
+| CLI only | [examples/host/cli.nix](../../examples/host/cli.nix) | Installs the full package without any service. |
+| Managed TCP | [remote.nix](../../examples/nixos/remote.nix) | POSTDATA on db2.internal.example.ch:50000, CHADDRR and `/opt/ibm/db2/V12.1/lib64/libdb2o.so`. Use plaintext only on an approved protected transport. |
+| Managed TLS | [remote-tls.nix](../../examples/nixos/remote-tls.nix) | TLS listener 50001, name on server certificate and `/etc/ssl/swiss-address/db2-ca.pem`. Requires the same entitled adapter and reader file. |
+| Existing external DSN | [examples/nixos.nix](../../examples/nixos.nix) | Operator-managed IBM instance, profile, library paths and SwissPost DSN. Legacy options remain supported. |
+| Community database only | [db2.nix](../../examples/nixos/db2.nix) | Dedicated non-production Docker host, loopback, no API. |
+| Combined | [combined.nix](../../examples/nixos/combined.nix) | Same managed reader on loopback, instance and separate manual provisioning, migration and import units. |
+| Full demo with existing image-derived client | [Greenfield guest](../../examples/greenfield/README.md#prepare-the-independent-guest) | Host-specific policy, pinned server and matching external profile. |
 
-The locked example check evaluates the CLI, existing-server reader, standalone, private-access, proxy/TLS and importer configurations. The [independent qualification](../qualification.md) records the modes exercised on the fresh guest. The [earlier qualification](../acceptance.md#declarative-nixos-writer) records the live dedicated writer test. For the headless reader with a remote Db2 server, supply your own server and IBM client configuration.
+Managed TLS generates exactly one endpoint with SSL and Basic hostname verification. A trust or hostname error must fail readiness without a plaintext retry. Check profile/catalog precedence, incorrect CA, incorrect name and plaintext-port rejection before use. The examples and generated settings have public configuration tests. Driver loading and IBM TLS are pending [private qualification](db2-client.md#private-reader-candidate).
+
+## Credentials
+
+For manual deployments install a root-owned 0400 or 0600 file at `/run/secrets/swiss-address-db` before startup, including after every reboot. systemd copies it through `LoadCredential`. Replace it atomically when rotating, coordinate the changed Db2 password and restart `swiss-address.service`. Confirm readiness. Never supply a Nix path literal or read the file in Nix.
+
+For [sops-nix](https://github.com/Mic92/sops-nix) import the host's provider module, set `sops.defaultSopsFile` to the encrypted file containing `swiss-address-db` and select [sops.nix](../../examples/nixos/sops.nix). For [agenix](https://github.com/ryantm/agenix) import its module, set `age.secrets.swiss-address-db.file` to the encrypted file and select [agenix.nix](../../examples/nixos/agenix.nix). Each example includes the TLS reader. Supply the host decryption identity independently and ensure decryption completes before service start. Public tests check the path and mode contract with synthetic options. They do not install a provider or decrypt a secret.
+
+## First local installation
+
+1. Use only the documented non-production [Community profile](db2-server.md). After accepting the applicable terms yourself, set `services.swiss-address-db2.acceptLicense = true;` on the host. Declare the actual mounted filesystems and `storage.mountPoints`. Supply the protected instance environment at `/run/secrets/db2-bootstrap` and a distinct reader file at `/run/secrets/db2-reader`. The combined API receives only the latter. The migration owner CHADDRM and writer CHADDRW authenticate locally. Restrict Docker access to trusted administrators.
+2. Build and activate the host configuration. For a combined host install the entitled reader runtime first. Supply the public CLI separately if using its commands. Prepare the digest-pinned image with `postdata-instance preload` while connected, or verify its complete digest reference on a preseeded engine. Check mounts and run `postdata-instance prepare-storage`. On **new, empty storage only**, run `postdata-instance initialize`. Check `systemctl status docker-postdata` and instance health. Stop here for an instance-only installation. For existing data follow [adoption](db2-server.md#initialize-start-and-adopt).
+3. On a fresh combined host explicitly run `systemctl start swiss-address-provision`, check success, then `systemctl start swiss-address-migrate`. Compare the manifest to migrations 001–007. Verify `/api/v1/ready` on the local reader with an empty database before publishing. Never replay provisioning after a failure without reconciliation.
+4. Stage the approved archive as described below and start `swiss-address-import`. Verify `swiss-address edition` against its SHA-256 and run known queries. Reboots reuse the pinned local image, persistent receipt and storage. Check runtime secret delivery and health on each boot. Initialization, provisioning and migrations are separate operator actions. Software upgrades require an approved [upgrade and recovery window](database-administration.md).
+
+## Administrative selections
+
+Each file below imports [administration.nix](../../examples/nixos/administration.nix) for the admitted local POSTDATA container. They compose on one host and share the instance prerequisites above. Import only the desired capabilities. No API is required. The timers are absent unless configured.
+
+| Module | Invocation or explicit policy |
+| --- | --- |
+| [provision.nix](../../examples/nixos/provision.nix) | `systemctl start swiss-address-provision` on an empty instance with `/database/data` |
+| [migrate.nix](../../examples/nixos/migrate.nix) | `systemctl start swiss-address-migrate` as an approved owner operation after backup and draining |
+| [import.nix](../../examples/nixos/import.nix) | `systemctl start swiss-address-import` for the staged file |
+| [scheduled-import.nix](../../examples/nixos/scheduled-import.nix) | Sunday 02:00 host time. Supply `services.swiss-address.importer.expectedSha256` for each reviewed edition. |
+| [statistics.nix](../../examples/nixos/statistics.nix) | `systemctl start swiss-address-statistics` for owner maintenance |
+| [backup.nix](../../examples/nixos/backup.nix) | `systemctl start swiss-address-backup` during an idle window. Set `services.swiss-address.backup.calendar` only for an approved schedule, for example `Sat *-*-* 01:00:00`. |
+| [restore.nix](../../examples/nixos/restore.nix) | Separate, empty initialized guest only. Supply `services.swiss-address.recovery.backupSet` and `.timestamp` from the verified backup. After separate authorization start `swiss-address-restore-database` for POSTDR. |
+
+To add backup to the combined host, include `backup.nix` and explicitly authorize `services.swiss-address.backup.stopUnits = [ "swiss-address.service" ];` if it may interrupt that reader. Exclude other clients and writers, reserve capacity and monitor completion. Check service recovery, preserve the previous verified set and transfer the new set off-host under encryption. [Backup verification and isolated restore](database-administration.md#offline-backup-and-isolated-restore)
 
 ## Dedicated importer
 
-1. In root Bash on the writer, save the linked writer module as `/etc/nixos/writer.nix` and add `./writer.nix` to the host module list. Configure the existing database alias, CLP directory, instance, and absolute path of the ZIP. Confirm the instance profile and ODBC entry with the DBA. The restricted helper invokes statistics as the table owner.
-2. Build and switch the named host generation. Run `systemctl cat swiss-address-import` and verify its user, database, archive and state directory. Keep the archive readable only to authorized identities.
-3. When the archive is eligible, use `systemctl start swiss-address-import` in a maintenance window. Check `systemctl show swiss-address-import -p Result` for `success` and inspect the edition through the reader. On failure preserve its private work directory. [Import recovery](datasets.md)
+For a native database host use [examples/nixos-importer.nix](../../examples/nixos-importer.nix). Supply local identities, the full CLP, IBM instance, alias and ODBC configuration. Review the fixed-target writer-to-owner statistics delegation. For a container database host select `import.nix` alone. Neither path qualifies off-host importing.
+
+Stage the intact authorized ZIP outside the store and verify its provenance, digest and effective date. The native example uses `/srv/swiss-address/incoming/sorting.zip`. The container example maps `/srv/postdata/incoming/sorting.zip` to `/incoming/sorting.zip`. Keep it readable only to authorized users and publish the completed file by atomic rename. A successful native Db2 IMPORT validates and publishes the edition immediately. Check `systemctl show swiss-address-import -p Result` and verify the edition independently. On interruption retain work and reconcile the receipt before retry. [Staging and recovery](datasets.md)
 
 ## Network boundaries
 
-Default access uses an authenticated SSH tunnel. Direct mode authorizes clients through the network ACL. TLS authenticates the server and encrypts traffic. Add a separate access control layer if users must authenticate individually. Docker administration and the privileged Db2 container confer guest-level authority. Restrict both to administrators and keep the published Db2 port on loopback. [Network configuration and verification](../../examples/greenfield/web-access.md)
+The [optional proxy](../../examples/nixos/proxy.nix) composes with a reader. It serves `swiss-address.example.test` over HTTPS on loopback with the certificate chain and key under `/var/lib/swiss-address-tls`. Set the vhost's `serverName` for your certificate, provision the private key outside the store and keep it readable only by the authorized proxy. No ACME or firewall rule is added. The proxy accepts local GET and HEAD, strips client headers and bodies, fixes upstream host and scheme, limits bodies to 1 KiB and bounds connect, send and read waits. Access logging is disabled and error logging restricted. Keep URLs out of upstream logs, traces and monitoring too.
+
+Use an authenticated tunnel or enforce site authentication and ACLs before granting wider access. The [private HTTP](../../examples/greenfield/modules/web-private.nix) and [private HTTPS](../../examples/greenfield/modules/web-proxy.nix) examples demonstrate interface and CIDR policy. [Network configuration and verification](../../examples/greenfield/web-access.md)

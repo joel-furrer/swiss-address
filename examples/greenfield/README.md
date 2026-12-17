@@ -29,7 +29,7 @@ nix flake lock
 sudo nixos-rebuild switch --flake ".#$host"
 ```
 
-The independent installation below uses one pinned amd64 IBM image, its matching client profile, fixed SQL migration and import roles, and a privileged container. These constraints travel together. The optional example uses the NixOS OCI container options directly. The public application module has no local server or Docker dependency.
+The independent installation below uses one pinned amd64 IBM image, its matching client profile, fixed SQL migration and import roles, and a privileged container. These constraints travel together. The candidate guest consumes `nixosModules.db2`, `nixosModules.default`, the opt-in `nixosModules.postdata-client` profile and `packages.x86_64-linux.postdata-tools`. The profile keeps the co-located POSTDATA external DSN, registry and instance cache layout for existing deployments. Its compatibility import remains at `modules/ibm-client.nix`. Never combine this profile with a managed driver. The example owns the guest's SSH, network, proxy, storage choices, swap, Nix policy, credentials paths and demo selection. The public application module has no local server or Docker dependency.
 
 ## Prepare the independent guest
 
@@ -68,7 +68,7 @@ To use the candidate, obtain the reviewed Git checkout on the guest. The templat
 
 ```bash
 set -euo pipefail
-test -f "$source/nix/modules/db2.nix"
+test -f "$source/flake.nix"
 cd /etc/nixos
 test -f configuration.nix
 for path in flake.nix flake.lock modules; do
@@ -84,7 +84,7 @@ mkdir modules
 cp "$source/examples/greenfield/modules/"{foundation,web-private,web-proxy}.nix modules/
 ```
 
-Replace the template's relative swiss-address input URL with the reviewed revision that includes the public db2 module. For an unpublished checkout use `git+file:///absolute/path/to/swiss-address` on this guest and keep the checkout available. Pin the reviewed commit for a repeatable deployment. Run `nix flake lock` in /etc/nixos. After reviewing the image terms, explicitly set `services.swiss-address-db2.acceptLicense = true;` in the host configuration. The example enables the instance only on its postdata host. The module's default requires the operator to make this decision. [Server administration and adoption](../../docs/guide/db2-server.md)
+Replace the template's relative swiss-address input URL with the reviewed revision that includes the public db2 and postdata-client modules and postdata-tools package. For an unpublished checkout use `git+file:///absolute/path/to/swiss-address` on this guest and keep the checkout available. Pin the reviewed commit for a repeatable deployment. Run `nix flake lock` in /etc/nixos. After reviewing the image terms, explicitly set `services.swiss-address-db2.acceptLicense = true;` in the host configuration. The example enables the instance only on its postdata host. The module's default requires the operator to make this decision. [Server administration and adoption](../../docs/guide/db2-server.md)
 
 Keep the guest's hardware, boot, user and network settings in its original configuration. For a non-root administrator, first verify a second key-based SSH session and run `sudo -i` to enter guest root Bash. Confirm `id -u` prints 0. Inspect `ip -br address` and `ip route` to identify the management interface. If the base host already defines SSH or firewall settings, reconcile overlapping values before switching. Match the SSH firewall interface in `modules/foundation.nix` to the trusted adapter before switching. The base listener is loopback. To enable direct access or Nginx, select the corresponding host module now. [Web access modes](web-access.md)
 
@@ -110,18 +110,18 @@ postdata-prepare-client
 postdata-instance initialize
 systemctl start postdata-client-registry swiss-address
 docker exec postdata su - db2inst1 -c 'db2level; db2licm -l; db2pd -osinfo'
-postdata-provision
-postdata-role chaddrm swiss-address migrate POSTDATA
-postdata-role chaddrm swiss-address migrate POSTDATA
+systemctl start swiss-address-provision
+systemctl start swiss-address-migrate
+systemctl start swiss-address-migrate
 docker exec postdata su - db2inst1 -c 'db2 connect to POSTDATA >/dev/null && db2 -x "select version,sha256,applied_at from chaddr.schema_migration order by version"'
 swiss-address health
 ```
 
-Credential initialization retains a complete pair. Client preparation checks the installed adapter, registry tool and instance profile on replay. Provisioning creates restrictive UTF-8 POSTDATA on an empty instance, records creation privately, then applies database grants and tuning. The candidate refuses a provisioning replay with either a pending or completed receipt. Migration replay verifies the complete ledger. The released schema has six migrations and the candidate has seven. If creation was interrupted before the receipt, the provisioner refuses to take over a populated catalog. Inspect the catalog, paths and backups before reconciling a partial installation. Keep `/var/lib/postdata-private` with the installation. On the Phase 5 candidate use `systemctl start swiss-address-migrate` for the same owner migration through the host maintenance lock. Follow the [candidate administration and recovery matrix](../../docs/guide/database-administration.md).
+Credential initialization retains a complete pair. Client preparation checks the installed adapter, registry tool and instance profile on replay. Provisioning creates restrictive UTF-8 POSTDATA on an empty instance, records creation privately, then applies database grants and tuning. The candidate refuses a provisioning replay with either a pending or completed receipt. Migration replay verifies the complete ledger. The released schema has six migrations and the candidate has seven. If creation was interrupted before the receipt, the provisioner refuses to take over a populated catalog. Inspect the catalog, paths and backups before reconciling a partial installation. Keep `/var/lib/postdata-private` with the installation. The candidate units serialize local maintenance. Older guests used `postdata-provision` and `postdata-role chaddrm swiss-address migrate POSTDATA`. Do not mix manual operations and unit starts. Follow the [candidate administration and recovery matrix](../../docs/guide/database-administration.md).
 
 ## Import or update a dataset
 
-Run in **guest root Bash** for each authorized Swiss Post archive. Use the [private archive transfer procedure](../../docs/guide/datasets.md) to place the intact ZIP in `/srv/postdata/incoming`. Preserve its original filename. Check its checksum against your source and inspect the effective date before running the separate publication command.
+For a fixed path or digest-pinned timer, compose the [public importer selection](../../docs/guide/examples.md#administrative-selections) with this guest. The following manual workflow retains arbitrary publisher filenames. Exclude scheduled and concurrent maintenance before starting. Run in **guest root Bash** for each authorized Swiss Post archive. Use the [private archive transfer procedure](../../docs/guide/datasets.md) to place the intact ZIP in `/srv/postdata/incoming`. Preserve its original filename. Check its checksum against your source and inspect the effective date before running the separate publication command.
 
 ```bash
 read -rp 'Original ZIP filename in /srv/postdata/incoming: ' name
@@ -249,8 +249,8 @@ timeout 10m bash -c 'until [[ $(docker inspect -f "{{.State.Health.Status}}" pos
 native_hash=$(sha256sum "$(command -v swiss-address)" | cut -d' ' -f1)
 container_hash=$(docker exec postdata sha256sum /usr/local/bin/swiss-address | cut -d' ' -f1)
 test "$native_hash" = "$container_hash"
-postdata-role chaddrm swiss-address migrate POSTDATA
-postdata-role chaddrm swiss-address migrate POSTDATA
+systemctl start swiss-address-migrate
+systemctl start swiss-address-migrate
 swiss-address health
 swiss-address edition
 ```
@@ -260,6 +260,8 @@ Compare the digest and migration ledger with the recorded source, then run a kno
 **Database server.** The image digest, client adapter, registry version, license, and mounted data format must be compatible. Follow IBM's supported upgrade path for the chosen fix pack. Review the digest in the pinned server profile, both client modules/scripts and the identity hook. Restore a verified backup into an isolated qualified instance and test the matched client, migrations and active edition before scheduling cutover. Client preparation deliberately stops on an incompatible existing install. Retain the earlier runtime and a recoverable database backup. A Nix generation rollback changes software only.
 
 ## Back up, recover and uninstall
+
+The candidate provides [offline backup and isolated restore units](../../docs/guide/database-administration.md#offline-backup-and-isolated-restore). Use a dedicated empty restore guest. The following manual procedures preserve the previous qualification workflow for existing operators. Keep them separate from automated maintenance, quiesce every other client and confirm target isolation before a restore.
 
 In **guest root Bash**, during an idle maintenance window, stop the API for the offline backup. The subshell restarts it on exit. Record the timestamp printed by Db2, verify the image, and keep an independently secured copy with the configuration, credentials and recovery records.
 

@@ -30,17 +30,11 @@ To try the process before configuring a database, run `swiss-address serve` and 
 
 ## Deploy on NixOS
 
-Add a release input to your host flake and commit its lockfile:
+For the released CLI add `inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.1";` and install `inputs.swiss-address.packages.x86_64-linux.default` through `environment.systemPackages`. The [released reader](examples/nixos.nix) uses an external DSN.
 
-```nix
-inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.1";
-```
+For the **unreleased candidate**, [pin a reviewed checkout](docs/guide/install.md#configure-a-declarative-host). Import `inputs.swiss-address.nixosModules.default`, enable `services.swiss-address` and supply an entitled IBM adapter and runtime reader credential. The headless reader binds to loopback. [Remote reader](examples/nixos/remote.nix) · [TLS reader](examples/nixos/remote-tls.nix) · [Local Db2 and administration](docs/guide/examples.md)
 
-| Deployment | What to configure |
-| --- | --- |
-| CLI only | Add `inputs.swiss-address.packages.x86_64-linux.default` to `environment.systemPackages`. The default overlay also provides `pkgs.swiss-address`. [Host configuration](examples/greenfield/README.md#quick-start) |
-| API with an existing Db2 server | Import `inputs.swiss-address.nixosModules.swiss-address`. Install the IBM client with its unixODBC adapter, configure a DSN and supply a read-only identity. The module defaults to a headless loopback service. [Reader configuration](docs/product.md#configure-a-reader) · [NixOS module example](examples/nixos.nix) |
-| Complete non-production system | The independent NixOS example runs the native application alongside a digest-pinned IBM Db2 container. It includes explicit license acceptance, credential creation, migration, import, backup and an isolated restore exercise. [Installation from an empty guest](examples/greenfield/README.md#prepare-the-independent-guest) |
+The independent `nixosModules.db2` profile is for non-production Community Docker installations. It requires explicit acceptance, image preparation and initialization. [Standalone guest](examples/greenfield/README.md#prepare-the-independent-guest) · [Open IBM qualification gates](docs/guide/security-and-recovery.md#authorization-for-the-private-rehearsal)
 
 Obtain the complete sorting ZIP from Swiss Post under your own access rights. A DBA provisions the database and migration owner, writer and reader identities. The writer needs the IBM command-line processor for bulk import. Successful import publishes immediately, so inspect the header date and schedule the import for the intended edition. [Dataset acquisition and publication](docs/product.md#initial-import-and-update)
 
