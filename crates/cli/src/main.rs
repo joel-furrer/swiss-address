@@ -27,6 +27,9 @@ enum Command {
         database: String,
         #[arg(long, required_unless_present = "recover", conflicts_with = "recover")]
         archive: Option<PathBuf>,
+        /// Require this digest on the validated archive before opening a writer session.
+        #[arg(long, requires = "archive")]
+        expected_sha256: Option<String>,
         #[arg(long, env = "SWISS_ADDRESS_CONFIG")]
         config: Option<PathBuf>,
         /// Logged Db2 IMPORT commit group size.
@@ -210,6 +213,7 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
         Command::Import {
             database,
             archive: Some(path),
+            expected_sha256,
             work_parent,
             config,
             batch_size,
@@ -222,8 +226,12 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
             let batch = batch_size
                 .or(defaults.batch_size)
                 .map_or(5000, std::num::NonZeroU16::get);
-            Ok(swiss_address_import::import(
-                &database, &path, &parent, batch,
+            Ok(swiss_address_import::import_verified(
+                &database,
+                &path,
+                &parent,
+                batch,
+                expected_sha256.as_deref(),
             )?)
         }
         Command::Import {

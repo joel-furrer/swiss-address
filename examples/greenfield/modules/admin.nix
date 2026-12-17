@@ -5,7 +5,6 @@
   ...
 }:
 let
-  product = inputs.swiss-address.packages.${pkgs.stdenv.hostPlatform.system}.default;
   command =
     name: runtimeInputs:
     pkgs.writeShellApplication {
@@ -30,13 +29,6 @@ in
       docker
       gnugrep
       util-linux
-    ])
-    (command "provision" [
-      coreutils
-      docker
-      gnugrep
-      util-linux
-      product
     ])
   ];
   systemd.tmpfiles.rules = [ "d /var/lib/postdata-private 0700 root root -" ];

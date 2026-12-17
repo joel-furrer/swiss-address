@@ -1,8 +1,12 @@
-{ pkgs, self }:
+{
+  pkgs,
+  self,
+  useKvm ? false,
+}:
 pkgs.testers.runNixOSTest {
   name = "swiss-address-first-install";
   globalTimeout = 300;
-  requiredFeatures.kvm = false;
+  requiredFeatures.kvm = useKvm;
   node.specialArgs.inputs.swiss-address = self;
   nodes.machine =
     { lib, ... }:
@@ -38,7 +42,7 @@ pkgs.testers.runNixOSTest {
       virtualisation = {
         vlans = lib.mkForce [ ];
         qemu.networkingOptions = lib.mkOverride 40 [ "-nic none" ];
-        qemu.options = [ "-machine accel=tcg" ];
+        qemu.options = [ "-machine accel=${if useKvm then "kvm" else "tcg"}" ];
       };
     };
 

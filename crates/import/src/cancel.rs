@@ -6,6 +6,7 @@ use signal_hook::{
     flag,
     low_level::unregister,
 };
+use std::path::PathBuf;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -14,10 +15,16 @@ use std::sync::{
 pub(super) struct Cancellation {
     requested: Arc<AtomicBool>,
     registrations: Vec<SigId>,
+    unit_marker: Option<PathBuf>,
 }
 impl Cancellation {
     pub fn listen() -> Result<Self> {
+        let unit_marker = std::env::var_os("SWISS_ADDRESS_IMPORT_MARKER").map(PathBuf::from);
+        if unit_marker.as_ref().is_some_and(|path| !path.is_absolute()) {
+            return Err("container import requires an absolute service marker path".into());
+        }
         let mut guard = Self {
+            unit_marker,
             requested: Arc::default(),
             registrations: Vec::new(),
         };
@@ -26,10 +33,17 @@ impl Cancellation {
                 .registrations
                 .push(flag::register(signal, guard.requested.clone())?);
         }
+        guard.check()?;
         Ok(guard)
     }
     pub fn requested(&self) -> bool {
+        // Docker exec can outlive its host client. The operator unit removes
+        // its unique marker on stop, timeout, disconnect or normal exit.
         self.requested.load(Ordering::Relaxed)
+            || self
+                .unit_marker
+                .as_ref()
+                .is_some_and(|path| !path.symlink_metadata().is_ok_and(|meta| meta.is_dir()))
     }
     pub fn check(&self) -> Result<()> {
         if self.requested() {

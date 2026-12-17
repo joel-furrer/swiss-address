@@ -66,6 +66,10 @@
           withDemo = false;
         };
         greenfield-test = import ./nix/greenfield-test.nix { inherit pkgs self; };
+        greenfield-test-kvm = import ./nix/greenfield-test.nix {
+          inherit pkgs self;
+          useKvm = true;
+        };
         db2-lifecycle-test = import ./nix/tests/db2-lifecycle.nix { inherit self pkgs; };
         remote-transport-test = import ./nix/tests/remote-transport.nix {
           inherit pkgs;
@@ -97,6 +101,7 @@
         inherit manual;
         examples = import ./nix/example-check.nix { inherit pkgs self; };
         db2-module = import ./nix/tests/db2-module.nix { inherit pkgs self; };
+        admin = import ./nix/tests/admin.nix { inherit pkgs self; };
         listen = import ./nix/tests/listen.nix { inherit pkgs; };
         odbc = import ./nix/tests/odbc.nix { inherit pkgs self; };
         odbc-transport = pkgs.runCommand "swiss-address-odbc-transport" { } ''

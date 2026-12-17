@@ -195,6 +195,16 @@ pub fn refresh_statistics(database: &str) -> Result<()> {
 }
 
 pub fn import(database: &str, archive: &Path, parent: &Path, batch_size: u16) -> Result<()> {
+    import_verified(database, archive, parent, batch_size, None)
+}
+
+pub fn import_verified(
+    database: &str,
+    archive: &Path,
+    parent: &Path,
+    batch_size: u16,
+    expected: Option<&str>,
+) -> Result<()> {
     if batch_size == 0 {
         return Err("batch size must be positive".into());
     }
@@ -205,11 +215,19 @@ pub fn import(database: &str, archive: &Path, parent: &Path, batch_size: u16) ->
             .map(PathBuf::from)
             .as_deref(),
     )?;
-    let work = tempfile::Builder::new()
+    let temporary = tempfile::Builder::new()
         .prefix("import-")
         .permissions(fs::Permissions::from_mode(0o700))
-        .tempdir_in(parent.canonicalize()?)?
-        .keep();
+        .tempdir_in(parent.canonicalize()?)?;
+    let work = temporary.path().to_owned();
+    // Keep the historical manual workflow. A rejected scheduled delivery
+    // must not fill the work volume with a fresh staging copy every window.
+    let pending = if expected.is_some() {
+        Some(temporary)
+    } else {
+        let _ = temporary.keep();
+        None
+    };
     println!("private_import_directory={}", work.display());
     let lock = private_file(&work.join("lock"))?;
     locked(&lock)?;
@@ -224,9 +242,16 @@ pub fn import(database: &str, archive: &Path, parent: &Path, batch_size: u16) ->
     let stage = stage_tables(archive, &work.join("stage"))?;
     cancel.check()?;
     let src = &stage.archive;
+    let digest = src.archive_sha256.to_string();
+    if expected.is_some_and(|value| value != digest) {
+        return Err("staged archive SHA-256 differs from the approved edition".into());
+    }
     let writer = Writer::connect(database)?;
+    if let Some(directory) = pending {
+        let _ = directory.keep();
+    }
     let (id, disposition) = writer.begin(Source {
-        archive: &src.archive_sha256.to_string(),
+        archive: &digest,
         member: &src.member_sha256.to_string(),
         member_name: &src.member_name,
         date: &src.inspection.effective_date,

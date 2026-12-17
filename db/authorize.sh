@@ -10,7 +10,9 @@ db=${1:-}
 db2 connect to "$db" >/dev/null
 trap 'db2 rollback >/dev/null; db2 connect reset >/dev/null' EXIT
 server=$(db2 -x 'VALUES CURRENT SERVER')
-[[ $server =~ ^[[:space:]]*$db[[:space:]]*$ ]]
+[[ $server =~ ^[[:space:]]*${db}[[:space:]]*$ ]]
+auth=$(db2 -x 'VALUES SESSION_USER')
+[[ ${auth//[[:space:]]/} == "${DB2INSTANCE^^}" ]] || { echo "Unexpected instance authorization identity" >&2; exit 1; }
 owner=$(db2 -x "SELECT COALESCE(MAX(OWNER),'ABSENT') FROM SYSCAT.SCHEMATA WHERE SCHEMANAME='CHADDR'")
 [[ $owner =~ ^[[:space:]]*(ABSENT|CHADDRM)[[:space:]]*$ ]] || { echo "Project schema owner mismatch" >&2; exit 1; }
 db2 +c -s -td@ -f /dev/stdin <<'SQL'

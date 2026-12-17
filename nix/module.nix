@@ -41,6 +41,7 @@ in
 {
   imports = [
     ./modules/odbc.nix
+    (import ./modules/admin.nix { inherit self; })
     ./modules/listen.nix
   ];
   options.services.swiss-address = {
@@ -79,56 +80,11 @@ in
           "Absolute operator-managed executable for the restricted table-owner statistics refresh.";
     };
   };
-  config = lib.mkIf (cfg.enable || cfg.importer.enable) {
-    assertions = [
-      {
-        assertion =
-          !cfg.importer.enable
-          || (
-            lib.all (p: p != null && lib.hasPrefix "/" p) [
-              cfg.importer.archive
-              cfg.importer.clpDirectory
-              cfg.importer.statisticsHelper
-            ]
-            && !(lib.hasPrefix builtins.storeDir cfg.importer.archive)
-            && cfg.importer.instance != null
-            && cfg.importer.instance != ""
-          );
-        message = "SwissAddress import requires a runtime archive, CLP directory, instance and statistics helper.";
-      }
-    ];
+  config = lib.mkIf cfg.enable {
     users.groups.swiss-address = lib.mkIf cfg.enable { };
     users.users.swiss-address = lib.mkIf cfg.enable {
       isSystemUser = true;
       group = "swiss-address";
-    };
-    systemd.services.swiss-address-import = lib.mkIf cfg.importer.enable {
-      description = "Import the configured SwissAddress sorting archive";
-      after = [ "network.target" ];
-      environment = {
-        SWISS_ADDRESS_ADMIN_DATABASE = cfg.database.name;
-        SWISS_ADDRESS_STATS_HELPER = cfg.importer.statisticsHelper;
-        DB2INSTANCE = cfg.importer.instance;
-        ODBCSYSINI = cfg.odbc.directory;
-        ODBCINI = "${cfg.odbc.directory}/odbc.ini";
-      };
-      # Local authentication and the externally administered writer account are
-      # prerequisites. No reader credential is copied into this separate unit.
-      script = ''
-        export PATH=${lib.escapeShellArg cfg.importer.clpDirectory}:"$PATH"
-        exec ${cfg.package}/bin/swiss-address import ${lib.escapeShellArg cfg.database.name} \
-          --archive ${lib.escapeShellArg cfg.importer.archive} --work-parent "$STATE_DIRECTORY"
-      '';
-      serviceConfig = {
-        Type = "oneshot";
-        User = "chaddrw";
-        StateDirectory = "swiss-address-import";
-        StateDirectoryMode = "0700";
-        WorkingDirectory = "/var/lib/swiss-address-import";
-        TimeoutStartSec = "4h";
-        TimeoutStopSec = "60s";
-        UMask = "0077";
-      };
     };
     systemd.services.swiss-address = lib.mkIf cfg.enable {
       description = "SwissAddress postal address API";

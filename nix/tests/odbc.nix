@@ -11,15 +11,16 @@ let
         self.nixosModules.default
         ({ lib, ... }: {
           options = {
+            environment.systemPackages = lib.mkOption { type = lib.types.listOf lib.types.package; };
             networking.firewall.allowedTCPPorts = lib.mkOption { type = lib.types.listOf lib.types.port; };
             users = lib.mkOption { type = lib.types.attrs; };
-            systemd = lib.mkOption {
+            systemd.tmpfiles.rules = lib.mkOption { type = lib.types.listOf lib.types.str; };
+            systemd.timers = lib.mkOption { type = lib.types.attrs; };
+            systemd.services = lib.mkOption {
               type = lib.types.attrsOf (
-                lib.types.attrsOf (
-                  lib.types.submodule {
-                    freeformType = lib.types.attrsOf lib.types.anything;
-                  }
-                )
+                lib.types.submodule {
+                  freeformType = lib.types.attrsOf lib.types.anything;
+                }
               );
             };
             assertions = lib.mkOption { type = lib.types.listOf lib.types.unspecified; };
@@ -97,6 +98,34 @@ let
     };
   };
   invalid = [
+    { migration.enable = true; }
+    {
+      migration.enable = true;
+      admin.execution = "docker-exec";
+    }
+    { backup.calendar = "daily"; }
+    {
+      backup.enable = true;
+      admin.instance = "db2inst1";
+    }
+    {
+      importer.enable = true;
+      admin.instance = "db2inst1";
+    }
+    {
+      provisioning.enable = true;
+      admin.instance = "db2inst1";
+      provisioning.dataDirectory = "/some/other/location";
+    }
+    {
+      statistics.enable = true;
+      admin.instance = "db2inst1";
+    }
+    {
+      migration.enable = true;
+      admin.instance = "db2inst1";
+      importer.instance = "other";
+    }
     { database.host = "db.example.test"; }
     { odbc.mode = "managed"; }
     { odbc.directory = "/etc/site\nODBCINI=elsewhere"; }
