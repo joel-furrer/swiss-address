@@ -7,6 +7,11 @@
 }:
 let
   cfg = config.services.swiss-address;
+  # Db2 client catalogs take precedence over db2dsdriver.cfg. A catalog
+  # alias is at most eight bytes. Use the same longer TLS DSN in all files.
+  alias = if cfg.database.dsn == null then cfg.database.name else cfg.database.dsn;
+  dsn =
+    if cfg.database.tls.enable && builtins.stringLength alias <= 8 then "SwissTLS_${alias}" else alias;
   inherit (lib) mkOption types;
   bindIP = (import ./modules/ip-address.nix lib) (
     builtins.head (lib.splitString "%" cfg.listen.address)
@@ -33,7 +38,7 @@ let
       // {
         database = cfg.database.name;
         reader = cfg.database.user;
-        dsn = cfg.database.dsn;
+        dsn = if cfg.database.tls.enable then dsn else cfg.database.dsn;
       }
     )
   );
@@ -41,7 +46,7 @@ in
 {
   key = "swiss-address/modules/application";
   imports = [
-    ./modules/odbc.nix
+    (import ./modules/odbc.nix { inherit alias dsn; })
     (import ./modules/admin.nix { inherit self; })
     ./modules/listen.nix
   ];

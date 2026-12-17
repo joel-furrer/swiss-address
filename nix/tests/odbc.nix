@@ -84,6 +84,8 @@ let
       caFile = "/etc/ca/a&b.pem";
     };
   };
+  defaultTls = update tls { database.dsn = null; };
+  longTls = update tls { database.dsn = "LongPostal"; };
   driver = pkgs.emptyDirectory;
   overridden = update base {
     odbc = {
@@ -217,17 +219,20 @@ pkgs.runCommand "swiss-address-odbc-tests"
     grep -Fx 'Trace=No' "$ODBCSYSINI/odbcinst.ini"
     odbcinst -q -d -n 'IBM Db2' > registration
     grep -Fx 'Driver=/opt/ibm/lib64/libdb2o.so' registration
-    odbcinst -q -s | grep -Fx '[postal]'
+    odbcinst -q -s | grep -Fx '[SwissTLS_postal]'
     grep -Fx 'Driver=${driver}/lib/libdb2o.so' ${(env overridden).ODBCSYSINI}/odbcinst.ini
-    python - ${(env tls).DB2DSDRIVER_CFG_PATH} ${(env base).DB2DSDRIVER_CFG_PATH} ${configFile base} <<'PY'
+    grep -Fx '[postal]' ${(env base).ODBCINI}
+    grep -Fx '[SwissTLS_POSTDATA]' ${(env defaultTls).ODBCINI}
+    grep -Fx '[LongPostal]' ${(env longTls).ODBCINI}
+    python - ${(env tls).DB2DSDRIVER_CFG_PATH} ${(env base).DB2DSDRIVER_CFG_PATH} ${configFile base} ${configFile tls} ${configFile defaultTls} ${configFile longTls} <<'PY'
     import configparser, os, sys, tomllib
     import xml.etree.ElementTree as ET
     ini = configparser.ConfigParser()
     ini.read(os.environ["ODBCINI"])
-    assert dict(ini["postal"]) == {"driver": "IBM Db2", "database": "POSTDATA"}
+    assert dict(ini["SwissTLS_postal"]) == {"driver": "IBM Db2", "database": "POSTDATA"}
     endpoint = dict(name="POSTDATA", host="db.example.test", port="50001")
     root = ET.parse(sys.argv[1])
-    assert root.find("./dsncollection/dsn").attrib == dict(endpoint, alias="postal")
+    assert root.find("./dsncollection/dsn").attrib == dict(endpoint, alias="SwissTLS_postal")
     db = root.find("./databases/database")
     assert db.attrib == endpoint
     assert {p.get("name"): p.get("value") for p in db} == {
@@ -240,6 +245,9 @@ pkgs.runCommand "swiss-address-odbc-tests"
         settings = tomllib.load(f)
     assert (settings["reader"], settings["database"], settings["dsn"]) == ("READ01", "POSTDATA", "postal")
     assert not any("password" in k.lower() for k in settings)
+    for path, expected in zip(sys.argv[4:], ["SwissTLS_postal", "SwissTLS_POSTDATA", "LongPostal"], strict=True):
+        with open(path, "rb") as f:
+            assert tomllib.load(f)["dsn"] == expected
     PY
     touch "$out"
   ''

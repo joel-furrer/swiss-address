@@ -1,3 +1,4 @@
+{ alias, dsn }:
 {
   config,
   lib,
@@ -48,7 +49,6 @@ let
   managed = odbc.mode == "managed";
   declared = opt: opt.highestPrio < (lib.mkOptionDefault null).priority;
   opts = options.services.swiss-address;
-  dsn = if database.dsn == null then database.name else database.dsn;
   driver =
     if odbc.driverPackage != null then "${odbc.driverPackage}/lib/libdb2o.so" else odbc.driverLibrary;
   ini = (pkgs.formats.ini { }).generate;
@@ -107,9 +107,9 @@ in
       user =
         option (types.strMatching "[A-Z][A-Z0-9_]{0,127}") "CHADDRR"
           "Expected read-only Db2 authorization ID.";
-      dsn = option (types.nullOr (
-        types.strMatching "[A-Za-z0-9._-]{1,32}"
-      )) null "unixODBC data source name. Defaults to the database name.";
+      dsn =
+        option (types.nullOr (types.strMatching "[A-Za-z0-9._-]{1,32}")) null
+          "unixODBC data source name. Defaults to the database name. Managed TLS prefixes names of up to eight bytes with SwissTLS_ to avoid Db2 catalog aliases.";
       passwordFile = option (types.nullOr (
         types.addCheck types.str secretPath
       )) null "Absolute runtime filename outside the store containing the reader password.";
@@ -179,7 +179,7 @@ in
         message = "The project-supplied IBM package is pending qualification. Supply an independently authorized driver override.";
       }
       {
-        assertion = !managed || lib.toLower dsn != "odbc";
+        assertion = !managed || lib.toLower alias != "odbc";
         message = "The managed DSN cannot use unixODBC's reserved ODBC section.";
       }
       {
