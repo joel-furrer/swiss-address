@@ -1,8 +1,10 @@
 # SwissAddress NixOS refactoring proposal
 
-Execution plan through Phase 5 implementation, 2026-12-17. Baseline `e5642c5966e5441cfa2c0b62615582be03f1af86`. Phases 0–4 have owner approval for the publicly verified scope. Phase 5 covers schema verification and independently selectable database administration. Licensed qualification has separate evidence. Each later phase has its own review boundary. [Progress and verification](nixos-refactoring-progress.md) · [Binding product requirements](../requirements.md)
+Execution plan through Phase 6 implementation, 2026-12-17. Baseline `e5642c5966e5441cfa2c0b62615582be03f1af86`. Phases 0–5 have owner approval for the publicly verified scope. Phase 6 covers isolation, cancellation, recovery and private runtime qualification preparation. Licensed qualification has separate evidence. Each later phase has its own review boundary. [Progress and verification](nixos-refactoring-progress.md) · [Binding product requirements](../requirements.md)
 
 ## Current architecture and evidence
+
+This table records the Phase 0 audit baseline. Later phase decisions and verification are recorded below.
 
 | Area | What exists and what needs work |
 | --- | --- |
@@ -209,3 +211,9 @@ For a Linux verifier with ordinary Nix build access, check out the candidate, ru
 The application module now includes independent provisioning, migration, statistics, writer, backup and isolated recovery choices. Manual administrative units use a common host lock. The Docker profile checks the admitted container ID. Backup and restore use the instance identity. Native import, migration and statistics retain local authentication and the restricted delegation. The timer never selects an archive implicitly. A scheduled import requires its expectedSha256. Both timer calendars default to null. The additional public settings are importer.expectedSha256, statistics.enable, backup.minimumFreeMiB and recovery.enable/backupSet/timestamp. [Complete administrative interface](../guide/database-administration.md)
 
 The candidate implements transaction-scoped RR verification, chooses the narrow 007 projection over an automatic 006 base-table grant and keeps previously applied SQL unchanged. The full manifest, 006 fallback, unsupported-version handling, old-binary matrix and operational cutover are specified in ADR 0004. Require isolated proof of reader/writer denials, concurrent migration, pooled-session restart, TLS, failed backup, off-host return and restore before releasing these capabilities. Phase 6 reviews hardening and failure recovery against the installed IBM runtime. Keep the independent-builder, Greenfield and off-host writer gates open.
+
+## Phase 6 implementation boundary
+
+The Phase 5 local checkpoint is e8de2be. Phase 6 tightens reader and administrative service isolation, bounds process shutdown and importer cancellation, adds a fixed-input private reader candidate and tests the existing disconnected synthetic topologies under hardware acceleration. Keep the original TCG outputs, deadlines and restricted runner. The [security and recovery guide](../guide/security-and-recovery.md) records the effective controls, exceptions, failure decisions and private authorization package. The [current verification record](nixos-refactoring-progress.md#phase-6-implementation-and-acceptance) distinguishes public OS evidence, inventory and actual vendor qualification.
+
+Phase 7, after approval, will review flake output and example organization, remove remaining duplication with public module interfaces where behavior is verified, and exercise independent consumers, CLI-only and optional reverse proxy examples. Keep Rocky and native host workflows, explicit licensed inputs, private qualification and offline runner boundaries. No product support or reproducibility claim follows from the static reader package.

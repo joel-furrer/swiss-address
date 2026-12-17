@@ -94,7 +94,7 @@ Compare the digest or signature to IBM's separately supplied verification inform
 
 ## Private Nix media intake and loader test
 
-Conventional packaging remains the first choice. A public fetch and a publishable binary currently lack verified rights, a pinned input and a verified adapter layout. An operator-supplied fixed-output input is implemented for the private route. The following procedure realizes **the unchanged archive only**. Use a private x86_64-linux builder whose store readers, build logs and backup scope are authorized. Disable upload hooks and public cache publication for that builder and all downstream unit/system closures. Store files are readable by other local users. Nix metadata cannot enforce cache upload policy.
+Conventional packaging remains the first choice. A public fetch and publication require verified rights. The private candidate pins the supplied bytes and selects the inventoried adapter layout. An operator-supplied fixed-output input is implemented for the private route. The following procedure realizes **the unchanged archive only**. Use a private x86_64-linux builder whose store readers, build logs and backup scope are authorized. Disable upload hooks and public cache publication for that builder and all downstream unit/system closures. Store files are readable by other local users. Nix metadata cannot enforce cache upload policy.
 
 Only after confirming these rights, run from the project checkout with the pinned flake inputs already present.
 
@@ -106,7 +106,7 @@ nix-store --add-fixed sha256 "$media"
 nix build --offline --no-link --print-out-paths --option builders '' \
     --option substitute false --impure --expr '
     let
-        project = builtins.getFlake (toString ./.);
+        project = builtins.getFlake ("git+file://" + toString ./.);
         pkgs = import project.inputs.nixpkgs {
             system = "x86_64-linux";
             config.allowUnfreePredicate = p: p.name == "v12.1.5_linuxx64_client.tar.gz";
@@ -117,7 +117,7 @@ nix build --offline --no-link --print-out-paths --option builders '' \
     }'
 ```
 
-Preserve the verified SRI in the private package pin before building an adapter. Use readelf -hW, -lW and -dW on extracted ELF files, including helpers, to inventory architecture, interpreters, SONAME, NEEDED and RUNPATH. Inspect transitive dependencies, dlopen components, authentication plugins, PAM, libcrypt, libaio, ICU/conversion tables, GSKit and locale/message catalogs. Compare with the existing greenfield registry, profile and writable cache paths. Separate administrative executables from the reader when supported. Use standard ELF setup hooks for verified dependencies. Establish where the client actually writes under the service user with a read-only package, a clean HOME, limited PATH and explicit private state. Any installation needing mutable registry entries must be rehearsed for replay and interruption before integration.
+Compare the independently verified SRI with the private package pin before building an adapter. Use readelf -hW, -lW and -dW on extracted ELF files, including helpers, to inventory architecture, interpreters, SONAME, NEEDED and RUNPATH. Inspect transitive dependencies, dlopen components, authentication plugins, PAM, libcrypt, libaio, ICU/conversion tables, GSKit and locale/message catalogs. Compare with the existing greenfield registry, profile and writable cache paths. Separate administrative executables from the reader when supported. Use standard ELF setup hooks for verified dependencies. Establish where the client actually writes under the service user with a read-only package, a clean HOME, limited PATH and explicit private state. Any installation needing mutable registry entries must be rehearsed for replay and interruption before integration.
 
 Once an entitled package exposes its adapter, select the private test as `import ./nix/tests/db2-client.nix { inherit pkgs client; }` in the private consumer. Build that expression on the isolated builder using the same offline/no-substitute/no-remote-builder arguments. It checks the ELF class/machine, eager dynamic loading and ODBC symbols in a clean process. Then use the candidate-generated DSN on an authorized isolated instance to exercise the project's read-only probe, UTF-8, SQL NULL, empty results, scalar length, authentication and three TLS rejection cases. Confirm real file accesses, runtime writes and pool reconnection and record the identity and observations. Compare two independent package builds before claiming reproducibility. [Read-only probe](../../research/db2/examples/read_only.rs)
 
@@ -127,3 +127,35 @@ A verified versioned external runtime is the third route if license review or a 
 ### Read-only media inventory
 
 The supplied Linux x86-64 archive has local SHA-256 `422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526`. Its product tag identifies IBM Data Server Client 12.1.5 and client/db2/license/client contains the s2606181600 build marker. The nested BASE_CLIENT 12.1.5.0 archive contains lib64/libdb2o.so pointing to libdb2o.so.1. The target is a 43,188,728-byte x86-64 ELF64 shared object. Its direct NEEDED list includes libcrypt.so.1, libpam.so.0, libxml2.so.2, libstdc++, libgcc_s, libc, libm and IBM g11n, genreg, install, locale, osse, osse_db2, sdbin and trcapi libraries. RUNPATH includes vendor build paths and /opt/ibm/db2/V12.1/lib64 and its gskit directory. These findings come from archive headers and readelf on an anonymous memory file. Compare the digest with a trusted IBM source, confirm provenance, rights and authorized private builders, then test the full dependency closure and real authentication/TLS. No vendor scripts or driver were run for this inventory.
+
+### Private reader candidate
+
+The included English License Information for IBM Data Server Client 12.1.5 Tool names L-LMXF-493H3B and the base IPLA i125-3301-15 subject to the operator's applicable agreement. Review its supporting-program and redistributable-object provisions against the exact components and intended use. The separate redist.txt identifies the Driver Package. The appearance of an adapter name in a file list alone cannot authorize redistribution of this Client payload, modifying vendor objects, or exposing downstream systems to other store users.
+
+The candidate assembles BASE_CLIENT, DB2_PRODUCT_MESSAGES_EN and GSK_CRYPTO from the supplied archive. Its reader layout includes the unixODBC adapter, dependent vendor libraries, configuration templates, conversion and message data, authentication plugins, notices and GSKit 9 with its signed ICC tree. It excludes CLP and the administrative API shim that needs server libdb2e and vendor ICU 77. Static inspection of 413 selected paths found external ELF dependencies on glibc, the C++ and GCC runtimes, legacy libcrypt, PAM, libxml2.so.2 and Kerberos. The derivation sets explicit runpaths on the top-level shared libraries and client authentication plugins, leaving the ICC objects intact. Runtime loading, additional plugins, ICU/GSKit discovery, NSS, registry access and service-private mutable files remain qualification gates.
+
+After confirming entitlement, independent provenance and permission to extract, relocate, retain notices and expose the outputs to the **named private builder and authorized readers**, use the following from the checkout on that isolated builder. Specify permitted private-cache consumers and backups explicitly. A single authorized acquisition for this version can supply the approved trust domain. Keep all upload hooks disconnected from public caches. Cache ACLs must cover the media, adapter and all referring system closures.
+
+```bash
+set -eu
+media=/home/joel/ibm-media/v12.1.5_linuxx64_client.tar.gz
+pin=422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526
+printf '%s  %s\n' "$pin" "$media" | sha256sum --check --status
+nix-store --add-fixed sha256 "$media"
+nix build --offline --impure --no-link --print-out-paths --option builders '' \
+    --option substitute false --expr '
+    let
+        project = builtins.getFlake ("git+file://" + toString ./.);
+        pkgs = import project.inputs.nixpkgs {
+            system = "x86_64-linux";
+            config.allowUnfreePredicate = p: builtins.elem (p.pname or p.name) [
+                "v12.1.5_linuxx64_client.tar.gz"
+                "ibm-db2-reader-candidate"
+                "swiss-address-private-db2-loader"
+            ];
+        };
+        client = pkgs.callPackage ./nix/packages/db2-client.nix { acceptLicense = true; };
+    in [ client (import ./nix/tests/db2-client.nix { inherit pkgs client; }) ]'
+```
+
+Record both output paths and NAR hashes. Use the client as services.swiss-address.odbc.driverPackage in the private consumer with the managed DSN, then run the authenticated controls. Confirm the immutable objects and private writable paths under the service account and repeat the build on a second authorized builder. The public build exercises the layout with invented archive entries. The private candidate has not been realized or loaded. The existing Rocky CHADDRT probe wrapper expects a full installation with db2cli. With the minimal package use the compiled read_only example directly in the managed service environment, set the test DSN and expected server to CHADDRT and pass the protected password file on standard input. [Private rehearsal](security-and-recovery.md#authorization-for-the-private-rehearsal)

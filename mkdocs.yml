@@ -64,6 +64,7 @@ nav:
     - Dataset management: docs/guide/datasets.md
     - Operations: docs/guide/operations.md
     - Database administration: docs/guide/database-administration.md
+    - Service isolation and failure recovery: docs/guide/security-and-recovery.md
     - Reference:
           - CLI: docs/cli.md
           - Executable help: reference/commands.md
