@@ -31,15 +31,16 @@ def request(port, route, status):
         connection.close()
 
 
-def exercise(binary, driver, directory):
+def exercise(binary, driver, directory, stalled_shutdown=False):
     with endpoint(0) as initial:
         port = initial.getsockname()[1]
         ini = directory / "odbc.ini"
         ini.write_text(f"[Transport]\nDriver={driver}\nServername=127.0.0.1\nPort={port}\n"
                        "Database=fixture\nSSLmode=disable\n")
         config = directory / "config.toml"
+        login, request_limit = (60, 1) if stalled_shutdown else (2, 12)
         config.write_text('listen="127.0.0.1:0"\ndsn="Transport"\nworkers=1\n'
-                          'login_seconds=2\nquery_seconds=2\nrequest_seconds=12\n')
+                          f'login_seconds={login}\nquery_seconds=2\nrequest_seconds={request_limit}\n')
         proc = subprocess.Popen([binary, "serve", "--config", config], text=True,
                                 env={"HOME": str(directory), "ODBCSYSINI": str(directory),
                                      "ODBCINI": str(ini)}, stderr=subprocess.PIPE)
@@ -52,6 +53,14 @@ def exercise(binary, driver, directory):
                 assert match, "API did not announce its ephemeral port"
                 api = int(match[1])
             assert request(api, "live", 200) == {"live": True}
+            if stalled_shutdown:
+                initial.listen()
+                with socket.create_connection(("127.0.0.1", api), timeout=5) as caller:
+                    caller.sendall(b"GET /api/v1/ready HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                    with initial.accept()[0]:
+                        proc.terminate()
+                        assert proc.wait(timeout=8) == 0
+                return
             assert "error" in request(api, "ready", 503)  # Bound port with no listener.
             initial.listen()
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as worker:
@@ -83,3 +92,4 @@ def exercise(binary, driver, directory):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as root:
         exercise(sys.argv[1], sys.argv[2], Path(root))
+        exercise(sys.argv[1], sys.argv[2], Path(root), stalled_shutdown=True)

@@ -85,6 +85,26 @@ pub struct StagedArchive {
 }
 
 pub fn stage_tables(source: &Path, destination: &Path) -> Result<StagedArchive, StageError> {
+    stage_tables_until_cancelled(source, destination, || false)
+}
+
+/// Stop at bounded record intervals before handing a staged edition to a writer.
+pub fn stage_tables_until_cancelled(
+    source: &Path,
+    destination: &Path,
+    cancelled: impl Fn() -> bool,
+) -> Result<StagedArchive, StageError> {
+    let check = || {
+        if cancelled() {
+            Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "import interrupted",
+            ))
+        } else {
+            Ok(())
+        }
+    };
+    check()?;
     DirBuilder::new()
         .mode(0o700)
         .create(destination)
@@ -104,7 +124,13 @@ pub fn stage_tables(source: &Path, destination: &Path) -> Result<StagedArchive, 
         sequence: 0,
         bytes: 0,
     };
-    let report = visit_archive(source, &mut |row| stage.append(row))?;
+    let report = visit_archive(source, &mut |row| {
+        if stage.sequence.is_multiple_of(1024) {
+            check()?;
+        }
+        stage.append(row)
+    })?;
+    check()?;
     let pending = destination.join("manifest.partial");
     let mut manifest = BufWriter::new(private_file(&pending)?);
     write!(manifest, "{report}")?;

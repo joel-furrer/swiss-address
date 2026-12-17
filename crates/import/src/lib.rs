@@ -12,7 +12,7 @@ use std::{
 };
 use swiss_address::{
     RecordKind,
-    stage::{StageError, StagedArchive, stage_tables},
+    stage::{StageError, StagedArchive, stage_tables_until_cancelled},
 };
 use swiss_address_db2::{DbError, Disposition, Source, State, Writer, verify_target};
 use thiserror::Error;
@@ -29,6 +29,10 @@ pub enum ImportError {
     Invalid(&'static str),
     #[error("Db2 utility failed ({status}), see private {log}")]
     Utility { log: String, status: String },
+    #[error(
+        "Utility stop unconfirmed ({source}). Reconcile sessions and the private {log} before recovery."
+    )]
+    UnconfirmedUtility { log: String, source: std::io::Error },
 }
 type Result<T> = std::result::Result<T, ImportError>;
 impl From<&'static str> for ImportError {
@@ -114,6 +118,8 @@ fn finish_load(
         "stats.log",
         600,
         Some(run.cancel),
+        // Let the owner helper stop its own CLP group and terminate its session.
+        std::time::Duration::from_secs(35),
     )?;
     run.cancel.check()?;
     writer.publish(id)?;
@@ -176,9 +182,13 @@ pub fn refresh_statistics(database: &str) -> Result<()> {
         .open(home.join(format!(".stats-{database}.lock")))?;
     locked(&lock)?;
     let start = std::time::Instant::now();
-    let clp = clp::Clp::open(dir.path(), &lock, database, "CHADDRM", None)?;
+    let cancel = cancel::Cancellation::with_marker(None)?;
+    let clp = clp::Clp::open(dir.path(), &lock, database, "CHADDRM", Some(&cancel))?;
     clp.run("SET CURRENT LOCK TIMEOUT 15", "timeout.log", 20)?;
     for kind in RecordKind::ALL {
+        if cancel.requested() {
+            return Err("statistics interrupted".into());
+        }
         let tag = kind.tag();
         let remaining = 480u64
             .checked_sub(start.elapsed().as_secs())
@@ -239,7 +249,7 @@ pub fn import_verified(
         batch_size,
         cancel: &cancel,
     };
-    let stage = stage_tables(archive, &work.join("stage"))?;
+    let stage = stage_tables_until_cancelled(archive, &work.join("stage"), || cancel.requested())?;
     cancel.check()?;
     let src = &stage.archive;
     let digest = src.archive_sha256.to_string();
@@ -270,6 +280,10 @@ pub fn import_verified(
         Disposition::New => {
             println!("database={database} attempt={id} disposition=NEW");
             if let Err(e) = finish_load(&run, &stage, &writer, id) {
+                if matches!(e, ImportError::UnconfirmedUtility { .. }) {
+                    // A surviving CLP can still write. Preserve the lease and durable receipt.
+                    return Err(e);
+                }
                 // Reconnect after an uncertain commit before issuing any state change.
                 let fresh = Writer::connect(database)?;
                 match fresh.state(id)? {

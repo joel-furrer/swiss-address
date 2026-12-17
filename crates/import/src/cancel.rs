@@ -20,6 +20,10 @@ pub(super) struct Cancellation {
 impl Cancellation {
     pub fn listen() -> Result<Self> {
         let unit_marker = std::env::var_os("SWISS_ADDRESS_IMPORT_MARKER").map(PathBuf::from);
+        Self::with_marker(unit_marker)
+    }
+
+    pub(super) fn with_marker(unit_marker: Option<PathBuf>) -> Result<Self> {
         if unit_marker.as_ref().is_some_and(|path| !path.is_absolute()) {
             return Err("container import requires an absolute service marker path".into());
         }

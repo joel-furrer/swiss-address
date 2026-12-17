@@ -54,8 +54,8 @@ pub fn verify_server(
     Ok(())
 }
 
-/// RR holds the complete ordered ledger (including its end range) until
-/// the same connection finishes the edition/data read and commits.
+/// Request RR for the ordered ledger. Qualify range-lock retention on Db2 through
+/// the dependent edition read and commit on this connection.
 pub(super) fn verify_manifest(db: &super::ReadSession<'_>) -> Result<(), ReadError> {
     use crate::migrations::{VERSION, missing_ledger, verified_prefix};
     match verified_prefix(db.connection, true, db.query_seconds) {

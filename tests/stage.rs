@@ -23,6 +23,15 @@ fn stages_quoted_utf8_and_nulls_only_after_verifying_eof() {
         .unwrap();
     let bytes = zip.finish().unwrap().into_inner();
     fs::write(&archive, &bytes).unwrap();
+    let cancelled = parent.join("cancelled");
+    let calls = std::cell::Cell::new(0);
+    let interrupted =
+        swiss_address::stage::stage_tables_until_cancelled(&archive, &cancelled, || {
+            calls.set(calls.get() + 1);
+            calls.get() == 2
+        });
+    assert!(interrupted.is_err());
+    assert!(!cancelled.join("manifest").exists());
     let stage = parent.join("success");
     let report = stage_archive(&archive, &stage).unwrap();
     assert_eq!(report.inspection.total(), 3);

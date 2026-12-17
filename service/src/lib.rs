@@ -134,8 +134,18 @@ fn router(app: Arc<Directory>) -> Router {
     })).with_state(app)
 }
 
-#[tokio::main(worker_threads = 2)]
-pub async fn serve(config: config::Config) -> Result<(), Box<dyn std::error::Error>> {
+pub fn serve(config: config::Config) -> Result<(), Box<dyn std::error::Error>> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()?;
+    let result = runtime.block_on(run(config));
+    // An abandoned read-only ODBC call can outlive its HTTP request and driver deadline.
+    runtime.shutdown_timeout(Duration::from_secs(2));
+    result
+}
+
+async fn run(config: config::Config) -> Result<(), Box<dyn std::error::Error>> {
     if config.demo && !cfg!(feature = "demo") {
         return Err("This build excludes demo assets. Install the swiss-address package to enable the demo.".into());
     }
