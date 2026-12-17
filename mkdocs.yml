@@ -63,6 +63,7 @@ nav:
           - Private HTTP, Nginx and TLS: examples/greenfield/web-access.md
     - Dataset management: docs/guide/datasets.md
     - Operations: docs/guide/operations.md
+    - Database administration: docs/guide/database-administration.md
     - Reference:
           - CLI: docs/cli.md
           - Executable help: reference/commands.md

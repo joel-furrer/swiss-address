@@ -34,6 +34,8 @@ The default storage volume had 52 GiB available at initial inspection. Files liv
 
 `swiss-address migrate` serializes application of each version with the migration ledger. It applies the DDL and records its checksum in the same transaction. Reapplying the migrations verifies the stored digests. A checksum mismatch fails before executing the changed SQL. Keep applied migrations immutable.
 
+The candidate adds forward migration 007 for CHADDR.READER_MANIFEST and updates the schema-specific writer and edition procedures. Migrations 001–006 retain their historical bytes. The owner migrates explicitly. A restricted 006 reader requires a rehearsed cutover or explicitly delegated ledger access. [Candidate operations and compatibility](../docs/guide/database-administration.md)
+
 Migration 004 adds the archive basename, acquisition type and both byte counts to the durable per-attempt input audit. The importer records them from the verified Rust manifest. Existing synthetic SQL fixtures omit this acquisition row. The original CHADDRT import 362 preceded the migration. Its [one-time verified receipt](receipts/chaddrt-362.sql) joins the two digests, member, version and row count before filling the measured basename and sizes. Two private import receipts and an independent rehash of the local original agreed. Re-execution verifies existing facts and rejects conflicting values. The source identifier records local acquisition and does not authenticate the upstream publisher.
 
 ## Publication

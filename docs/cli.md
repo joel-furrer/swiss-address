@@ -38,7 +38,7 @@ Run these commands with the appropriate local identity and Db2 environment. For 
 | Command | Identity and effect |
 | --- | --- |
 | `migrate DATABASE` | Schema owner CHADDRM. Apply embedded migrations or verify their recorded checksums. |
-| `import DATABASE --archive ZIP [--work-parent DIR] [--batch-size N] [--config FILE]` | Writer CHADDRW. Stage, load, validate and publish. Supply a private work parent by flag, environment or TOML. The report includes the run directory. |
+| `import DATABASE --archive ZIP [--expected-sha256 HEX] [--work-parent DIR] [--batch-size N] [--config FILE]` | Writer CHADDRW. Stage, load, validate and publish. Supply a private work parent by flag, environment or TOML. The optional approved SHA-256 is checked against the staged archive snapshot before opening a writer connection. The report includes the run directory. |
 | `import DATABASE --recover DIR` | Writer. Reconcile the interrupted run using its existing private receipt before retrying the ZIP. |
 | `refresh-stats DATABASE` | Table owner. Run the fixed Db2 statistics operations using the IBM CLP. |
 | `dataset list DATABASE [--after ATTEMPT]` | Owner. JSON catalogue of up to 100 attempts after a nonnegative ID (default 0). |

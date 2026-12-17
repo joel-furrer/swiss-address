@@ -7,10 +7,10 @@ Inspect release outputs in workstation Bash with `nix flake show github:joel-fur
 | `packages.x86_64-linux.default`, `swiss-address` | CLI, API and optional embedded demo |
 | `swiss-address-headless` | API and CLI with browser assets omitted |
 | `rocky-service` | Native Rocky 9 loader and unixODBC ABI, MIT license and third-party notices |
-| `module-test`, `greenfield-test` | Disposable NixOS tests |
+| `module-test`, `remote-transport-test`, `db2-lifecycle-test`, `greenfield-test`, `greenfield-test-kvm` (candidate) | Disconnected service, transport, synthetic instance and first-boot tests |
 | `repository-check`, `repository-hooks` | Contributor checks and Git hooks |
 | `apps.x86_64-linux.default`, `verify-api` | CLI launcher and OpenAPI verifier |
-| `nixosModules.default`, `nixosModules.swiss-address` | Read-only server and optional manually started importer |
+| `nixosModules.default`, `nixosModules.swiss-address` | Read-only server and separately selectable administration units in the candidate |
 | `nixosModules.db2` (candidate) | Independent, explicitly initialized non-production Db2 Community profile |
 | `overlays.default` | Adds the package to the host's Nix package set |
 | `devShells.x86_64-linux.default`, `formatter.x86_64-linux`, `checks.x86_64-linux` | Locked development, formatting and CI |

@@ -12,13 +12,15 @@ Run these checks in guest Bash. Service inspection is read-only. Use a root shel
 | Diagnostics | `journalctl -b -u docker-postdata -u postdata-client-registry -u swiss-address --no-pager` | Startup completion and no repeated service failures |
 | Capacity | `df -h /srv/postdata /var/lib/docker /nix/store` and `docker stats --no-stream postdata` | Free space for the next operation and memory below the container limit |
 
+The candidate also provides explicit maintenance units, digest-pinned import scheduling and an optional offline backup timer. [Database administration](database-administration.md)
+
 ## Restart and maintenance
 
 Record the active digest. In guest root Bash, restart the API with `systemctl restart swiss-address`. To restart Db2, first wait for writers to finish, then restart `docker-postdata`. Readiness can fail during database startup. Repeat the table checks until they pass and compare the digest. An ordinary rebuild or guest reboot uses the same persistent database volume and private credentials. Follow [startup troubleshooting](troubleshooting.md) if readiness fails to recover.
 
 ## Back up, transfer and restore
 
-1. On the guest, reserve an idle window and stop writers. Follow the [offline backup and IBM image check](../../examples/greenfield/README.md#back-up-recover-and-uninstall). Keep the printed 14-digit timestamp. Record the current digest and six migration hashes privately.
+1. On the guest, reserve an idle window and stop writers. Follow the [offline backup and IBM image check](../../examples/greenfield/README.md#back-up-recover-and-uninstall). Keep the printed 14-digit timestamp. Record the current digest and the complete set of migration hashes privately.
 2. Export a copy for an authorized backup operator. In **guest root Bash**, enter the existing non-root SSH account and the timestamp from Db2. The account must be authorized to hold the complete licensed database. The commands create a new mode-0700 directory under that user's home.
 
     ```bash
@@ -73,7 +75,7 @@ Record the active digest. In guest root Bash, restart the API with `systemctl re
     docker exec postdata su - db2inst1 -c "db2ckbkp '$inside/$image'"
     ```
 
-4. Follow the [isolated restore procedure](../../examples/greenfield/README.md#back-up-recover-and-uninstall) with the new target alias and empty paths. In its `restore database` command substitute the verified `$inside` directory for `/backup`. Compare all six ledger entries, the published digest and counts against the source. Use the isolated reader procedure below to repeat [API verification](../api.md). Retain the original installation until the restore has been checked.
+4. Follow the [isolated restore procedure](../../examples/greenfield/README.md#back-up-recover-and-uninstall) with the new target alias and empty paths. In its `restore database` command substitute the verified `$inside` directory for `/backup`. Compare all expected ledger entries, the published digest and counts against the source. Use the isolated reader procedure below to repeat [API verification](../api.md). Retain the original installation until the restore has been checked.
 
 ## Verify a restored database through an isolated reader
 

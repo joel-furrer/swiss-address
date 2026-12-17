@@ -59,7 +59,7 @@ Check for a successful generation switch and version 0.2.1. Keep the lock with t
 
 ## Serve an existing database
 
-1. Have the DBA prepare a dedicated UTF-8 Db2 database, the six migrations and restricted reader. Obtain the exact database name, DSN, reader identity, server address and TLS trust configuration. Install an entitled full IBM client and configure its instance, adapter and driver cache using the [reader procedure](../product.md#configure-a-reader).
+1. Have the DBA prepare a dedicated UTF-8 Db2 database, the compatible migration manifest and reader metadata permissions and restricted reader. Obtain the exact database name, DSN, reader identity, server address and TLS trust configuration. Install an entitled full IBM client and configure its instance, adapter and driver cache using the [reader procedure](../product.md#configure-a-reader).
 2. On the NixOS API host as root, save the [existing-server module](../../examples/nixos.nix) as `/etc/nixos/reader.nix`. Add `./reader.nix` to the host flake's modules beside `./cli.nix`. Set the existing database, DSN, IBM client paths and runtime credential file. Create that file with restrictive permissions using the host's secret manager.
 3. Build and switch the host as above. In guest Bash run `systemctl is-active swiss-address`, `swiss-address health` and `swiss-address edition`. A published installation returns its archive digest. Use the [configuration reference](../product.md#server-configuration) and [driver diagnostics](troubleshooting.md) if readiness fails.
 

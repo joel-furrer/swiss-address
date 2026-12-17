@@ -117,7 +117,7 @@ docker exec postdata su - db2inst1 -c 'db2 connect to POSTDATA >/dev/null && db2
 swiss-address health
 ```
 
-Credential initialization retains a complete pair. Client preparation checks the installed adapter, registry tool and instance profile on replay. Provisioning creates restrictive UTF-8 POSTDATA on an empty instance, records creation privately, then applies database grants and tuning. A replay with that receipt reapplies grants and configuration. Migration replay verifies all six checksums. If creation was interrupted before the receipt, the provisioner refuses to take over a populated catalog. Inspect the catalog, paths and backups before reconciling a partial installation. Keep `/var/lib/postdata-private` with the installation.
+Credential initialization retains a complete pair. Client preparation checks the installed adapter, registry tool and instance profile on replay. Provisioning creates restrictive UTF-8 POSTDATA on an empty instance, records creation privately, then applies database grants and tuning. The candidate refuses a provisioning replay with either a pending or completed receipt. Migration replay verifies the complete ledger. The released schema has six migrations and the candidate has seven. If creation was interrupted before the receipt, the provisioner refuses to take over a populated catalog. Inspect the catalog, paths and backups before reconciling a partial installation. Keep `/var/lib/postdata-private` with the installation. On the Phase 5 candidate use `systemctl start swiss-address-migrate` for the same owner migration through the host maintenance lock. Follow the [candidate administration and recovery matrix](../../docs/guide/database-administration.md).
 
 ## Import or update a dataset
 
@@ -206,6 +206,8 @@ In rehearsal **guest root Bash**, verify the guest identity, confirm that POSTDA
 set -euo pipefail
 hostname
 test ! -e /var/lib/postdata-private/created
+test ! -e /var/lib/swiss-address-provision/created
+test ! -e /var/lib/swiss-address-provision/pending
 catalog=$(docker exec postdata su - db2inst1 -c 'db2 list db directory' 2>&1) || {
     [[ $catalog == *SQL1057W* || $catalog == *SQL1031N* ]] || { printf '%s\n' "$catalog" >&2; exit 1; }
 }

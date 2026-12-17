@@ -1,6 +1,6 @@
 # Installation and operations
 
-Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and the six SQL migrations and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
+Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and seven SQL migrations in this candidate and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
 
 ## Configure a reader
 

@@ -1,6 +1,6 @@
 # Architecture and development
 
-One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer stages an original ZIP privately and validates the database attempt before selecting it for readers. Six immutable SQL migrations define the schema. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
+One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer stages an original ZIP privately and validates the database attempt before selecting it for readers. The released schema ends at 006. The candidate adds migration 007 for reader-visible version and checksum verification. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
 
 ## Data and service boundaries
 
@@ -11,6 +11,17 @@ Browser or API client → HTTP service → read-only ODBC session ────�
 ```
 
 The HTTP service uses the restricted reader identity. An administrator runs provisioning and migration explicitly. The writer imports and validates deliveries before they become available to readers.
+
+## Reproduce the Greenfield startup check
+
+On a Linux builder with the pinned public dependencies already available, run the disconnected fixture under each accelerator separately. The KVM variant requires usable hardware acceleration in the build sandbox. Both use the same guest, Docker startup policy, empty image store and 300-second deadline.
+
+```bash
+nix build -L --offline --no-update-lock-file --no-link --max-jobs 1 .#greenfield-test
+nix build -L --offline --no-update-lock-file --no-link --max-jobs 1 .#greenfield-test-kvm
+```
+
+Use `--rebuild` to re-execute a previously successful fixture on the same builder. Compare guest boot time, CPU and I/O pressure, managed-containerd samples and the first successful Docker socket activation. Run the same inputs on a second builder to investigate host-specific effects.
 
 ## Build and preview the manual
 
