@@ -85,6 +85,7 @@ def build(root, options, site, work):
     del sources["index.md"]
     assets = ["docs/openapi.json", "examples/config.toml", "examples/nixos.nix", "examples/nixos-importer.nix"]
     assets.extend("examples/host/" + name for name in ("flake.nix", "flake.lock", "cli.nix"))
+    assets.extend(str(path.relative_to(root)) for path in sorted((root / "examples/nixos").glob("*.nix")))
     release = json.loads((root / "examples/host/flake.lock").read_text())["nodes"]["swiss-address"]["locked"]
     guide = (root / "examples/greenfield/README.md").read_text()
     if f'/tar.gz/{release["rev"]}"' not in guide or f'sha256 = "{release["narHash"]}"' not in guide:

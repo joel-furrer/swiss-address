@@ -27,7 +27,7 @@
       ];
       nixosConfigurations.postdata = guest [
         (example "db2")
-        (example "ibm-client")
+        inputs.swiss-address.nixosModules.postdata-client
         (example "swiss-address")
       ];
     };

@@ -13,6 +13,7 @@ pkgs.testers.runNixOSTest {
       vlans = lib.mkForce [ 1 ];
       # Keep the test driver's private VLAN. Omit the default user-mode uplink.
       qemu.networkingOptions = lib.mkOverride 40 [ ];
+      cores = lib.mkDefault (if useKvm then 1 else 2);
       qemu.options = [ "-machine accel=${if useKvm then "kvm" else "tcg"}" ];
     };
   };

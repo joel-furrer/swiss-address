@@ -1,4 +1,6 @@
 # Install the same VM's private client runtime from its verified IBM image.
+export DOCKER_HOST=unix:///run/docker.sock
+unset DOCKER_CONTEXT
 ibm=/opt/ibm/db2/V12.1
 instance=/var/lib/db2cli/sqllib
 test "$(id -u)" = 0

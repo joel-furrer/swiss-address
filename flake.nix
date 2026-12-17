@@ -55,6 +55,13 @@
       ];
     in
     {
+      # A callPackage function keeps the unfree derivation out of package enumeration.
+      lib.db2Client = import ./nix/packages/db2-client.nix;
+      nixosModules.postdata-client.imports = [
+        self.nixosModules.default
+        self.nixosModules.db2
+        ./nix/modules/postdata-client.nix
+      ];
       nixosModules.default = self.nixosModules.swiss-address;
       nixosModules.db2 = import ./nix/modules/db2.nix { inherit self; };
       nixosModules.swiss-address = import ./nix/module.nix { inherit self; };
@@ -82,6 +89,7 @@
           };
           rocky-service = import ./nix/rocky-service.nix { inherit pkgs product; };
 
+          postdata-tools = pkgs.callPackage ./nix/packages/postdata-tools.nix { };
           repository-hooks = quality.install;
           repository-check = quality.gate;
         };
@@ -103,7 +111,7 @@
         examples = import ./nix/example-check.nix { inherit pkgs self; };
         db2-module = import ./nix/tests/db2-module.nix { inherit pkgs self; };
         client-layout =
-          assert !(builtins.tryEval (pkgs.callPackage ./nix/packages/db2-client.nix { }).drvPath).success;
+          assert !(builtins.tryEval (pkgs.callPackage self.lib.db2Client { }).drvPath).success;
           pkgs.runCommand "swiss-address-client-layout-fixture" { } ''
             ${pkgs.python3}/bin/python3 -I ${./nix/tests/client-layout.py} ${./nix/packages/db2-client-layout.py}
             touch "$out"

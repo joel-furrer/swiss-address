@@ -39,6 +39,7 @@ let
   );
 in
 {
+  key = "swiss-address/modules/application";
   imports = [
     ./modules/odbc.nix
     (import ./modules/admin.nix { inherit self; })

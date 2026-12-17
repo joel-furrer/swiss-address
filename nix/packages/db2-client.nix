@@ -1,4 +1,4 @@
-# Explicit private qualification input. Kept outside the project's flake outputs.
+# Exposed only as a callPackage function. No unfree package in public enumeration.
 {
   lib,
   stdenv,

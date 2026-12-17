@@ -17,6 +17,7 @@ pkgs.testers.runNixOSTest {
     virtualisation = {
       vlans = lib.mkForce [ ];
       qemu.networkingOptions = lib.mkOverride 40 [ "-nic none" ];
+      cores = lib.mkDefault (if useKvm then 1 else 2);
       qemu.options = [ "-machine accel=${if useKvm then "kvm" else "tcg"}" ];
     };
     networking.useDHCP = false; # This disconnected guest has no network interface to configure.

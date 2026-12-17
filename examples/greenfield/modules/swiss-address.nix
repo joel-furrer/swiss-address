@@ -8,10 +8,10 @@
     provisioning.enable = true;
     provisioning.dataDirectory = "/database/data";
     migration.enable = true;
-    passwordFile = "/var/lib/postdata-private/reader";
-    settings = {
-      demo = true;
-      database = "POSTDATA";
+    settings.demo = true;
+    database = {
+      passwordFile = config.services.swiss-address-db2.credentials.readerPasswordFile;
+      name = "POSTDATA";
       dsn = "POSTDATA";
     };
   };

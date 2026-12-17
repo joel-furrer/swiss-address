@@ -53,12 +53,7 @@ let
   ) "network-online.target";
   addr = if lib.hasInfix ":" cfg.listenAddress then "[${cfg.listenAddress}]" else cfg.listenAddress;
   # Include the same fixed target in the container and in the local client.
-  ini = (pkgs.formats.ini { }).generate "postdata.ini" {
-    POSTDATA = {
-      Driver = "/opt/ibm/db2/V12.1/lib64/libdb2o.so";
-      Database = "POSTDATA";
-    };
-  };
+  ini = import ../db2/odbc.nix pkgs;
   state = "/var/lib/swiss-address-db2";
   run = "/run/swiss-address-db2";
   envFile = cfg.credentials.environmentFile;
