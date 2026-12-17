@@ -1,6 +1,6 @@
 # SwissAddress NixOS refactoring proposal
 
-Execution plan through Phase 7 implementation, 2026-12-17. Baseline `e5642c5966e5441cfa2c0b62615582be03f1af86`. Phases 0–6 have owner approval for the publicly verified scope. Phase 7 consolidates public outputs, deployment examples, consumer tests and VM profiles. Licensed qualification requires separate authorization and evidence. Each later phase has its own review boundary. [Progress and verification](nixos-refactoring-progress.md) · [Binding product requirements](../requirements.md)
+Execution plan through Phase 8 qualification, 2026-12-17. Baseline `e5642c5966e5441cfa2c0b62615582be03f1af86`. Phases 0–7 have owner approval for the publicly verified scope. Phase 7 consolidated public outputs, deployment examples, consumer tests and VM profiles. Licensed qualification requires separate authorization and evidence. Each later phase has its own review boundary. [Progress and verification](nixos-refactoring-progress.md) · [Binding product requirements](../requirements.md)
 
 ## Current architecture and evidence
 
@@ -220,7 +220,9 @@ The Phase 5 local checkpoint is e8de2be. Phase 6 tightens reader and administrat
 
 Against `99fefba` retain all named outputs, aliases and host options. The [interface inventory](../guide/platforms.md) covers both client acquisition paths, the optional overlay, admin switches in the existing application module, CLI, native reader, Docker profile and compatibility outputs. Keep host authority over image terms, runtime secrets, mounts, calendars, approved editions and network policy. No automatic license selection, schema changes or guest activation occur during public evaluation. [Decision](../adr/0004-nixos-deployment.md#consumer-interfaces-and-qualification) · [Phase 7 evidence](nixos-refactoring-progress.md#phase-7-implementation-and-acceptance)
 
-## Phase 8 private campaign pending approval
+## Phase 8 qualification in progress
+
+The owner approved Phase 7's public scope and authorized Phase 8 public work on 2026-12-17. [Native qualification](nixos-refactoring-progress.md#phase-8-native-qualification) tracks the independent checks and private gates. The conditional approval covers the verified Community image and isolated non-production targets. The standalone client still needs provenance and rights evidence. Keep the licensed campaign separate from public preparation. Include expired certificates where supported and conflicting catalog entries in the TLS controls. Defer image changes until the owner names an entitled transition.
 
 Follow the [authorization checklist](../guide/security-and-recovery.md#authorization-for-the-private-rehearsal) and [target-checked drills](../guide/database-administration.md#private-qualification) in order. Gate each step on its prerequisites. Keep a redacted record of the authorized targets, machine IDs, source revision, server/image build and digest, client provenance and hash, driver and profile, fixture hashes, grants, clocks, commands, timings, results and inconsistencies.
 

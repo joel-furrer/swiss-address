@@ -1,6 +1,6 @@
 # Project checkpoint
 
-Phase 7 is checkpointed locally on `refactor/idiomatic-nixos`. Implementation `1b577ad` was reviewed against `99fefba`. The candidate adds deployment examples, a private client package interface and explicit VM profiles. Real IBM qualification, the cause of intermittent Greenfield delays and independent-builder reproduction remain open. Phase 8 needs approval and named test targets. [Execution plan](docs/proposals/nixos-refactoring.md) · [Phase 7 evidence](docs/proposals/nixos-refactoring-progress.md#phase-7-implementation-and-acceptance) · [Operator authorization](docs/guide/security-and-recovery.md#authorization-for-the-private-rehearsal)
+Phase 8 remains open locally on `refactor/idiomatic-nixos` with reviewed fixes through `aa729f5` against `cd0415f`. The Community guests exercised real IMPORT, schema upgrade, TLS and POSTDR restore. The standalone client still needs independent provenance and modification rights. [Phase 8 evidence and next steps](docs/proposals/nixos-refactoring-progress.md#phase-8-native-qualification) · [Execution plan](docs/proposals/nixos-refactoring.md) · [Private authorization](docs/guide/security-and-recovery.md#authorization-for-the-private-rehearsal). Forgejo remains disabled.
 
 SwissAddress [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1) is the current software release at `26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec`. [Release verification](http://localhost:3000/joel/swiss-address/issues/69)
 

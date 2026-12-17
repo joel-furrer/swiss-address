@@ -1,6 +1,6 @@
 # ADR 0004 — Compose the NixOS reader, Db2 host and database operations independently
 
-**Status.** Phase 1 design approved, 2026-12-16. Phases 2–7 implement the public reader, independent local instance, administrative units, hardening and consumer interfaces. The transaction-scoped implementation requires separate Db2 qualification. IBM media, runtime support, TLS and recovery qualification have separate evidence gates. This decision extends ADRs 0001–0003 and preserves the Rocky deployment. [Public contract and qualification plan](../proposals/nixos-refactoring.md) · [Verification record](../proposals/nixos-refactoring-progress.md)
+**Status.** Phase 1 design approved, 2026-12-16. Phases 2–7 implement the public reader, independent local instance, administrative units, hardening and consumer interfaces. Phase 8 exercised the transaction guard with the Community server adapter. Native client qualification remains open. IBM media, runtime support, TLS and recovery qualification have separate evidence gates. This decision extends ADRs 0001–0003 and preserves the Rocky deployment. [Public contract and qualification plan](../proposals/nixos-refactoring.md) · [Verification record](../proposals/nixos-refactoring-progress.md)
 
 ## Deployment and ownership
 
@@ -27,6 +27,8 @@ Use standard NixOS tests with explicit `-kvm` targets for integration and two-vC
 ## Reader trust and service lifecycle
 
 The reader receives one runtime credential and the expected authorization ID. Generate only non-secret TOML and DSN configuration. Scope ODBC discovery, IBM profile, cache and diagnostics to the service. An explicit external directory delegates DSN contents and trust policy to its operator. Managed TLS requests chain and hostname verification. Require real driver evidence of rejection on failure before use. Keep the TLS connection to Db2 distinct from HTTPS on a reverse proxy.
+
+During Phase 8 a colliding local catalog entry took precedence over the TLS XML. The module now derives a [longer managed TLS DSN](../guide/db2-client.md#configure-the-reader) to keep the requested alias outside the catalog namespace. Preserve the configured database identity and external registrations. Require server-side protocol evidence.
 
 Use systemd LoadCredential or an explicitly provided systemd credential named db-password. Only the credential pathname reaches the process environment. The Rust configuration reads its contents at startup. For rotation, stage a new source with restrictive permissions, coordinate the account change with the DBA, atomically replace the source, restart the reader, then verify a fresh login, readiness, active digest and lookup. With overlapping credentials unavailable, use a window or a second reader identity with equivalent grants, verify it, switch traffic and retire the old identity. A daemon reload alone cannot refresh a running process's password or existing database sessions.
 
@@ -81,6 +83,8 @@ Record the current release, six hashes, digest and counts. Verify a backup and r
 Provide an explicit local offline backup oneshot. A timer requires an operator-selected window. Default to refusing active sessions and coordinating only explicitly listed local project services. Obtain a project maintenance lock shared with administrative jobs, refuse active writers and verify database identity, available space, storage ownership, backup target and permissions before stopping anything. Record the initial service states in a restrictive persistent operation receipt. An authorized window can drain named API clients. Remote consumers must be quiesced by their operator. Refuse unexpected sessions without forcing disconnections.
 
 Run the qualified Db2 offline backup as the instance owner into a new private location. Validate the image with db2ckbkp, timestamp, checksum and protected manifest. Mark success only after validation and service-state reconciliation. A failure or interruption leaves prior images intact. Release the lock and resume only units the backup stopped, including a recovery check on next boot using the receipt. Surface failure in unit status and the operator's configured monitoring. Never start a second instance on the same data.
+
+Local Db2 clients need search permission on the restore directory to open the catalog. Grant only traversal to chaddrr with a named POSIX ACL. The owner's restore check alone cannot prove reader access.
 
 Retain the last verified restore point and separately encrypted off-host copies under the operator's retention policy. Inventory expired candidates for explicit disposal. Restore is always a separate manual operation into an empty isolated database/instance with compatible server binaries and storage permissions. Verify ledger, nine counts, digest, nonempty search and positive/negative validation via an isolated reader. Confirm the source can still serve before recording the drill. Record elapsed recovery time, backup age and any data since the backup so the operator can assess the recovery window. Scheduling stays unqualified until this rehearsal succeeds for the new workflow. [Existing restore evidence](../qualification.md)
 
