@@ -39,6 +39,7 @@ let
   probe = pkgs.writeShellScript "swiss-address-worker-probe" ''
     set -eu
     test "$(id -u)" = 1000
+    test "$GC_FREE_SPACE_DIVISOR" = 40
     test ! -e /run/credentials
     test ! -e /run/secrets
     test ! -e /run/swiss-address-worker
