@@ -468,7 +468,9 @@ in
             docker exec -i "$cid" "$with_maintenance_lock" su - db2inst1 -c "bash -s -- check-restore $args" < ${physical}
             docker exec "$cid" "$with_maintenance_lock" mkdir -m 0700 /database/postdr
             docker exec "$cid" "$with_maintenance_lock" chown db2inst1:chaddrm /database/postdr
-            docker exec "$cid" "$with_maintenance_lock" chmod 0710 /database/postdr
+            # Local clients traverse this directory to open sqldbdir. Replace
+            # inherited access and default ACLs on this fresh reservation only.
+            docker exec "$cid" "$with_maintenance_lock" setfacl -k --set=u::rwx,u:chaddrr:--x,g::--x,m::--x,o::--- /database/postdr
             docker exec -i "$cid" "$with_maintenance_lock" su - db2inst1 -c "bash -s -- restore $args" < ${physical}
           ''
         );

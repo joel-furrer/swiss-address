@@ -74,6 +74,7 @@ let
     "backup"
     "restore-database"
   ];
+  restoreAcl = "-k --set=u::rwx,u:chaddrr:--x,g::--x,m::--x,o::---";
   noAdmin = c: lib.all (n: !(builtins.hasAttr n c.systemd.services)) units;
   rejected =
     opts:
@@ -123,6 +124,8 @@ assert lib.hasInfix "expected-sha256" local.systemd.services.swiss-address-impor
 assert local.systemd.services.swiss-address-backup.serviceConfig ? ExecStopPost;
 assert !(local.systemd.timers ? swiss-address-restore-database);
 assert local.systemd.services.swiss-address-restore-database.restartIfChanged == false;
+assert lib.hasInfix "setfacl ${restoreAcl} /database/postdr"
+  local.systemd.services.swiss-address-restore-database.script;
 assert lib.hasInfix "CHADDRT" maintenance.systemd.services.swiss-address-migrate.script;
 pkgs.runCommand "swiss-address-administration-checks" { } ''
   ${lib.concatMapStringsSep "\n" (
@@ -131,9 +134,16 @@ pkgs.runCommand "swiss-address-administration-checks" { } ''
   export PATH=${
     lib.makeBinPath [
       pkgs.util-linux
+      pkgs.acl
       pkgs.bash
     ]
   }:$PATH
+  # The build filesystem can lack ACL support. Model inherited writer entries
+  # with the real ACL parser and require both access and default entries to go.
+  mkdir postdr
+  setfacl --test -m u:24002:rwx,d:u:24002:rwx \
+    ${lib.replaceStrings [ "chaddrr" ] [ "24003" ] restoreAcl} postdr |
+    grep -Fx "postdr: u::rwx,u:24003:--x,g::--x,m::--x,o::---,*"
   ${pkgs.python3}/bin/python3 ${./admin-workflows.py} ${../admin} ${
     self.packages.${pkgs.stdenv.hostPlatform.system}.default
   }/bin/swiss-address ${../../research/discovery/fixtures/sorting.utf8} ${../../db/migrations} ${../../db/provision.sh} ${../db2/instance.sh}
