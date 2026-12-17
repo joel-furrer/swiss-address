@@ -43,7 +43,8 @@ trap 'db2 terminate >/dev/null' EXIT
 target=$(db2 -x "VALUES RTRIM(CURRENT SERVER)||':'||RTRIM(SESSION_USER)")
 [[ ${target//[[:space:]]/} == CHADDRT:CHADDRM ]]
 db2 +c 'SET CURRENT LOCK TIMEOUT 1' >/dev/null
-if output=$(db2 +c 'LOCK TABLE chaddr.schema_migration IN EXCLUSIVE MODE' 2>&1); then
+# Keep the connected shell as the CLP parent across the diagnostic redirection.
+if output=$(exec db2 +c 'LOCK TABLE chaddr.schema_migration IN EXCLUSIVE MODE' 2>&1); then
     db2 rollback >/dev/null
     exit 0
 fi

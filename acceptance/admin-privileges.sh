@@ -11,7 +11,8 @@ target=$(db2 -x "VALUES RTRIM(CURRENT SERVER)||':'||RTRIM(SESSION_USER)")
 [[ ${target//[[:space:]]/} == "CHADDRT:${role^^}" ]]
 denied() {
     local output
-    if output=$(db2 +c -x "$1" 2>&1); then echo "Unexpected database privilege for $role." >&2; exit 1; fi
+    # Keep the connected shell as the CLP parent across the diagnostic redirection.
+    if output=$(exec db2 +c -x "$1" 2>&1); then echo "Unexpected database privilege for $role." >&2; exit 1; fi
     [[ $output == *SQLSTATE=42501* ]] || { echo "Expected privilege denial for $role." >&2; exit 1; }
 }
 if [[ $role == chaddrr ]]; then
