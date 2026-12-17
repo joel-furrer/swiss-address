@@ -1,3 +1,5 @@
+export DOCKER_HOST=unix:///run/docker.sock
+unset DOCKER_CONTEXT
 case ${1:-} in
   chaddrm|chaddrw|chaddrr) account=$1; shift ;;
   *) exit 2 ;;
@@ -7,6 +9,11 @@ if [[ ${1:-} == swiss-address ]]; then
     # Keep the Nix adapter dependencies local to the Rust process. IBM CLP
     # children run under the image's own ELF interpreter and system libraries.
     set -- "$POSTDATA_LOADER" --library-path "$POSTDATA_LIBRARIES" /usr/local/bin/swiss-address "$@"
+fi
+# Managed administration keeps its nonblocking lock inside the container,
+# even when the host-side docker exec client exits.
+if [[ -n ${POSTDATA_CONTAINER_ID:-} && $account != chaddrr ]]; then
+    set -- "$POSTDATA_WITH_MAINTENANCE_LOCK" "$@"
 fi
 job_env=()
 if [[ $account == chaddrw && -n ${SWISS_ADDRESS_IMPORT_MARKER:-} ]]; then

@@ -214,6 +214,7 @@ pkgs.runCommand "swiss-address-odbc-tests"
   }
   ''
     export HOME=$TMPDIR ODBCSYSINI=${(env tls).ODBCSYSINI} ODBCINI=${(env tls).ODBCINI} ODBCINSTINI=odbcinst.ini
+    grep -Fx 'Trace=No' "$ODBCSYSINI/odbcinst.ini"
     odbcinst -q -d -n 'IBM Db2' > registration
     grep -Fx 'Driver=/opt/ibm/lib64/libdb2o.so' registration
     odbcinst -q -s | grep -Fx '[postal]'

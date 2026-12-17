@@ -39,6 +39,33 @@ case "$1" in
         timeout 120 bash -c 'until swiss-address health >/dev/null 2>&1; do sleep 1; done'
         [[ $(swiss-address edition) == "$first" ]]
         ;;
+    image-state)
+        # Observe the exact process image and database contents on each side of an approved upgrade.
+        expected=${SWISS_ADDRESS_EXPECTED_IMAGE:?supply the reviewed image with its registry digest}
+        [[ $expected =~ ^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$ ]]
+        export DOCKER_HOST=unix:///run/docker.sock
+        unset DOCKER_CONTEXT
+        cid=$(cat /run/swiss-address-db2/container-id)
+        [[ $cid =~ ^[a-f0-9]{64}$ ]]
+        image=$(timeout 10 docker image inspect --format '{{.Id}}' "$expected")
+        actual=$(timeout 10 docker inspect --format '{{.Name}} {{.Config.Hostname}} {{.Config.Image}} {{.Image}} {{.State.Health.Status}}' "$cid")
+        [[ $actual == "/postdata postdb2 $expected $image healthy" ]]
+        snapshot=$(timeout 120 docker exec -i "$cid" su - db2inst1 -c 'bash -se' <<'SQL' | sha256sum
+set -euo pipefail
+export LC_ALL=C
+unset DB2DBDFT DB2OPTIONS
+db2 connect to POSTDATA >/dev/null
+trap 'db2 terminate >/dev/null' EXIT
+target=$(db2 -x "VALUES RTRIM(CURRENT SERVER) || ':' || RTRIM(SESSION_USER)")
+[[ ${target//[[:space:]]/} == POSTDATA:DB2INST1 ]]
+db2 -x 'select version,sha256 from chaddr.schema_migration order by version'
+db2 -x 'select edition_id from chaddr.publication order by edition_id'
+db2 -x "select attempt_id,archive_sha256,state,coalesce(char(retired_at),'') from chaddr.attempt where state='PUBLISHED' order by attempt_id"
+for table in 00 01 02 03 04 05 06 07 08; do db2 -x "select count_big(*) from chaddr.v$table"; done
+SQL
+        )
+        printf '%s\n' "$snapshot"
+        ;;
     offline-backup)
         before=$(systemctl show -p ActiveState --value swiss-address.service)
         start backup

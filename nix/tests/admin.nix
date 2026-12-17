@@ -107,6 +107,18 @@ assert
     local.systemd.timers.swiss-address-backup.timerConfig.Persistent
     || local.systemd.timers.swiss-address-import.timerConfig.Persistent
   );
+assert lib.all (
+  n:
+  local.systemd.services.${n}.serviceConfig.LimitCORE == 0
+  && local.systemd.services.${n}.serviceConfig.NoNewPrivileges
+  && local.systemd.services.${n}.serviceConfig.RestrictAddressFamilies == [ "AF_UNIX" ]
+) units;
+assert
+  local.systemd.services.swiss-address-import.serviceConfig.ReadWritePaths
+  == [ "/srv/postdata/work" ];
+assert local.systemd.services.swiss-address-migrate.serviceConfig.ReadWritePaths == [ ];
+assert maintenance.systemd.services.swiss-address-migrate.serviceConfig.NoNewPrivileges;
+assert !writer.systemd.services.swiss-address-import.serviceConfig.NoNewPrivileges;
 assert lib.hasInfix "expected-sha256" local.systemd.services.swiss-address-import.script;
 assert local.systemd.services.swiss-address-backup.serviceConfig ? ExecStopPost;
 assert !(local.systemd.timers ? swiss-address-restore-database);
@@ -124,6 +136,6 @@ pkgs.runCommand "swiss-address-administration-checks" { } ''
   }:$PATH
   ${pkgs.python3}/bin/python3 ${./admin-workflows.py} ${../admin} ${
     self.packages.${pkgs.stdenv.hostPlatform.system}.default
-  }/bin/swiss-address ${../../research/discovery/fixtures/sorting.utf8} ${../../db/migrations} ${../../db/provision.sh}
+  }/bin/swiss-address ${../../research/discovery/fixtures/sorting.utf8} ${../../db/migrations} ${../../db/provision.sh} ${../db2/instance.sh}
   touch "$out"
 ''

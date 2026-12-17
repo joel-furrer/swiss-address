@@ -1,15 +1,19 @@
-{ pkgs, module }:
+{
+  pkgs,
+  module,
+  useKvm ? false,
+}:
 pkgs.testers.runNixOSTest {
   name = "swiss-address-remote-transport";
   globalTimeout = 600;
-  requiredFeatures.kvm = false;
+  requiredFeatures.kvm = useKvm;
   defaults = { lib, ... }: {
     networking.useDHCP = false;
     virtualisation = {
       vlans = lib.mkForce [ 1 ];
       # Keep the test driver's private VLAN. Omit the default user-mode uplink.
       qemu.networkingOptions = lib.mkOverride 40 [ ];
-      qemu.options = [ "-machine accel=tcg" ];
+      qemu.options = [ "-machine accel=${if useKvm then "kvm" else "tcg"}" ];
     };
   };
   nodes.api = {

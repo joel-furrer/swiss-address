@@ -29,8 +29,8 @@ in
     </configuration>
   '';
   systemd.tmpfiles.rules = [
-    "d ${instance}/cfgcache 0750 swiss-address swiss-address -"
-    "d ${instance}/db2dump 0750 swiss-address swiss-address -"
+    "d ${instance}/cfgcache 0700 swiss-address swiss-address -"
+    "d ${instance}/db2dump 0700 swiss-address swiss-address -"
   ];
   systemd.services.postdata-client-registry = {
     unitConfig.ConditionPathExists = "${instance}/db2systm";
@@ -38,6 +38,9 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      RuntimeDirectory = "postdata-client-registry";
+      RuntimeDirectoryMode = "0700";
+      LimitCORE = 0;
     };
     environment.LD_LIBRARY_PATH =
       "${ibm}/lib64:${ibm}/lib64/gskit:"
@@ -50,11 +53,12 @@ in
     script = ''
       set -eu
       reg() { ${pkgs.glibc}/lib/ld-linux-x86-64.so.2 ${ibm}/bin/db2greg_exe "$@"; }
-      reg -dump > /run/postdata-registry
-      if ! grep -Fq "S,DB2,12.1.5.0,${ibm}" /run/postdata-registry; then
+      # Keep the dump private and preserve vendor registry creation modes for readers.
+      (umask 077; reg -dump > "$RUNTIME_DIRECTORY/registry")
+      if ! grep -Fq "S,DB2,12.1.5.0,${ibm}" "$RUNTIME_DIRECTORY/registry"; then
         reg -addservrec service=DB2,version=12.1.5.0,installpath=${ibm}
       fi
-      if ! grep -Fq ",db2cli,${instance}," /run/postdata-registry; then
+      if ! grep -Fq ",db2cli,${instance}," "$RUNTIME_DIRECTORY/registry"; then
         reg -addinstrec service=DB2,version=12.1.5.0,instancename=db2cli,instancepath=${instance},installpath=${ibm},startatboot=0
       fi
     '';

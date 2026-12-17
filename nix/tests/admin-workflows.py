@@ -4,13 +4,16 @@ import hashlib
 import pwd
 import os
 import shutil
+import secrets
+import signal
+import time
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import zipfile
 
-scripts, cli, fixture, migrations, native_provision = map(Path, sys.argv[1:])
+scripts, cli, fixture, migrations, native_provision, instance = map(Path, sys.argv[1:])
 with tempfile.TemporaryDirectory() as temporary:
     root = Path(temporary)
     log = root / "calls"
@@ -33,7 +36,7 @@ esac
     env = dict(os.environ, STATE_DIRECTORY=temporary, CALLS=str(log), SCRIPTS=str(scripts),
                PATH=temporary + ":" + os.environ["PATH"], INVOCATION_ID="fixture",
                physical_script=str(scripts / "physical.sh"), minimum_free="512",
-               cid="fixture", resume_command=resume, stop_reader="yes")
+               cid="fixture", with_maintenance_lock="/fixture/flock", resume_command=resume, stop_reader="yes")
     receipt = root / "resume-reader"
     for failure, status in [("preflight", "active"), ("backup", "active"),
                             ("", "active"), ("", "inactive"), ("", "activating")]:
@@ -65,10 +68,14 @@ esac
     (root / "ready").write_text("fixture")
     cid = "a" * 64
     (root / "container-id").write_text(cid)
-    command("docker", """if [[ $1 == inspect ]]; then echo "$IDENTITY"; else [[ $* == "exec $cid test -f /run/postdata-identities-ready" ]]; fi""")
+    command("docker", """if [[ $1 == inspect ]]; then echo "$IDENTITY"; else [[ $* == "exec $cid test -f /run/postdata-identities-ready" || $* == "exec $cid /fixture/flock true" ]]; fi""")
     for state in ("healthy", "unhealthy"):
         result = subprocess.run(["bash", "-eu", check], env=dict(env, cid=cid, IDENTITY=f"{cid} /postdata postdb2 fixture {state}"))
         assert (result.returncode == 0) == (state == "healthy")
+    command("docker", """if [[ $1 == inspect ]]; then echo "$IDENTITY"; elif [[ $* == *flock* ]]; then exit 75; fi""")
+    blocked = subprocess.run(["bash", "-eu", check], env=dict(env, cid=cid, IDENTITY=f"{cid} /postdata postdb2 fixture healthy"),
+                             capture_output=True, text=True)
+    assert blocked.returncode and "reconcile its outcome" in blocked.stderr
     provision = root / "provision.sh"
     provision.write_text((scripts / "provision.sh").read_text().replace("/var/lib/postdata-private", str(root / "legacy")))
     # Run the actual admission checks and record which container commands are reached.
@@ -182,6 +189,12 @@ esac
     assert physical_result("check-restore", *args)[0] != 0
     (selected / "VERIFIED").touch()
     assert physical_result("check-restore", *args)[0] == 0
+    prior = {p.name: p.read_bytes() for p in selected.iterdir()}
+    assert physical_result("backup", "999999999999")[0] != 0
+    assert {p.name: p.read_bytes() for p in selected.iterdir()} == prior
+    manifest.chmod(0o644)
+    assert physical_result("check-restore", *args)[0] != 0
+    manifest.chmod(0o400)
     (data / "uncatalogued").touch()
     assert physical_result("check-restore", *args)[0] != 0
     (data / "uncatalogued").unlink()
@@ -232,3 +245,54 @@ esac
     assert "SELECT version, sha256 FROM chaddr.schema_migration@" in new
     assert "GRANT SELECT ON chaddr.reader_manifest TO USER chaddrr@" in new
     assert "GRANT SELECT ON chaddr.schema_migration" not in new
+
+    # Exercise the actual ExecStopPost path after cancellation with a failed engine.
+    runtime = root / "cancelled-instance"
+    runtime.mkdir(mode=0o700)
+    (runtime / "invocation").write_text("current")
+    (runtime / "container-id").write_text("a" * 64)
+    private = secrets.token_hex(32)
+    copies = [runtime / name for name in ("bootstrap.env", "reader")]
+    for copy in copies:
+        with open(copy, "x", opener=lambda path, flags: os.open(path, flags, 0o600)) as out:
+            out.write(private)
+    command("id", "echo 0")
+    command("docker", 'echo "$*" >> "$CALLS"; exit 1')
+    cleanup = ["bash", "-eu", "-c", 'dirs=("$run"); source "$1" cleanup', "db2-cleanup", instance]
+    log.write_text("")
+    for invocation in ("previous", "current"):
+        result = subprocess.run(cleanup, env=dict(env, run=str(runtime), INVOCATION_ID=invocation),
+                                capture_output=True, text=True)
+        assert (result.returncode == 0) == (invocation == "previous")
+        assert all(copy.exists() == (invocation == "previous") for copy in copies)
+        assert private not in result.stderr + result.stdout + log.read_text()
+    assert log.read_text().strip() == "container ls -q --no-trunc"
+    assert (runtime / "invocation").read_text() == "current"
+
+    # Signal just the owner CLI while its synthetic first RUNSTATS is blocked.
+    owner_home = root / "owner-home"
+    owner_home.mkdir(mode=0o700)
+    log.write_text("")
+    command("db2", """echo "$1" >> "$CALLS"
+case "$1" in
+    "values rtrim(current server)"*) echo CHADDRT:CHADDRM ;;
+    "RUNSTATS ON TABLE CHADDR.R00 "*) touch "$HOME/started"; sleep 60 & wait ;;
+esac
+""")
+    owner_env = dict(env, HOME=str(owner_home), SWISS_ADDRESS_ADMIN_DATABASE="CHADDRT")
+    with subprocess.Popen([cli, "refresh-stats", "CHADDRT"], env=owner_env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+        try:
+            deadline = time.monotonic() + 10
+            while not (owner_home / "started").exists():
+                assert time.monotonic() < deadline and process.poll() is None
+                time.sleep(0.04)
+            process.send_signal(signal.SIGTERM)
+            _, diagnostic = process.communicate(timeout=10)
+            assert process.returncode and "interrupted" in diagnostic
+        finally:
+            if process.poll() is None:
+                process.kill()
+    calls = log.read_text().splitlines()
+    assert calls[-1] == "terminate" and not any("CHADDR.R01" in row for row in calls)
+    assert subprocess.run(["flock", "-n", owner_home / ".stats-CHADDRT.lock", "true"]).returncode == 0

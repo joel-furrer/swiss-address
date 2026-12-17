@@ -1,14 +1,25 @@
-{ self, pkgs }:
+{
+  self,
+  pkgs,
+  useKvm ? false,
+}:
 let
   # Use an explicitly injected test profile image in this VM only. The public
   # module's manifest allowlist is exercised separately against the real digest.
   tag = "postdata-lifecycle-fixture:v1";
+  inherit
+    (import ../db2/admin-runtime.nix {
+      inherit pkgs;
+      product = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    })
+    withMaintenanceLock
+    ;
   fixture = pkgs.runCommand "db2-lifecycle-fixture-root" { } ''
     mkdir -p "$out"/{bin,etc,home/chaddrr,run,tmp,usr/local/sbin}
     echo 'chaddrr:x:24003:24003:fixture:/home/chaddrr:/bin/sh' > "$out/etc/passwd"
     echo 'chaddrr:x:24003:' > "$out/etc/group"
     cp ${pkgs.pkgsStatic.busybox}/bin/busybox "$out/bin/"
-    for cmd in sh grep test mkdir touch sleep; do ln -s busybox "$out/bin/$cmd"; done
+    for cmd in sh grep test mkdir touch sleep chown chmod; do ln -s busybox "$out/bin/$cmd"; done
     cat > "$out/bin/start" <<'SH'
     #!/bin/sh
     set -eu
@@ -16,6 +27,9 @@ let
     echo fixture >/database/config/db2inst1/sqllib/db2systm
     echo fixture >/database/config/db2inst1/sqllib/db2nodes.cfg
     test -s /run/postdata-reader && test -n "$DB2INST1_PASSWORD"
+    mkdir -p /run/postdata-maintenance
+    chown 24001:24002 /run/postdata-maintenance
+    chmod 0550 /run/postdata-maintenance
     touch /run/postdata-identities-ready
     trap 'exit 0' TERM
     /bin/sleep 86400 &
@@ -40,7 +54,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "swiss-address-db2-lifecycle";
   globalTimeout = 1100;
-  requiredFeatures.kvm = false;
+  requiredFeatures.kvm = useKvm;
   nodes.machine = { lib, ... }: {
     imports = [
       (import ../modules/db2.nix {
@@ -59,7 +73,7 @@ pkgs.testers.runNixOSTest {
     virtualisation = {
       vlans = lib.mkForce [ ];
       qemu.networkingOptions = lib.mkOverride 40 [ "-nic none" ];
-      qemu.options = [ "-machine accel=tcg" ];
+      qemu.options = [ "-machine accel=${if useKvm then "kvm" else "tcg"}" ];
       memorySize = 1536;
     };
     services.swiss-address-db2 = {
@@ -100,6 +114,11 @@ pkgs.testers.runNixOSTest {
       cat /proc/sys/kernel/random/uuid > instance
       { printf 'DB2INST1_PASSWORD='; cat instance; printf '%s\\n' LICENSE=accept DB2INSTANCE=db2inst1 DBNAME= TO_CREATE_SAMPLEDB=false REPODB=false PERSISTENT_HOME=true BLU=false UPDATEAVAIL=NO; } > db2.env
     """)
+    machine.succeed("chmod 0644 /var/lib/fixture-secrets/reader")
+    assert "insufficiently protected" in machine.fail("postdata-instance initialize 2>&1")
+    machine.succeed("chmod 0600 /var/lib/fixture-secrets/reader; cp -p /var/lib/fixture-secrets/db2.env /run/valid-bootstrap; echo DBNAME=unexpected >> /var/lib/fixture-secrets/db2.env")
+    assert "Invalid bootstrap environment" in machine.fail("postdata-instance initialize 2>&1")
+    machine.succeed("mv -T /run/valid-bootstrap /var/lib/fixture-secrets/db2.env")
     assert "Preload the exact" in machine.fail("postdata-instance initialize 2>&1")
     machine.succeed("test ! -e /var/lib/swiss-address-db2/pending; docker load -i ${archive}")
     machine.succeed("touch /srv/postdata/database/retain")
@@ -112,6 +131,17 @@ pkgs.testers.runNixOSTest {
     machine.succeed("touch /srv/postdata/database/data/sentinel; systemctl restart docker-postdata; test -e /srv/postdata/database/data/sentinel")
     machine.fail("postdata-instance initialize")
     machine.fail("flock -n /srv/postdata/database true")
+    # An older container lacks this directory. Admission must leave the missing path alone.
+    machine.succeed("docker exec postdata /bin/sh -ec '/bin/busybox mv /run/postdata-maintenance /run/saved-lock; if ${withMaintenanceLock} /bin/sh -c true; then exit 1; fi; test ! -e /run/postdata-maintenance; /bin/busybox mv /run/saved-lock /run/postdata-maintenance'")
+    # A live in-container worker still owns its lock after the exec client has left.
+    machine.succeed("docker exec --user 24002:24002 postdata ${withMaintenanceLock} /bin/sh -c true")
+    machine.fail("docker exec --user chaddrr postdata ${withMaintenanceLock} /bin/sh -c true")
+    machine.succeed("docker exec -d postdata ${withMaintenanceLock} /bin/sh -c 'touch /tmp/holding; i=0; while test ! -e /tmp/done && test $i -lt 90; do sleep 1; i=$((i+1)); done'")
+    machine.wait_until_succeeds("docker exec postdata test -e /tmp/holding", timeout=30)
+    machine.succeed("rc=0; docker exec postdata ${withMaintenanceLock} /bin/sh -c true || rc=$?; test $rc = 75")
+    machine.succeed("docker exec postdata touch /tmp/done")
+    machine.wait_until_succeeds("docker exec postdata ${withMaintenanceLock} /bin/sh -c true", timeout=30)
+    machine.succeed("test ! -e /run/swiss-address-db2/bootstrap.env")
     machine.succeed("postdata-role chaddrr swiss-address --version | grep -i swiss-address")
     machine.succeed("docker port postdata 50000/tcp | grep -Fx 127.0.0.1:50000")
     machine.succeed("""journalctl -b -u docker-postdata >/run/unit-log
@@ -125,6 +155,12 @@ pkgs.testers.runNixOSTest {
     machine.succeed("journalctl -b -u docker-postdata | grep -F 'incomplete persistent db2inst1 profile'")
     machine.succeed("rmdir /srv/postdata/database; mv /srv/postdata/saved /srv/postdata/database; touch /srv/postdata/database/unhealthy")
     machine.fail("systemctl start docker-postdata")
+    machine.succeed("""set -eu
+      test ! -e /run/swiss-address-db2/reader && test ! -e /run/swiss-address-db2/bootstrap.env
+      journalctl -b -u docker-postdata >/run/failed-unit-log || exit 1
+      rc=0
+      grep -Fa -f /var/lib/fixture-secrets/reader -f /var/lib/fixture-secrets/instance /run/failed-unit-log >/dev/null || rc=$?
+      test "$rc" = 1""")
     machine.succeed("rm /srv/postdata/database/unhealthy; test -e /srv/postdata/database/data/sentinel")
     machine.succeed("mv /var/lib/swiss-address-db2/ready /run/original-receipt; touch /var/lib/swiss-address-db2/pending")
     machine.fail("postdata-instance initialize")

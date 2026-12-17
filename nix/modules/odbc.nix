@@ -66,6 +66,7 @@ let
           };
         };
         "odbcinst.ini" = ini "swiss-address-odbcinst.ini" {
+          ODBC.Trace = "No";
           ${registration} = {
             Driver = driver;
             FileUsage = 1;

@@ -246,6 +246,7 @@ in
           "--health-timeout=${toString cfg.health.timeoutSec}s"
           "--health-start-period=${toString cfg.health.startPeriodSec}s"
           "--health-retries=${toString cfg.health.retries}"
+          "--ulimit=core=0:0"
           "--stop-timeout=110"
           "--cpus=${toString cfg.resources.cpus}"
           "--memory=${toString cfg.resources.memoryMiB}m"
@@ -259,6 +260,7 @@ in
     systemd.services.docker-postdata = {
       # Docker starts this unit. Require a live engine without requesting a
       # reciprocal activation during the daemon's restart backoff.
+      environment.DOCKER_HOST = "unix:///run/docker.sock";
       requisite = [ "docker.service" ];
       partOf = [ "docker.service" ];
       # Requeue the guarded start if Docker's first boot activation fails and
@@ -290,6 +292,8 @@ in
       preStop = lib.mkForce "${ctl} stop";
       postStop = lib.mkForce "${ctl} cleanup";
       serviceConfig = {
+        UnsetEnvironment = [ "DOCKER_CONTEXT" ];
+        LimitCORE = 0;
         ExecStartPre = lib.mkForce [ ];
         ExecStartPost = "${ctl} healthy";
         LoadCredential =

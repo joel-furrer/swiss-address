@@ -1,6 +1,6 @@
 # Executed by the explicit provisioning unit on the guarded Community host.
 die() { echo "$*" >&2; exit 1; }
-as_instance() { docker exec -i "$cid" su - db2inst1 -c "$1"; }
+as_instance() { docker exec -i "$cid" "$with_maintenance_lock" su - db2inst1 -c "$1"; }
 state=$STATE_DIRECTORY
 # Retain the old Greenfield receipt and lock as additional collision guards.
 if [[ -d /var/lib/postdata-private ]]; then

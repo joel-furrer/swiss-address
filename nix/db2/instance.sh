@@ -1,3 +1,5 @@
+export DOCKER_HOST=unix:///run/docker.sock
+unset DOCKER_CONTEXT
 # Fixed profile controller. All command inputs are generated from public options.
 umask 077
 die() { echo "$*" >&2; exit 1; }
@@ -179,9 +181,9 @@ case "${1:-}" in
             cmp -s "$state/pending" "$run/current" || die "Storage changed since authorization."
             case "$op" in initialize) empty_instance ;; adopt) layout >/dev/null ;; *) die "Invalid initialization request." ;; esac
         fi
+        printf '%s\n' "$INVOCATION_ID" > "$run/invocation"
         install -m 0600 "$CREDENTIALS_DIRECTORY/environment" "$run/bootstrap.env"
         install -m 0400 "$CREDENTIALS_DIRECTORY/reader" "$run/reader"
-        printf '%s\n' "$INVOCATION_ID" > "$run/invocation"
         ;;
     healthy)
         until [[ -s $run/container-id && -f $run/invocation && $(cat "$run/invocation") == "$INVOCATION_ID" ]]; do
@@ -197,6 +199,9 @@ case "${1:-}" in
             case "$health" in
                 healthy)
                     if probe exec "$id" test -f /run/postdata-identities-ready; then
+                        # Docker has consumed its environment and bound the reader inode.
+                        # Its administrators can still inspect the container environment.
+                        rm -f -- "$run/bootstrap.env"
                         layout > "$state/verified.new"
                         if [[ -e $state/ready ]]; then
                             cmp -s "$state/ready" "$state/verified.new" || die "Storage changed during startup."
@@ -214,6 +219,7 @@ case "${1:-}" in
         ;;
     stop|cleanup)
         if [[ -f $run/invocation && $(cat "$run/invocation") == "$INVOCATION_ID" ]]; then
+            if [[ $1 == cleanup ]]; then rm -f -- "$run/bootstrap.env" "$run/reader"; fi
             if [[ -s $run/container-id ]]; then
                 id=$(cat "$run/container-id")
                 [[ $id =~ ^[0-9a-f]{64}$ ]] || die "Invalid owned container ID."

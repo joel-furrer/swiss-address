@@ -106,6 +106,21 @@ in
         RuntimeDirectory = "swiss-address";
         StateDirectory = "swiss-address";
         WorkingDirectory = "/var/lib/swiss-address";
+        RuntimeDirectoryMode = "0700";
+        StateDirectoryMode = "0700";
+        LimitCORE = 0;
+        PrivateDevices = true;
+        ProtectClock = true;
+        ProtectKernelLogs = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        InaccessiblePaths = [
+          "-/run/docker.sock"
+          "-/run/podman/podman.sock"
+          "-/var/lib/postdata-private"
+          "-/var/lib/swiss-address-db2"
+        ];
         Restart = "on-failure";
         RestartSec = "3s";
         TimeoutStopSec = cfg.settings.request_seconds + 10;

@@ -28,7 +28,17 @@ pkgs.testers.runNixOSTest {
         ];
         serviceConfig.StandardOutput = "journal+console";
         script = ''
-          for _ in $(seq 1 30); do
+          for sample in $(seq 1 30); do
+            case "$sample" in
+              1|10|20|30)
+                echo "Docker startup sample $sample"
+                cat /proc/uptime /proc/pressure/{cpu,io,memory}
+                for counters in /sys/block/vd*/stat; do
+                  if test -r "$counters"; then echo "$counters"; cat "$counters"; fi
+                done
+                systemctl show docker.service -p ActiveState -p SubState -p NRestarts
+                ;;
+            esac
             for pid in $(pgrep -x containerd || true); do
               if test -r "/proc/$pid/stat"; then
                 echo "containerd sample PID $pid"
@@ -39,6 +49,8 @@ pkgs.testers.runNixOSTest {
           done
         '';
       };
+      # This fixture has no NIC. Waiting for a DHCP lease delayed Docker by 31–36 seconds.
+      networking.useDHCP = false;
       virtualisation = {
         vlans = lib.mkForce [ ];
         qemu.networkingOptions = lib.mkOverride 40 [ "-nic none" ];

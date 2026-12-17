@@ -9,10 +9,24 @@ let
     pkgs.libaio
   ];
   libraryPath = "${ibm}:${ibm}/gskit:${pkgs.lib.makeLibraryPath libraries}";
-  closure = pkgs.closureInfo { rootPaths = [ product ] ++ libraries; };
+  withMaintenanceLock = pkgs.writeShellScript "postdata-with-maintenance-lock" ''
+    lock=/run/postdata-maintenance
+    if [[ ! -d $lock || -L $lock || $(${pkgs.coreutils}/bin/stat -c '%u:%g:%a' "$lock") != 24001:24002:550 ]]; then
+      echo "Missing or incorrect maintenance directory. Verify the admitted container's identity hook in a maintenance window." >&2
+      exit 1
+    fi
+    exec ${pkgs.lib.getBin pkgs.util-linux}/bin/flock -n -E 75 -o "$lock/" "$@"
+  '';
+  closure = pkgs.closureInfo {
+    rootPaths = [
+      product
+      withMaintenanceLock
+    ]
+    ++ libraries;
+  };
 in
 {
-  inherit libraryPath;
+  inherit libraryPath withMaintenanceLock;
   # Absolute ELF interpreters, RUNPATHs and IBM dlopen dependencies retain their
   # original paths inside the container. Expose only this public closure.
   store = pkgs.runCommand "postdata-admin-store" { } ''
@@ -26,6 +40,7 @@ in
     inheritPath = false;
     runtimeInputs = [ pkgs.docker ];
     runtimeEnv = {
+      POSTDATA_WITH_MAINTENANCE_LOCK = withMaintenanceLock;
       POSTDATA_LOADER = pkgs.stdenv.cc.bintools.dynamicLinker;
       POSTDATA_LIBRARIES = libraryPath;
     };

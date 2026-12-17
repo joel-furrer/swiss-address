@@ -16,4 +16,6 @@ command -v sudo >/dev/null
 printf '%s\n' 'chaddrw ALL=(chaddrm) NOPASSWD: /usr/local/sbin/postdata-owner-statistics ""' > /etc/sudoers.d/postdata-statistics
 chmod 0440 /etc/sudoers.d/postdata-statistics
 visudo -cf /etc/sudoers.d/postdata-statistics
+# Only the schema owner, writer group and instance administrator run managed maintenance.
+install -d -m 0550 -o chaddrm -g chaddrw /run/postdata-maintenance
 touch /run/postdata-identities-ready

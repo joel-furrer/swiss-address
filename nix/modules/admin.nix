@@ -41,7 +41,7 @@ let
   calendar = opt (types.nullOr (types.addCheck types.singleLineStr (s: s != ""))) null;
   db = cfg.database.name;
   product = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  role = (import ../db2/admin-runtime.nix { inherit product pkgs; }).role;
+  inherit (import ../db2/admin-runtime.nix { inherit product pkgs; }) role withMaintenanceLock;
   clp = lib.defaultTo importer.clpDirectory admin.clpDirectory;
   instance = lib.defaultTo importer.instance admin.instance;
   odbc = lib.defaultTo cfg.odbc.directory admin.odbcDirectory;
@@ -63,6 +63,7 @@ let
   };
   # Use the profile's admitted ID, never a name newly attached by another invocation.
   checkContainer = ''
+    with_maintenance_lock=${withMaintenanceLock}
     profile_image=${escapeShellArg (server.image or "")}
     ${builtins.readFile ../admin/check-container.sh}
   '';
@@ -72,15 +73,19 @@ let
     after = lib.optional container "docker-postdata.service";
     requisite = lib.optional container "docker-postdata.service";
     path = libs;
-    environment = lib.optionalAttrs (!container) (
-      {
-        SWISS_ADDRESS_ADMIN_DATABASE = db;
-        DB2CODEPAGE = "1208";
-        ODBCSYSINI = odbc;
-        ODBCINI = "${odbc}/odbc.ini";
-      }
-      // lib.optionalAttrs (instance != null) { DB2INSTANCE = instance; }
-    );
+    environment =
+      if container then
+        { DOCKER_HOST = "unix:///run/docker.sock"; }
+      else
+        (
+          {
+            SWISS_ADDRESS_ADMIN_DATABASE = db;
+            DB2CODEPAGE = "1208";
+            ODBCSYSINI = odbc;
+            ODBCINI = "${odbc}/odbc.ini";
+          }
+          // lib.optionalAttrs (instance != null) { DB2INSTANCE = instance; }
+        );
     script = ''
       set -euo pipefail
       exec 9<${lock}
@@ -96,9 +101,35 @@ let
       User = if container then "root" else user;
       SupplementaryGroups = [ "swiss-address-maintenance" ];
       UMask = "0077";
+      LimitCORE = 0;
       Restart = "no";
       TimeoutStartSec = "4h";
       TimeoutStopSec = "60s";
+    }
+    // lib.optionalAttrs (container || user != "chaddrw") {
+      ProtectKernelLogs = true;
+      ProtectKernelTunables = true;
+      ProtectKernelModules = true;
+      ProtectControlGroups = true;
+      RestrictRealtime = true;
+    }
+    // lib.optionalAttrs container {
+      UnsetEnvironment = [ "DOCKER_CONTEXT" ];
+      # Filesystem controls apply to the host client, not to Docker's daemon.
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = "read-only";
+      PrivateDevices = true;
+      PrivateTmp = true;
+      RestrictAddressFamilies = [ "AF_UNIX" ];
+      ReadWritePaths = lib.optional (name == "import") (
+        server.storage.workDirectory or "/srv/postdata/work"
+      );
+    }
+    // lib.optionalAttrs (!container && user != "root") {
+      ProtectSystem = "full";
+      # The native writer delegates fixed-target RUNSTATS through sudo.
+      NoNewPrivileges = user != "chaddrw";
     };
   };
   runAs =
@@ -422,6 +453,10 @@ in
           # Do not start this recovery helper as a side effect of a configuration switch.
           restartIfChanged = false;
           serviceConfig = {
+            LimitCORE = 0;
+            NoNewPrivileges = true;
+            ProtectSystem = "strict";
+            ReadWritePaths = [ "/var/lib/swiss-address-backup" ];
             Type = "oneshot";
             ExecStart = "${resume}/bin/swiss-address-resume-reader --boot";
             TimeoutStartSec = 120;
@@ -430,11 +465,11 @@ in
         swiss-address-restore-database = lib.mkIf recovery.enable (
           operation "isolated restore" "root" ''
             args=${escapeShellArg "${lib.defaultTo "" recovery.backupSet} ${lib.defaultTo "" recovery.timestamp}"}
-            docker exec -i "$cid" su - db2inst1 -c "bash -s -- check-restore $args" < ${physical}
-            docker exec "$cid" mkdir -m 0700 /database/postdr
-            docker exec "$cid" chown db2inst1:chaddrm /database/postdr
-            docker exec "$cid" chmod 0710 /database/postdr
-            docker exec -i "$cid" su - db2inst1 -c "bash -s -- restore $args" < ${physical}
+            docker exec -i "$cid" "$with_maintenance_lock" su - db2inst1 -c "bash -s -- check-restore $args" < ${physical}
+            docker exec "$cid" "$with_maintenance_lock" mkdir -m 0700 /database/postdr
+            docker exec "$cid" "$with_maintenance_lock" chown db2inst1:chaddrm /database/postdr
+            docker exec "$cid" "$with_maintenance_lock" chmod 0710 /database/postdr
+            docker exec -i "$cid" "$with_maintenance_lock" su - db2inst1 -c "bash -s -- restore $args" < ${physical}
           ''
         );
       };
