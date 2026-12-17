@@ -10,6 +10,11 @@ in
     group = "db2cli";
     home = "/var/lib/db2cli";
   };
+  environment.etc."swiss-address/odbc.ini".text = ''
+    [POSTDATA]
+    Driver=/opt/ibm/db2/V12.1/lib64/libdb2o.so
+    Database=POSTDATA
+  '';
   environment.etc."swiss-address/db2cli.ini".text = ''
     [POSTDATA]
     Database=POSTDATA
@@ -61,10 +66,8 @@ in
     ];
     requires = [ "postdata-client-registry.service" ];
     after = [
-      "docker-postdata.service"
       "postdata-client-registry.service"
     ];
-    wants = [ "docker-postdata.service" ];
     environment = {
       DB2INSTANCE = "db2cli";
       DB2CLIINIPATH = "/etc/swiss-address";

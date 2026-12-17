@@ -8,14 +8,41 @@
 let
   cfg = config.services.swiss-address;
   inherit (lib) mkOption types;
+  bindIP = (import ./modules/ip-address.nix lib) (
+    builtins.head (lib.splitString "%" cfg.listen.address)
+  );
+  waitForNetwork =
+    !(
+      lib.hasPrefix "127." bindIP
+      || builtins.elem bindIP [
+        "0.0.0.0"
+        "0:0:0:0:0:0:0:0"
+        "0:0:0:0:0:0:0:1"
+      ]
+    );
   setting =
     type: default: description:
     mkOption { inherit type default description; };
   file = (pkgs.formats.toml { }).generate "swiss-address.toml" (
-    lib.filterAttrs (_: v: v != null) cfg.settings
+    lib.filterAttrs (_: v: v != null) (
+      removeAttrs cfg.settings [
+        "database"
+        "reader"
+        "dsn"
+      ]
+      // {
+        database = cfg.database.name;
+        reader = cfg.database.user;
+        dsn = cfg.database.dsn;
+      }
+    )
   );
 in
 {
+  imports = [
+    ./modules/odbc.nix
+    ./modules/listen.nix
+  ];
   options.services.swiss-address = {
     enable = lib.mkEnableOption "the SwissAddress read-only HTTP API";
     package = mkOption {
@@ -28,22 +55,10 @@ in
       description = "SwissAddress distribution used by the service.";
     };
     settings = {
-      listen =
-        setting types.str "127.0.0.1:8786"
-          "IP socket address. Enclose IPv6 addresses in brackets.";
       demo = setting types.bool false "Serve the same-origin demonstration client.";
       historical_reads =
         setting types.bool false
           "Allow requests explicitly pinned to a retained historical edition.";
-      database =
-        setting (types.strMatching "[A-Z][A-Z0-9_]{0,7}") "CHADDR"
-          "Expected Db2 CURRENT SERVER.";
-      dsn = setting (types.nullOr (
-        types.strMatching "[A-Za-z0-9._-]{1,32}"
-      )) null "unixODBC data source name. Defaults to the database name.";
-      reader =
-        setting (types.strMatching "[A-Z][A-Z0-9_]{0,127}") "CHADDRR"
-          "Expected read-only Db2 authorization ID.";
       login_seconds = setting (types.ints.between 1 120) 5 "Db2 reader login deadline in seconds.";
       query_seconds = setting (types.ints.between 1 120) 12 "Db2 reader statement timeout in seconds.";
       workers = setting (types.ints.between 1 64) 8 "Maximum concurrent database requests.";
@@ -63,15 +78,6 @@ in
         setting (types.nullOr types.str) null
           "Absolute operator-managed executable for the restricted table-owner statistics refresh.";
     };
-    passwordFile = mkOption {
-      type = types.nullOr (types.strMatching "/.*");
-      default = null;
-      example = "/run/secrets/swiss-address-reader";
-      description = "Absolute runtime file containing the reader password. Use a string path outside the Nix store.";
-    };
-    odbcDirectory =
-      setting types.str "/etc/swiss-address"
-        "Directory containing odbc.ini and any odbcinst.ini registrations.";
   };
   config = lib.mkIf (cfg.enable || cfg.importer.enable) {
     assertions = [
@@ -90,10 +96,6 @@ in
           );
         message = "SwissAddress import requires a runtime archive, CLP directory, instance and statistics helper.";
       }
-      {
-        assertion = cfg.passwordFile == null || !(lib.hasPrefix builtins.storeDir cfg.passwordFile);
-        message = "SwissAddress passwordFile must identify a runtime file outside the Nix store.";
-      }
     ];
     users.groups.swiss-address = lib.mkIf cfg.enable { };
     users.users.swiss-address = lib.mkIf cfg.enable {
@@ -104,17 +106,17 @@ in
       description = "Import the configured SwissAddress sorting archive";
       after = [ "network.target" ];
       environment = {
-        SWISS_ADDRESS_ADMIN_DATABASE = cfg.settings.database;
+        SWISS_ADDRESS_ADMIN_DATABASE = cfg.database.name;
         SWISS_ADDRESS_STATS_HELPER = cfg.importer.statisticsHelper;
         DB2INSTANCE = cfg.importer.instance;
-        ODBCSYSINI = cfg.odbcDirectory;
-        ODBCINI = "${cfg.odbcDirectory}/odbc.ini";
+        ODBCSYSINI = cfg.odbc.directory;
+        ODBCINI = "${cfg.odbc.directory}/odbc.ini";
       };
       # Local authentication and the externally administered writer account are
       # prerequisites. No reader credential is copied into this separate unit.
       script = ''
         export PATH=${lib.escapeShellArg cfg.importer.clpDirectory}:"$PATH"
-        exec ${cfg.package}/bin/swiss-address import ${lib.escapeShellArg cfg.settings.database} \
+        exec ${cfg.package}/bin/swiss-address import ${lib.escapeShellArg cfg.database.name} \
           --archive ${lib.escapeShellArg cfg.importer.archive} --work-parent "$STATE_DIRECTORY"
       '';
       serviceConfig = {
@@ -131,13 +133,17 @@ in
     systemd.services.swiss-address = lib.mkIf cfg.enable {
       description = "SwissAddress postal address API";
       wantedBy = [ "multi-user.target" ];
-      after = [ "network.target" ];
-      environment = {
-        ODBCSYSINI = cfg.odbcDirectory;
-        ODBCINI = "${cfg.odbcDirectory}/odbc.ini";
-        DB2CODEPAGE = "1208";
-      };
+      # Binding a site-specific address can require the host's network readiness provider.
+      wants = lib.optional waitForNetwork "network-online.target";
+      after = [ "network.target" ] ++ lib.optional waitForNetwork "network-online.target";
+      startLimitIntervalSec = 60;
+      startLimitBurst = 5;
+      environment.DB2CODEPAGE = "1208";
       serviceConfig = {
+        Type = "exec";
+        TimeoutStartSec = "30s";
+        LogRateLimitIntervalSec = "30s";
+        LogRateLimitBurst = 60;
         ExecStart = "${cfg.package}/bin/swiss-address serve --config ${file}";
         User = "swiss-address";
         Group = "swiss-address";
@@ -161,10 +167,6 @@ in
           "AF_INET6"
           "AF_UNIX"
         ];
-      }
-      // lib.optionalAttrs (cfg.passwordFile != null) {
-        LoadCredential = "db-password:${cfg.passwordFile}";
-        Environment = "SWISS_ADDRESS_PASSWORD_FILE=%d/db-password";
       };
     };
   };

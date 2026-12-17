@@ -1,4 +1,9 @@
-{ inputs, pkgs, ... }:
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
 let
   product = inputs.swiss-address.packages.${pkgs.stdenv.hostPlatform.system}.default;
   command =
@@ -8,12 +13,13 @@ let
       inherit runtimeInputs;
       inheritPath = false;
       runtimeEnv = pkgs.lib.optionalAttrs (name == "prepare-client") {
-        POSTDATA_IMAGE = import ../image.nix;
+        POSTDATA_IMAGE = config.services.swiss-address-db2.image;
       };
       text = builtins.readFile (../ops + "/${name}.sh");
     };
 in
 {
+  imports = [ inputs.swiss-address.nixosModules.db2 ];
   environment.systemPackages = with pkgs; [
     (command "initialize-secrets" [
       coreutils
@@ -30,14 +36,6 @@ in
       docker
       gnugrep
       util-linux
-      product
-    ])
-    (command "role" [
-      coreutils
-      docker
-      gnused
-      patchelf
-      systemd
       product
     ])
   ];

@@ -55,6 +55,8 @@ nav:
           - Standalone NixOS with Db2: examples/greenfield/README.md
     - Configuration:
           - Service, database and environment: docs/product.md
+          - Db2 client and managed ODBC: docs/guide/db2-client.md
+          - Local Db2 server: docs/guide/db2-server.md
           - NixOS options: reference/options.md
     - Deployment examples:
           - Host configurations: docs/guide/examples.md

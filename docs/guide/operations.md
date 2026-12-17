@@ -124,7 +124,7 @@ On the standalone guest, enter root Bash after restoring the backup into **POSTD
     </configuration>
     XML
     chmod 0644 "$cfg"/{odbc.ini,db2cli.ini,db2dsdriver.cfg}
-    libs=$(systemctl show swiss-address -p Environment --value | tr ' ' '\n' | sed -n 's/^LD_LIBRARY_PATH=//p')
+    libs=$(cat /etc/postdata-tools/client-libraries)
     test -n "$libs"
     systemd-run --unit=swiss-address-restore --collect \
         -p User=swiss-address -p Group=swiss-address -p NoNewPrivileges=yes \

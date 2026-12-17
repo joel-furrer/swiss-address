@@ -44,6 +44,7 @@
     in
     {
       nixosModules.default = self.nixosModules.swiss-address;
+      nixosModules.db2 = import ./nix/modules/db2.nix { inherit self; };
       nixosModules.swiss-address = import ./nix/module.nix { inherit self; };
       overlays.default = final: _: {
         swiss-address = import ./nix/product.nix { pkgs = final; };
@@ -65,6 +66,11 @@
           withDemo = false;
         };
         greenfield-test = import ./nix/greenfield-test.nix { inherit pkgs self; };
+        db2-lifecycle-test = import ./nix/tests/db2-lifecycle.nix { inherit self pkgs; };
+        remote-transport-test = import ./nix/tests/remote-transport.nix {
+          inherit pkgs;
+          module = self.nixosModules.default;
+        };
         module-test = import ./nix/module-test.nix {
           inherit pkgs;
           module = self.nixosModules.default;
@@ -90,6 +96,21 @@
       checks.${system} = {
         inherit manual;
         examples = import ./nix/example-check.nix { inherit pkgs self; };
+        db2-module = import ./nix/tests/db2-module.nix { inherit pkgs self; };
+        listen = import ./nix/tests/listen.nix { inherit pkgs; };
+        odbc = import ./nix/tests/odbc.nix { inherit pkgs self; };
+        odbc-transport = pkgs.runCommand "swiss-address-odbc-transport" { } ''
+          ${pkgs.python3}/bin/python3 ${./acceptance/odbc_transport.py} \
+            ${self.packages.${system}.swiss-address-headless}/bin/swiss-address \
+            ${pkgs.psqlodbc}/${pkgs.psqlodbc.driver}
+          touch "$out"
+        '';
+        greenfield-image-list = pkgs.runCommand "swiss-address-image-list-regression" { } ''
+          bash ${./nix/tests/empty-image-list.sh} true
+          if bash ${./nix/tests/empty-image-list.sh} false; then exit 1; fi
+          if bash ${./nix/tests/empty-image-list.sh} echo; then exit 1; fi
+          touch "$out"
+        '';
         workspace = product;
         documentation = pkgs.runCommand "swiss-address-documentation" { } ''
           ${

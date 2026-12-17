@@ -2,6 +2,7 @@
 /data/
 Post_Adressdaten*.zip
 Post_Adressdaten*.csv
+v12.1.5_linuxx64_client.tar.gz
 /docs/upstream/*.pdf
 
 # Rust build artifacts

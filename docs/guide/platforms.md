@@ -11,6 +11,7 @@ Inspect release outputs in workstation Bash with `nix flake show github:joel-fur
 | `repository-check`, `repository-hooks` | Contributor checks and Git hooks |
 | `apps.x86_64-linux.default`, `verify-api` | CLI launcher and OpenAPI verifier |
 | `nixosModules.default`, `nixosModules.swiss-address` | Read-only server and optional manually started importer |
+| `nixosModules.db2` (candidate) | Independent, explicitly initialized non-production Db2 Community profile |
 | `overlays.default` | Adds the package to the host's Nix package set |
 | `devShells.x86_64-linux.default`, `formatter.x86_64-linux`, `checks.x86_64-linux` | Locked development, formatting and CI |
 

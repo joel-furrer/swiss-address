@@ -54,24 +54,37 @@ From guest root Bash, run `findmnt -t vboxsf,9p,virtiofs` and `grep -w vboxsf /p
 
 Inspect `nproc`, `free -h`, `swapon --show`, `df -h /` and `ip -br address` on the guest. The qualified guest has four vCPUs, 8192 MiB RAM and an 80 GiB virtual disk. The Db2 12.1.5 Community certificate reports four cores and 8 GB. Check the VM allocation and applicable terms. The container also has four CPUs and 6 GiB. Its privileged mode and Docker socket grant guest-level administrative access. Reserve both for this dedicated deployment. [IBM edition limits](https://www.ibm.com/docs/en/db2/12.1.x?topic=editions-functionality-in-db2-product) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
 
-In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example from the release tag. This procedure assumes a clean host with an existing configuration.nix and no host flake. The archive URL uses the release commit and Nix verifies its unpacked content hash, so the copy step also works when anonymous GitHub API requests are rate-limited. Its lockfile pins the 0.2.1 package source at `f51abd0f90e4f7c230fe2944ffa94b28b077bcd5`, a commit included in that release. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
+For the published v0.2.1 workflow, obtain its verified source and follow the guide inside that release. This command prints the immutable directory:
 
 ```bash
-set -euo pipefail
-cd /etc/nixos
-backup=$(mktemp -d /root/nixos-before-postdata.XXXXXXXX)
-test -f configuration.nix
-for file in flake.nix flake.lock image.nix modules ops; do
-    test ! -e "$file"
-done
-cp -a /etc/nixos "$backup/"
-source=$(nix --extra-experimental-features 'nix-command flakes' eval --raw --expr '
+nix --extra-experimental-features 'nix-command flakes' eval --raw --expr '
     builtins.fetchTarball {
         url = "https://codeload.github.com/joel-furrer/swiss-address/tar.gz/26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec";
         sha256 = "sha256-JkSSU/2qTegopb6zjM2UhMG7SZzNo1z8NofWsgmIm+s=";
-    }')
-cp -R --no-preserve=mode "$source/examples/greenfield/"{flake.nix,flake.lock,image.nix,modules,ops} .
+    }'
 ```
+
+To use the candidate, obtain the reviewed Git checkout on the guest. The template imports server, administration and client modules from that input. Copy only the host flake and host-specific policy. In root Bash on a fresh guest, set `source` to the absolute checkout path, then run:
+
+```bash
+set -euo pipefail
+test -f "$source/nix/modules/db2.nix"
+cd /etc/nixos
+test -f configuration.nix
+for path in flake.nix flake.lock modules; do
+    if [[ -e "$path" || -L "$path" ]]; then
+        printf 'Existing %s requires reconciliation before installation.\n' "$path" >&2
+        exit 1
+    fi
+done
+backup=$(mktemp -d /root/nixos-before-postdata.XXXXXXXX)
+cp -a /etc/nixos "$backup/"
+install -m0644 "$source/examples/greenfield/flake.nix" .
+mkdir modules
+cp "$source/examples/greenfield/modules/"{foundation,web-private,web-proxy}.nix modules/
+```
+
+Replace the template's relative swiss-address input URL with the reviewed revision that includes the public db2 module. For an unpublished checkout use `git+file:///absolute/path/to/swiss-address` on this guest and keep the checkout available. Pin the reviewed commit for a repeatable deployment. Run `nix flake lock` in /etc/nixos. After reviewing the image terms, explicitly set `services.swiss-address-db2.acceptLicense = true;` in the host configuration. The example enables the instance only on its postdata host. The module's default requires the operator to make this decision. [Server administration and adoption](../../docs/guide/db2-server.md)
 
 Keep the guest's hardware, boot, user and network settings in its original configuration. For a non-root administrator, first verify a second key-based SSH session and run `sudo -i` to enter guest root Bash. Confirm `id -u` prints 0. Inspect `ip -br address` and `ip route` to identify the management interface. If the base host already defines SSH or firewall settings, reconcile overlapping values before switching. Match the SSH firewall interface in `modules/foundation.nix` to the trusted adapter before switching. The base listener is loopback. To enable direct access or Nginx, select the corresponding host module now. [Web access modes](web-access.md)
 
@@ -83,17 +96,19 @@ jq -r '.nodes["swiss-address"].locked.rev' /etc/nixos/flake.lock
 swiss-address --version
 ```
 
-The system generation installs four `postdata-*` administrative commands with their runtime dependencies. Tmpfiles creates the private directory, database, backup, incoming and work directories with the required ownership. Units check for their runtime prerequisite files. A fresh rebuild can finish before credentials or the client exist. The optional `postdata-bootstrap` output remains available for an engine-and-tools-only installation.
+The system generation installs the operator commands and creates protected controller state. A fresh generation waits for explicit instance initialization. The bootstrap output remains available for engine and client preparation. On that output, explicitly preload the documented image digest with Docker before running postdata-prepare-client.
 
 ## Initialize the server, client and empty database
 
-Run as **guest root**. Execute the license acceptance command only after reviewing and accepting IBM's terms for this guest. It creates random instance and reader credentials in root-only storage. The next command obtains the digest in [image.nix](image.nix) from IBM if missing and creates the client profile using IBM's own utility. The OCI service reuses that image from guest Docker storage. IBM binaries and passwords stay out of the Nix store.
+Run in guest root Bash after reviewing IBM's terms. Preload reaches the registry explicitly. Client preparation and ordinary server boots use the local image. Check `findmnt` against storage.mountPoints before preparing directories. On an **existing installation**, follow the checked adoption procedure in the server guide before starting the new unit.
 
 ```bash
 postdata-initialize-secrets --accept-ibm-license
+postdata-instance preload
+postdata-instance prepare-storage
 postdata-prepare-client
-systemctl start docker-postdata postdata-client-registry swiss-address
-timeout 10m bash -c 'until [[ $(docker inspect -f "{{.State.Health.Status}}" postdata) == healthy ]] && docker exec postdata id chaddrw >/dev/null; do sleep 5; done'
+postdata-instance initialize
+systemctl start postdata-client-registry swiss-address
 docker exec postdata su - db2inst1 -c 'db2level; db2licm -l; db2pd -osinfo'
 postdata-provision
 postdata-role chaddrm swiss-address migrate POSTDATA
@@ -240,7 +255,7 @@ swiss-address edition
 
 Compare the digest and migration ledger with the recorded source, then run a known search and validation. Keep the rehearsal result and backup before deciding whether to upgrade the serving host.
 
-**Database server.** The image digest, client adapter, registry version, license, and mounted data format must be compatible. Follow IBM's supported upgrade path for the chosen fix pack. Review the digest in `image.nix`, both client modules/scripts and the identity hook. Restore a verified backup into an isolated qualified instance and test the matched client, migrations and active edition before scheduling cutover. Client preparation deliberately stops on an incompatible existing install. Retain the earlier runtime and a recoverable database backup. A Nix generation rollback changes software only.
+**Database server.** The image digest, client adapter, registry version, license, and mounted data format must be compatible. Follow IBM's supported upgrade path for the chosen fix pack. Review the digest in the pinned server profile, both client modules/scripts and the identity hook. Restore a verified backup into an isolated qualified instance and test the matched client, migrations and active edition before scheduling cutover. Client preparation deliberately stops on an incompatible existing install. Retain the earlier runtime and a recoverable database backup. A Nix generation rollback changes software only.
 
 ## Back up, recover and uninstall
 

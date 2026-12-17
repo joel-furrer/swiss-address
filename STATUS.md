@@ -1,5 +1,7 @@
 # Project checkpoint
 
+The NixOS refactoring is in Phase 4 review on `refactor/idiomatic-nixos` at baseline `e5642c5`. The owner tracks this work locally. Private IBM and schema qualification remain open. The next approval boundary is Phase 5. [Execution plan](docs/proposals/nixos-refactoring.md) · [Acceptance and verification record](docs/proposals/nixos-refactoring-progress.md)
+
 SwissAddress [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1) is the current software release at `26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec`. [Release verification](http://localhost:3000/joel/swiss-address/issues/69)
 
 [Work package #71](http://localhost:3000/joel/swiss-address/issues/71), milestone **Public operator documentation and independent qualification**, delivers the [public manual](https://joel-furrer.github.io/swiss-address/) and [independent qualification report](docs/qualification.md). The operator used published documentation at `32cc84f6869ff6fcfb4de4ba8921b92a5e0eaad0`. Branch `docs/71-verification` records the evidence.

@@ -30,7 +30,7 @@ check: lint
     nix flake check --no-update-lock-file
 
 # Run the checks and audit all commits reachable from HEAD.
-ci: check
+ci: check consumer
     repository-check history
 
 # Measure the application with LLVM tools matched to the pinned Rust compiler.
@@ -44,3 +44,13 @@ coverage:
         cargo llvm-cov --workspace --locked --all-targets --lcov --output-path "$1"
         cargo llvm-cov report --summary-only
         python3 "$SWISS_COVERAGE_SCRIPT" < "$1"' _ "$out"
+
+# Evaluate a separate flake with the working tree as its sole application input.
+consumer:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for host in interface database combined; do
+        nix eval --offline --no-write-lock-file --override-input swiss-address "$PWD" \
+            --raw "path:./nix/tests/consumer#checks.x86_64-linux.$host.drvPath"
+        echo
+    done

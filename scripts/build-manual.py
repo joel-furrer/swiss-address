@@ -111,9 +111,9 @@ def build(root, options, site, work):
             dst.write_text(command_reference((root / "docs/cli.md").read_text()))
             continue
         if dest == "reference/options.md":
-            lines = ["# NixOS module options", "Options under `services.swiss-address` in the released module. Enabling the demo selects the full package.", "| Option | Type | Default | Purpose |", "| --- | --- | --- | --- |"]
+            lines = ["# NixOS module options", "Options from the application and optional database modules in this checkout.", "| Option | Type | Default | Purpose |", "| --- | --- | --- | --- |"]
             for opt in sorted(json.loads(options.read_text()), key=lambda o: o["name"]):
-                name = opt["name"].removeprefix("services.swiss-address.")
+                name = opt["name"]
                 lines.append(f'| `{name}` | {opt["type"]} | `{json.dumps(opt["default"])}` | {opt["description"]} |')
             dst.write_text("\n\n".join(lines[:2]) + "\n\n" + "\n".join(lines[2:]) + "\n")
             continue

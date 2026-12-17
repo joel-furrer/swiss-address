@@ -6,11 +6,7 @@ if [[ ${1:-} == swiss-address ]]; then
     shift
     # Keep the Nix adapter dependencies local to the Rust process. IBM CLP
     # children run under the image's own ELF interpreter and system libraries.
-    loader=$(patchelf --print-interpreter "$(command -v swiss-address)")
-    libraries=$(systemctl show swiss-address -p Environment --value | tr ' ' '\n' | sed -n 's/^LD_LIBRARY_PATH=//p')
-    test -x "$loader"
-    test -n "$libraries"
-    set -- "$loader" --library-path "$libraries" /usr/local/bin/swiss-address "$@"
+    set -- "$POSTDATA_LOADER" --library-path "$POSTDATA_LIBRARIES" /usr/local/bin/swiss-address "$@"
 fi
 exec docker exec -i --user "$account" -w "/home/$account" \
     -e "HOME=/home/$account" -e DB2INSTANCE=db2inst1 -e DB2CODEPAGE=1208 \

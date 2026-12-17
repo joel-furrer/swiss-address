@@ -1,0 +1,124 @@
+# Db2 client and managed ODBC on NixOS
+
+The candidate module can generate private ODBC configuration for the native reader. The full IBM 12.1.5 client archive and its TLS behavior still require qualification. Existing installations can continue using their qualified external DSN and runtime. The Rocky service, writer CLP and released flake inputs have their own existing setup.
+
+## Configure the reader
+
+Import `inputs.swiss-address.nixosModules.default` in the host flake. This example assumes the operator has already qualified the adapter at the named path, installed its dependencies and supplied a readable public CA certificate.
+
+```nix
+{
+    services.swiss-address = {
+        enable = true;
+        database = {
+            host = "db2.internal.example.ch";
+            port = 50001;
+            name = "POSTDATA";
+            user = "CHADDRR";
+            passwordFile = "/run/secrets/swiss-address-db";
+            tls.enable = true;
+            tls.caFile = "/etc/ssl/swiss-address/db2-ca.pem";
+        };
+        odbc.driverLibrary = "/opt/ibm/db2/V12.1/lib64/libdb2o.so";
+    };
+}
+```
+
+A host selects managed mode by specifying `database.host`. Set `database.dsn` for a custom alias. Supply one adapter using `odbc.driverLibrary` or `odbc.driverPackage`. A package must provide `lib/libdb2o.so` and its qualified runtime dependencies. A package reference retains its closure. An external library path needs an independently maintained runtime. IBM registry, cache, profile or diagnostic requirements depend on the actual client.
+
+The API unit selects generated odbc.ini, odbcinst.ini and db2dsdriver.cfg through its own environment. unixODBC resolves the registered driver name to the absolute adapter. The IBM file describes the endpoint and, for TLS, explicitly selects SSL, the CA file and Basic hostname validation. Select the server's TLS port and a DNS name on its certificate. There is one configured endpoint. The reader passes its expected authorization ID and credential through SQLConnect. Real-driver tests must demonstrate rejection of a wrong CA, wrong name and plaintext listener before production use. [IBM TLS keywords](https://www.ibm.com/docs/en/db2/12.1.x?topic=clients-configuring-tls-using-keystore-non-java-client) · [IBM hostname validation](https://www.ibm.com/docs/en/db2/12.1.x?topic=validation-configuring-db2-clients)
+
+A full Data Server Client can give existing database, node and DCS catalog entries precedence over XML. Use an isolated, reviewed client profile for managed mode. Include a conflicting catalog alias and a plaintext listener in private rejection tests. Confirm the actual server and TLS session from the server side before admitting traffic. [IBM connection information precedence](https://www.ibm.com/docs/en/db2/12.1.x?topic=file-order-precedence-obtaining-database-information)
+
+With no host, external ODBC remains the default. Set `odbc.directory` (default `/etc/swiss-address`) and supply the DSN and applicable IBM environment as before. Use ordinary systemd unit overrides for an existing external profile. The importer continues to use externally administered ODBC and local writer authentication. Existing `settings.database`, `settings.reader`, `settings.dsn`, `passwordFile` and `odbcDirectory` are readable compatibility aliases. Their replacements are `database.name`, `database.user`, `database.dsn`, `database.passwordFile` and `odbc.directory`. Normal Nix option priorities apply. TOML and CLI names stay the same.
+
+Supply the reader password as an absolute runtime string path. systemd loads it under the credential name `db-password`. Alternatively set `database.useSystemdCredential = true` and supply that credential through the service's LoadCredential or LoadCredentialEncrypted directive. Use a normalized filename without control characters or systemd percent specifiers. Rotate the protected source atomically, coordinate the database password change, restart the reader and check readiness. The running process reads the credential at startup. The API requires only the reader identity.
+
+## Listen socket and firewall
+
+The candidate API module adds these options to the existing flake input. Pin a revision that contains them. The released v0.2.1 interface uses `settings.listen`.
+
+```nix
+{
+    imports = [ inputs.swiss-address.nixosModules.default ];
+    services.swiss-address = {
+        enable = true;
+        listen.address = "127.0.0.1";
+        listen.port = 8786;
+        openFirewall = false;
+    };
+}
+```
+
+These are the defaults. Supply a numeric IPv4 or unbracketed IPv6 address. A numeric IPv6 scope ID is accepted, for example `fe80::1%3`. The generated Rust TOML contains one socket string such as `[::1]:8786`. Port zero requests a kernel-assigned port, which the API reports at startup. The legacy combined option accepts Rust IPv4:port and [IPv6]:port syntax and reads back the effective socket.
+
+Nix resolves address and port separately. A stronger option definition supplies that component (including mkForce over a normal definition and a normal definition over mkDefault). A component omitted from the split interface inherits the legacy value. At equal priority, values must describe the same IP, scope and port. Explicitly setting the default counts as a definition. For example, with `settings.listen = lib.mkDefault "[::1]:9000"`, setting only `listen.port = 8786` yields `[::1]:8786`.
+
+Setting `openFirewall = true` adds the fixed API port to the host's allowed TCP ports. Port zero with this switch fails evaluation. Apply interface-specific rules, source CIDRs or reverse-proxy policies in the host configuration with the switch off. Database port exposure belongs to the database operator. A loopback bind continues to accept only local traffic even if its port is opened.
+
+## Boot, outages and credential rotation
+
+The enabled reader is wanted by multi-user.target. It binds loopback or wildcard addresses after network.target. A specific non-loopback bind also requests network-online.target to allow the host's configured address to appear. Boot never probes a remote database. With Type=exec, systemd bounds the unit start operation to 30 seconds and can mark the unit active before its listening socket is available. Use the HTTP liveness endpoint to verify that it accepts requests. systemd restarts a failed process after three seconds, subject to five starts per minute. systemd sends SIGTERM on stop. The server stops admitting sockets and drains accepted requests within its configured request lifetime. The unit's stop timeout adds ten seconds to that lifetime.
+
+Use `/api/v1/live` to check the running HTTP process and `/api/v1/ready` to exercise the reader. An unavailable Db2 connection yields HTTP 503. The next request can open a fresh connection. Bounded reader workers, login and statement deadlines and the HTTP request lifetime apply separately. The reader discards handles on ODBC, unexpected-result, commit or rollback errors. The API performs no background reconnection loop. The unit requests journal rate limiting during sustained failures. Confirm effective driver deadlines with the installed IBM client.
+
+**Current readiness limitation.** The reader checks CURRENT SERVER and session identity on new connections and queries the editions view. A successful empty view can be ready with `published=false`. A future or checksum-mismatched schema that still exposes a usable view can also pass today's check. A successful doctor or readiness response does not attest the migration manifest. During an upgrade the DBA must independently verify the ledger and supported version before admitting traffic.
+
+For file-based rotation, provision a new protected file on the same filesystem, then atomically rename it over the configured source. Coordinate the timing with the Db2 account change. A running unit retains its systemd credential snapshot and the reader retains its startup value. Restart `swiss-address.service`, then verify a fresh readiness request and lookup. If the source is missing, correct unit ordering and restore the file. If its contents are invalid, supply one nonempty UTF-8 line of at most 4096 bytes. After hitting the startup rate limit, run `systemctl reset-failed swiss-address` and start the service after correction. Use `stat` and unit status for diagnosis. Keep credential bytes out of commands and logs.
+
+## Obtain the private qualification input
+
+IBM identifies the full **IBM Data Server Client**, release **12.1.5.0**, build **s2606181600**, Linux **64-bit x86-64 on AMD64/Intel EM64T**, PTF **DYN2606181600AMD64**. In the Linux x86-64 section select the Client. Confirm the order summary before downloading. The expected base archive is `v12.1.5_linuxx64_client.tar.gz`. A differently named update or Runtime Client requires a separate identity and hash review. [Exact Fix Central product selection](https://www.ibm.com/support/fixcentral/quickorder?fixids=%2A-client-%2AFP000&platform=Linux+64-bit%2Cx86_64&product=ibm%2FInformation+Management%2FIBM+Data+Server+Client+Packages&release=12.1.5.0&searchtype=fix&source=dbluesearch) · [IBM release catalog](https://www.ibm.com/support/pages/db2-version-121-mod-5-fix-pack-0-linux-unix-and-windows) · [Archive filename example](https://community.ibm.com/community/user/blogs/hrishikesh-deshmukh/2026/09/15/connecting-to-ibm-db2-using-a-docker-container)
+
+The operator must review the license presented for this exact media and its enclosed license information, including authority to install, patch and copy into the proposed private environment. Keep the order/entitlement evidence private. The public catalog does not establish a license identifier, a redistribution grant or a vendor checksum for the unopened archive. Version 12.1.2 ODBC/CLI media had different terms and lacked the required unixODBC adapter. Historical Rocky tests observed incorrect scalar lengths with direct libdb2.so. [Prior adapter and license evidence](../feasibility/db2.md#ibm-client-distribution-review)
+
+Use a private directory **outside every flake source**. After authorized download and before any installation, run the following in Bash.
+
+```bash
+set -eu
+umask 077
+name=v12.1.5_linuxx64_client.tar.gz
+vendor="$HOME/.local/share/swiss-address/vendor"
+install -d -m 0700 "$vendor"
+if test -e "$vendor/$name"; then
+    cmp "$HOME/Downloads/$name" "$vendor/$name"
+else
+    install -m 0600 "$HOME/Downloads/$name" "$vendor/$name"
+fi
+sha256sum "$vendor/$name"
+nix hash file --type sha256 --sri "$vendor/$name"
+tar -tzf "$vendor/$name" > "$vendor/$name.members"
+```
+
+Compare the digest or signature to IBM's separately supplied verification information when available. Record the exact acquisition source if IBM supplies none. Inventory component archives and their license/notice files offline before extracting reviewed members in an isolated private workspace. Installer top-level listings alone can miss nested libraries. Report the file path, verified digest, applicable terms and permitted builder scope to resume private qualification.
+
+## Private Nix media intake and loader test
+
+Conventional packaging remains the first choice. A public fetch and a publishable binary currently lack verified rights, a pinned input and a verified adapter layout. An operator-supplied fixed-output input is implemented for the private route. The following procedure realizes **the unchanged archive only**. Use a private x86_64-linux builder whose store readers, build logs and backup scope are authorized. Disable upload hooks and public cache publication for that builder and all downstream unit/system closures. Store files are readable by other local users. Nix metadata cannot enforce cache upload policy.
+
+Only after confirming these rights, run from the project checkout with the pinned flake inputs already present.
+
+```bash
+set -eu
+media="$HOME/.local/share/swiss-address/vendor/v12.1.5_linuxx64_client.tar.gz"
+export SWISS_DB2_MEDIA_SRI="$(nix hash file --type sha256 --sri "$media")"
+nix-store --add-fixed sha256 "$media"
+nix build --offline --no-link --print-out-paths --option builders '' \
+    --option substitute false --impure --expr '
+    let
+        project = builtins.getFlake (toString ./.);
+        pkgs = import project.inputs.nixpkgs {
+            system = "x86_64-linux";
+            config.allowUnfreePredicate = p: p.name == "v12.1.5_linuxx64_client.tar.gz";
+        };
+    in pkgs.callPackage ./nix/packages/db2-client-media.nix {
+        hash = builtins.getEnv "SWISS_DB2_MEDIA_SRI";
+        acceptLicense = true;
+    }'
+```
+
+Preserve the verified SRI in the private package pin before building an adapter. Use readelf -hW, -lW and -dW on extracted ELF files, including helpers, to inventory architecture, interpreters, SONAME, NEEDED and RUNPATH. Inspect transitive dependencies, dlopen components, authentication plugins, PAM, libcrypt, libaio, ICU/conversion tables, GSKit and locale/message catalogs. Compare with the existing greenfield registry, profile and writable cache paths. Separate administrative executables from the reader when supported. Use standard ELF setup hooks for verified dependencies. Establish where the client actually writes under the service user with a read-only package, a clean HOME, limited PATH and explicit private state. Any installation needing mutable registry entries must be rehearsed for replay and interruption before integration.
+
+Once an entitled package exposes its adapter, select the private test as `import ./nix/tests/db2-client.nix { inherit pkgs client; }` in the private consumer. Build that expression on the isolated builder using the same offline/no-substitute/no-remote-builder arguments. It checks the ELF class/machine, eager dynamic loading and ODBC symbols in a clean process. Then use the candidate-generated DSN on an authorized isolated instance to exercise the project's read-only probe, UTF-8, SQL NULL, empty results, scalar length, authentication and three TLS rejection cases. Confirm real file accesses, runtime writes and pool reconnection and record the identity and observations. Compare two independent package builds before claiming reproducibility. [Read-only probe](../../research/db2/examples/read_only.rs)
+
+A verified versioned external runtime is the third route if license review or a reproducible private build establishes a concrete blocker. Missing media leaves both package routes open. Existing externally qualified deployments can keep using their current DSN while this work proceeds.

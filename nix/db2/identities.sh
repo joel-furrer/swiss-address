@@ -16,3 +16,4 @@ command -v sudo >/dev/null
 printf '%s\n' 'chaddrw ALL=(chaddrm) NOPASSWD: /usr/local/sbin/postdata-owner-statistics ""' > /etc/sudoers.d/postdata-statistics
 chmod 0440 /etc/sudoers.d/postdata-statistics
 visudo -cf /etc/sudoers.d/postdata-statistics
+touch /run/postdata-identities-ready
