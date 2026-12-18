@@ -11,6 +11,10 @@ let
       services.swiss-address = settings;
       system.stateVersion = "26.05";
     }).config;
+  runtime = import ../db2/admin-runtime.nix {
+    inherit pkgs;
+    product = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  };
   native = {
     admin.instance = "db2inst1";
     database.name = "CHADDRT";
@@ -140,6 +144,14 @@ pkgs.runCommand "swiss-address-administration-checks" { } ''
   }:$PATH
   # The build filesystem can lack ACL support. Model inherited writer entries
   # with the real ACL parser and require both access and default entries to go.
+  bash -n ${runtime.verifier}
+  grep -F -- '${pkgs.stdenv.cc.bintools.dynamicLinker} --library-path ${runtime.libraryPath} /usr/local/bin/swiss-address verify-publish POSTDATA' ${runtime.verifier}
+  bash -n ${../../deploy/verify-publish}
+  for target in POSTDATA CHADDRT_EXTRA ""; do
+    result=0
+    bash ${../../deploy/verify-publish} "$target" || result=$?
+    test "$result" = 2
+  done
   mkdir postdr
   setfacl --test -m u:24002:rwx,d:u:24002:rwx \
     ${lib.replaceStrings [ "chaddrr" ] [ "24003" ] restoreAcl} postdr |

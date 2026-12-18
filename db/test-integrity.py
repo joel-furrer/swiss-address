@@ -15,12 +15,13 @@ pinned = [
     "b7117d2ec891af0f01045862d7bc193ab43ea3440ff7f641700c13a92abd5ea8",
     "35eae5e332619540c52ef9b7b3e1ea6f1214ab06f95b2d55d0f7937c807292aa",
     "6d7f0a987c9f647f6f5a7dddecbcfe99dde685b81bb9654458ebb65d66314376",
+    "33185f41b0cea3abd47f03f755eefd10ef5a27942d692954f33deeab1101b524",
 ]
-assert [hashlib.sha256(p.read_bytes()).hexdigest() for p in files[:7]] == pinned
-assert len(files) == 8, "review the complete migration set"
+assert [hashlib.sha256(p.read_bytes()).hexdigest() for p in files[:8]] == pinned
+assert len(files) == 9, "review the complete migration set"
 embedded = re.findall(r'migration!\("([^"]+)"\)', (root / "crates/db2/src/migrations.rs").read_text())
 assert embedded == [p.stem for p in files]
-sql = files[-1].read_text().lower()
+sql = files[7].read_text().lower()
 old = files[0].read_text().lower()
 for name in ("begin_import", "record_import_build", "register_input", "publish", "fail_import", "manage_edition_at"):
     body = sql.split("procedure chaddr." + name, 1)[1].split("end@", 1)[0]
@@ -66,3 +67,31 @@ assert "CREATE TABLE chaddr.p8_barrier (k INTEGER NOT NULL PRIMARY KEY," in dril
 assert "LOCK TABLE chaddr.p8_barrier IN EXCLUSIVE MODE" in drill
 assert "chaddr.expected_migration ORDER BY version" in drill
 print("008 source guards, view shapes, admission ordering and immutable history checked")
+
+# These shape checks complement the separate native lock-wait regression.
+verification = files[8].read_text().lower()
+assert "having count(*)=9 and (select count(*) from chaddr.schema_migration)=9" in verification
+assert "trigger chaddr.require_verification no cascade before update of state" in verification
+assert "trigger chaddr.check_selection no cascade before update of edition_id" in verification
+assert "grant execute on procedure chaddr.publish_verified to user chaddrv@" in verification
+assert not re.search(r"grant .* on chaddr.verification\b", verification)
+assert not re.search(r"grant .*publish_verified .*chaddr[wr]\b", verification)
+guard = verification.split("procedure chaddr.publish_verified (")[1].split("end@")[0]
+assert "begin atomic" in guard and "commit;" not in guard and "rollback;" not in guard
+assert guard.index("call chaddr.lock_directory") < guard.index("call chaddr.freeze_import") < guard.index(
+    "insert into chaddr.verification") < guard.index("call chaddr.publish(p_id)")
+with (root / "research/discovery/dictionary.tsv").open() as f:
+    dictionary = list(csv.DictReader(f, delimiter="\t"))
+for i in range(9):
+    tag = f"{i:02}"
+    confirm = verification.split(f"trigger chaddr.confirm_{tag} after insert on chaddr.r{tag}")[1].split("@")[0]
+    assert "from chaddr.admitted_import where attempt_id=n.attempt_id" in confirm
+    assert "signal sqlstate '75003'" in confirm
+    assert f"lock table chaddr.r{tag} in share mode;" in verification
+    view = verification.split(f"view chaddr.verify_{tag} ")[1].split("@")[0]
+    assert f"from chaddr.r{tag} r join chaddr.admitted_import a on a.attempt_id=r.attempt_id" in view
+    names = [spec["field"].lower().replace("-", "_") for spec in dictionary
+             if spec["tag"] == tag and spec["field"] != "REC_ART"]
+    assert re.findall(r"coalesce\(hex\(r\.(\w+)\),'-'\)", view) == names
+    assert f"from chaddr.r{tag} where attempt_id=p_id)" in guard
+print("009 attestation, source field order, post-insert gates and publication ordering checked")
