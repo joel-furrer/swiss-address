@@ -2,11 +2,11 @@
 
 ## Resume here
 
-Phase 8 is open on `refactor/idiomatic-nixos` with reviewed fixes through `aa729f5` against `cd0415f`. The owner approved the [Phase 7 implementation](#phase-7-implementation-and-acceptance). Keep the protected local evidence for review. Local tracking remains authoritative. Forgejo integration is disabled.
+Phase 8 is open on `refactor/idiomatic-nixos` at local checkpoint `9b92461` with uncommitted qualification corrections against the Phase 8 start `cd0415f`. The owner approved the [Phase 7 implementation](#phase-7-implementation-and-acceptance). Keep the protected local evidence for review. Local tracking remains authoritative. Forgejo integration is disabled.
 
 **Native NixOS desktop, 2026-12-17.** At checkpoint `cd0415f`, `stat` and `sha256sum` confirmed that `/home/joel/ibm-media/v12.1.5_linuxx64_client.tar.gz` matches the [Phase 5 inventory](#phase-5-implementation-and-acceptance) in both size (720,564,824 bytes) and SHA-256 (`422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526`). The archive remained outside the Nix store. No extraction or license acceptance occurred.
 
-Use the [Phase 8 results](#phase-8-native-qualification) and [requirements cross-check](#phase-8-requirement-cross-check). Confirm client authenticity and applicable rights under the [private authorization checklist](../guide/security-and-recovery.md#authorization-for-the-private-rehearsal) before intake. Preserve the archive entry above. Do not commit, integrate or publish.
+Start with the [final review](#final-phase-8-review) and [requirements cross-check](#phase-8-requirement-cross-check). Earlier pending confirmations are historical. Full private CLIENT use was authorized only for p8-source and p8-reader. Preserve the archive entry above. Do not commit, integrate or publish.
 
 ## Requirement register
 
@@ -579,37 +579,41 @@ The nine VM output requests after the module changes reused existing derivations
 
 ### Phase 8 requirement cross-check
 
-This supplements the original [product register](../requirements.md) and the refactoring matrix above. Results apply only to the named profiles. Each open item still needs evidence.
+This is the consolidated Phase 8 report against the [original register](../requirements.md) and the [refactoring matrix](#phase-1-design-and-acceptance-mapping). It includes previous accepted evidence, the [standalone results](#standalone-client-on-both-nixos-guests) and [final fault controls](#final-fault-controls-on-the-standalone-candidate). Historical entries below retain their original dates and scope.
 
-| Requirement | Phase 8 evidence | Open or blocked |
-| --- | --- | --- |
-| REQ-0001 | Passed synthetic digest identity, provenance and mismatch refusal | Licensed delivery excluded |
-| REQ-0002 | Passed strict public fixtures and CP1252 ZIP ingestion, truncated input refused | Full-size live delivery unmeasured |
-| REQ-0003 | Passed orphan refusal, preserved publication and routing distinction | Larger source corpus |
-| REQ-0004 | Passed real schema, native IMPORT, repeated digest and attempt recovery | Full delivery on a scheduled run |
-| REQ-0005 | Passed coherent transition, inactive 404 and retained reads | Distributed maintenance |
-| REQ-0006 | Passed canonical search including Swiss characters | Remote driver |
-| REQ-0007 | Passed unique, multiple and absent results | Independent external consumer |
-| REQ-0008 | Passed street suggestions and versioned parent selection | Full-scale timing |
-| REQ-0009 | Public application checks passed | Browser session on this candidate unexecuted |
-| REQ-0010 | Rocky package and loader passed | No external Rocky host authorized |
-| REQ-0011 | Passed Village-école alias and Essaidorf locality | Live locality corpus |
-| REQ-0012 | Passed parent and entrance selection on original and restore | Full corpus |
-| REQ-0013 | Existing UI contracts retained | Manual interaction unexecuted |
-| REQ-0014 | Public documentation checks cover links and examples | Independent operator review |
-| REQ-0015 | Full/headless, standalone CLI profile and API tests passed | Native IBM reader |
-| REQ-0016 | Real local HTTP, external DSN and schema guard passed | Native and remote deployment |
-| REQ-0017 | Passed two synthetic publications and interruption recovery | Cross-host coordination |
-| REQ-0018 | Passed locked workspace, Clippy, public packaging and real scalar probe | Private dependency closure |
-| REQ-0019 | Public manual and configuration generation | New publication outside scope |
-| REQ-0020 | Passed independent module evaluations, disabled engine and examples | Fresh native reader |
-| REQ-0021 | Server adapter, TLS controls and generated registration exercised | Private package, remote guest and handshake bounds |
-| REQ-0022 | Passed explicit image, initialization, cold boot and container recreation | Full failure matrix and entitled image transition |
-| REQ-0023 | Passed credential replacement, lock deadline, reconnect and SIGTERM in container | Native service sandbox, stalled login and remote interruption |
-| REQ-0024 | Passed 006→007, prior binary, ledger faults and held lock | Concurrent DDL, partial migration, failed commit and generation rollback |
-| REQ-0025 | Passed local IMPORT, stats, lease tests and interrupted writer | Cross-host operators |
-| REQ-0026 | Verified physical set, protected transfer, restore, ACL correction and queries | Fresh corrected reservation, coordinated native reader resume and storage failures |
-| REQ-0027 | Public checks, repeat build and isolated job measured | Second builder, deployed throughput and final review |
+**Implemented** describes the product or operator procedure. **Public** and **IBM** report only the named verified scope. Pass in one column cannot close an exception in another. N/A means that layer is not applicable. NE means not executed on this candidate. Blocked denotes a missing resource, authorization or external decision. No known uncorrected product failure was observed in the final tested profiles. Failed attempts and residual diagnostic questions are recorded separately below.
+
+| Requirement | Implemented | Public | IBM Db2 | Failure, block or unexecuted scope |
+| --- | --- | --- | --- | --- |
+| REQ-0001 | Yes | Pass, identity and provenance | Pass, digest enforcement | Blocked, licensed delivery outside scope |
+| REQ-0002 | Yes | Pass, strict fixtures | Pass, CP1252 ZIP and truncation refusal | NE, full delivery size |
+| REQ-0003 | Yes | Pass, routing policy | Pass, orphan isolation and route distinction | NE, larger corpus |
+| REQ-0004 | Yes | Pass, schema and workflow | Pass, native IMPORT, duplicate and interruption | NE, scheduled full delivery |
+| REQ-0005 | Yes | Pass, edition contract | Pass, atomic transition, inactive refusal and retained data | N/A in tested topology |
+| REQ-0006 | Yes | Pass, query contract | Pass, Unicode search on both readers | NE, large corpus |
+| REQ-0007 | Yes | Pass, validation contract | Pass, unique, multiple and absent outcomes | NE, independent consumer review |
+| REQ-0008 | Yes | Pass, prefix and limits | Pass, street suggestions and versioned selection | NE, full-scale timing |
+| REQ-0009 | Yes | Pass, packaged application | NE, live browser | NE, candidate browser walkthrough |
+| REQ-0010 | Yes | Pass, Rocky package and loader | Pass, guest data path only | Blocked, new external Rocky deployment |
+| REQ-0011 | Yes | Pass, locality contract | Pass, Village-école and Essaidorf | NE, complete original corpus |
+| REQ-0012 | Yes | Pass, parent contracts | Pass, entrance selection on source and restore | NE, full-corpus query plans |
+| REQ-0013 | Yes | Pass, existing UI contracts | N/A, interaction behavior | NE, manual keyboard and mobile interaction |
+| REQ-0014 | Yes | Pass, documentation and examples | N/A, documentation | NE, independent walkthrough |
+| REQ-0015 | Yes | Pass, full, headless and CLI | Pass, doctor and OpenAPI | NE, site rollout |
+| REQ-0016 | Yes | Pass, modules and HTTP | Pass, local and remote TLS, external DSN and schema guard | NE, separately operated server |
+| REQ-0017 | Yes | Pass, edition workflows | Pass, publication, rollback data, interrupted and remote writers | NE, licensed full-size edition |
+| REQ-0018 | Yes | Pass, locked Rust, Clippy and packages | Pass, lifecycle and scalar probe | Blocked, private closure and fresh Rocky deployment |
+| REQ-0019 | Yes | Pass, manual and examples | Pass, transferred backup and isolated restore | Blocked, publication and independent operator review |
+| REQ-0020 | Yes | Pass, consumer evaluations and legacy options | Pass, native local and remote readers | NE, independent operator installation |
+| REQ-0021 | External path yes | Pass, installer gates, DSN, layout and TLS configuration | Pass, full CLIENT, managed and external, bounded failures | Blocked, modified subset and private package. No independent signature supplied |
+| REQ-0022 | Yes | Pass, lifecycle and image safeguards | Pass, initialization, restart, persistence and isolated source upgrade | NE, restored-instance upgrade outside authorization. WSL timeout cause open |
+| REQ-0023 | Yes | Pass, worker, lifecycle and transport | Pass, credential isolation, rotation, TLS, recovery and shutdown | NE, deferred sandbox variants |
+| REQ-0024 | Yes | Pass, compatibility guards | Pass, 006→007, hashes, prior binary, generation rollback, DDL locks and completion errors | N/A in tested profile |
+| REQ-0025 | Yes | Pass, writer and receipt tests | Pass, native IMPORT, statistics, interruption, contention and publication | Failed receipt persistence corrected and retested. Off-host IMPORT NE |
+| REQ-0026 | Yes | Pass, physical workflow and diagnostics | Pass, preflight, real short write, old sets, fresh POSTDR and ACL | Failed diagnostic corrected. First post-drain refusal unexplained. Second set restore NE |
+| REQ-0027 | Partial evidence | Pass, locked CI, local repeat build and prior isolated job | Pass, private drills only | Blocked, independent physical build, final reviewed seed and external review. Deployed throughput NE |
+
+The qualified alternative for REQ-0021 uses one authorized acquisition, an [explicit full installation](../guide/db2-client.md#explicit-offline-installer) and declarative external runtime. Confirmed rights do not cover the requested modified-subset build, private propagation or comparison of that proprietary derivation. This leaves that part of REQ-0021 and private reproducibility open. All five public deliverables can be tested without proprietary inputs. No requirement is waived. Use the [current physical-builder procedure](#final-public-reproduction) and [review boundary](#final-phase-8-review).
 
 ### Performance and edition evidence
 
@@ -642,3 +646,320 @@ Final public reruns on the working tree passed. `nix develop --offline --no-upda
 **Remaining decisions and work.** Keep Phase 8 open. No trusted detached signature, signer key or independently verified IBM checksum for the client was available here. Supply the Fix Central order and independent verification material or equivalent authenticated provenance, applicable agreement and entitlement covering subset extraction, RUNPATH changes, retention of notices, guest stores and readers under the [recorded scope](../guide/db2-client.md#verify-the-input-and-scope). No cache, mirror, third-party distribution or automated authorization is inferred. The public function remains optional. Do not re-download by default. No standalone driver package, private closure or remote guest connection was qualified. Preserve the [hardening matrix](../guide/security-and-recovery.md) unchanged until the native managed service passes, including credential isolation, rotation, tracing, cancellation, writable paths and Docker socket exclusion. Repeat the TLS controls on that path and isolate the stalled handshake before treating login time as bounded.
 
 Use the WSL comparison procedure above on a second builder. For private reproduction first designate a separately entitled builder and its readers, then compare source identity, derivation, NAR, closure and loader/probe results there with no substitution of candidate outputs. A new entitled digest pair is required for image upgrades. Further tests need a fresh isolated recovery target, native reader and independent operators as indicated in the cross-check. Do not conflate cold boot with generation rollback, or the host and container locks with cross-host coordination. No production or release approval. Proposed Phase 9 after explicit review covers remaining authorized qualification, independent consumer rehearsal and publication readiness. No integration authorization.
+
+### Phase 8 continuation at 9b92461
+
+Open on refactor/idiomatic-nixos from 9b924610bafe57a82a3d19cbff25d5772408fd3. R is the protected D/resume-9b92461 directory. All guest writes use new qcow2 overlays of stopped disks. The source and reader communicate over a QEMU Unix socket in R. An independent source overlay in R/image has no reader link and only the ICR preload relay. Original disks and set.2ca3wOUf retained. Host resources before boot were 56 GiB available, no swap and 771 GiB free. No public runner sees these disks or credentials.
+
+The holder confirmed personal authenticated Fix Central acquisition, unmodified full installation scope for source and reader only and no signing material. SHA-256 matched on the host and again on both guest copies. Keep L-LMXF-493H3B modified-subset rights blocked. No patchelf, restricted Nix input, private cache, mirror, redistribution or unattended acquisition. The holder separately confirmed accepted terms, entitlement and the isolated 12.1.5.0 to 12.1.6.0 Community transition. The ICR 12.1.6.0 index SHA-256 was 394fc08a7cf6be388e1740a26983fc01325a61718f85f307b14074d2d4ebb938. The Linux amd64 manifest sha256:c59268135d4d120f4a39f0a577f48f0acd199d8dbe89c95c45b290ac41f0fd8b matched the guest pull in 162s. Public profile remains pinned to 12.1.5.
+
+The unchanged four product outputs and recursive closure at the checkpoint were already present. The forced local rebuild below then passed in 90s with all four identical paths and no substitutes. No independent builder claim. Use a separate physical x86_64-linux host with Nix 2.35.6 or record its actual version. Supply only the public Git history and previously listed lock. From a clean checkout with the commit available, run in Bash with pipefail enabled. Public dependencies may be substituted during warmup. The second command must execute every product locally. Inspect each build log for substitution, remote dispatch or mismatch.
+
+```bash
+set -euo pipefail
+rev=9b924610bafe57a82a3d19cbff25d5772408fd3
+pin="git+file://$PWD?rev=$rev"
+args=("$pin#default" "$pin#swiss-address-headless" "$pin#rocky-service" "$pin#checks.x86_64-linux.rocky-loader")
+nix --version
+git show "$rev:flake.lock" | sha256sum
+build=(nix build --no-link --no-update-lock-file --print-out-paths --builders '' --max-jobs 1 --cores 6 -L)
+"${build[@]}" "${args[@]}" > products.out
+"${build[@]}" --offline --no-substitute --rebuild "${args[@]}" > rebuilt.out
+cmp products.out rebuilt.out
+mapfile -t paths < products.out
+for path in "${paths[@]}"; do
+    printf '%s\t%s\t%s\n' "$path" "$(nix-store -q --deriver "$path")" "$(nix hash path "$path")"
+done > identities
+nix path-info --offline --recursive --json --json-format 1 "${paths[@]}" |
+    jq -r 'to_entries[] | [.key,.value.narHash] | @tsv' | LC_ALL=C sort > closure
+sha256sum identities closure
+```
+
+Compare the four derivation basenames and NAR hashes in the desktop table above, full identities SHA-256 825cacc5528ab9ba71353f9e09084f30010144c9a5e47a9a60e82e8ade217742 and twelve-row closure 372fc495e523ba8fbd0044edefdcf805d69b895141a55b7fc49041010670a9bf. Diff the public rows on mismatch. Retain hardware identity and local execution logs. This baseline predates the worker change.
+
+Two runs of `python3 -IB infra/runner/seed.py 9b92461` took 10s and 11s. Identical 101 roots, SHA-256 3ad0b069c56064ee24f8cdb35ed585829d728e7e42de2c719ddddb3b5701eeb7, 629 paths, 5,058,673,352 NAR bytes. R/runner/launch 5 used the pinned guest and candidate against 99fefba with the previous restricted KVM limits and a new local public relay. Both result and exit zero, 139s job, 150s VM, observed worker peak 3,955,974,144 bytes. No external worker result.
+
+**Failure reproduced** on POSTDATA with the bundled 12.1.5 adapter. R/stall.py accepted TCP and received 1,427 bytes beginning with a TLS handshake record on all four sockets. No reply. Doctor had no pool contention. SQL_ATTR_LOGIN_TIMEOUT=5, additional CLI or XML ConnectTimeout and ReceiveTimeout values of five, and a separate registry environment trial all waited for the peer cutoff at 18s. R/duration.py held the baseline socket for 198.1s, longer than the earlier plaintext refusal. This localizes the stall to the driver TLS path after TCP establishment. No evidence isolates a particular GSKit internal function. Eight simultaneous blocked connections, 48 further 503 responses, live 200, 11 threads and 72,812 KiB sampled RSS. Closing the stalled peers allowed recovery on the same process. During the separate shutdown test, HTTP disconnected but all eight sockets remained open after 49.5s from request start. The process exited 139 when the peer exited. Core limit zero. R/results records wall seconds and exit codes, including expected negative controls.
+
+The reader overlay imported the public remote-tls example, without Docker or Podman. R/rollback selected two system profiles with nix-env and activated each with switch-to-configuration test in the guest. Workers changed from 8 to 4 and back to 8 with profile rollback in 2s. Live 200 and ready 503 without the driver on both generations. This is a negative control only.
+
+**Reader correction under review (REQ-0015, 0016, 0018, 0021, 0023).** Preserve the public worker limit and one reusable connection per worker. The first attempt to enable Tokio io-util required a lock change. Using the locked UnixStream readiness API avoided it. In the locked offline dev shell, `cargo fmt --all`, strict workspace Clippy and `cargo test --workspace --offline --locked` passed in 5s, 62 tests including stalled child reaping. Full and headless offline builds passed in 33s. Full binary SHA-256 69eac1e00b2bb869ec2417ff0bc0071591fe0eebe59260fc407c054f5ab8ed1a. With the server image's unmodified adapter, R/retest release produced eight TLS handshakes, 48 additional 503s and live 200. All eight failed closed with 503 and peer EOF at 6.012s. Switching the relay to Db2 gave readiness at 6.443s. R/check.py verified search, edition, positive and negative addresses, server CHADDRR SSL4. The separate mid-stall SIGTERM test closed all sockets at 6.009s and exited zero. Per-child sampled RSS around 49 MiB during login and 51 MiB warm, including shared mappings. Do not sum RSS as private memory. Debug build doctor accepted the valid chain, refused closed port and invalid trust/hostname in 5–6s with 08001 and stopped the TLS-to-plaintext control at 6s.
+
+R/bench used D/bench2.py and the same POSTDATA TLS workload above, 16 warmups and 400 samples per cell. At concurrency 1 and 8 respectively, ready throughput 1302 and 3863/s, p50/p95/p99 milliseconds 0.748/0.777/0.806 and 1.971/3.095/3.782. Validate 982 and 2839/s, 0.993/1.059/1.096 and 2.655/4.140/4.779. Eight SSL4 reader sessions each showed one TLS connect. This measures warm end-to-end behavior including IPC. The simultaneous isolated guest generation drill makes this comparison exploratory.
+
+**Schema and image controls (REQ-0022, 0024).** R/ddltest on CHADDRT 007 opened an uncommitted ALTER adding p8_guard to schema_migration as CHADDRM and rolled back successfully. With publication exclusively held for eight seconds and API readiness blocked on that edition, the same DDL hit the two-second lock timeout. The pending request returned ready and published. ALTER and rollback succeeded again. CHADDRM lacked SELECT on SYSCAT.COLUMNS (42501), so the last test step failed. DB2INST1 separately verified zero residual columns, live and ready passed. No migration edits.
+
+R/image/pin is a disposable git archive of 9b92461 with only the image digest and fixed profile label changed in nix/db2/image.nix, nix/db2/instance.sh and nix/modules/db2.nix. The first snapshot pipeline changed CLP parent and failed comparison. Redirecting the snapshot function to a private file in the same shell matched the backup. Quiesced the isolated 12.1.5 clone. Its original ready receipt refused 12.1.6 startup before any container ran. Verified receipt and backup checksums, kept the receipt under ready-12.1.5, then explicitly ran postdata-instance adopt (21s). db2level SQL12016, 02070110, s2610161644 DYN2610161644AMD64 FP0. R/image/snapshot matched the verified ledger, published attempts, edition and V00–08 counts. Doctor and complete.py passed, including retained 7b, current 8b, negative validation, search and selection. Container recreation (8s) preserved the snapshot. Rolling the guest profile back refused the newer receipt without opening the data on the older engine. Reselecting generation 2 recovered the snapshot and original provisioning receipt. Verified backup and retired overlay credentials, then powered off. This passed the nominated source-clone rehearsal. No new production profile or downgrade. The separate restored-instance upgrade gate remains open.
+
+**Additional release controls.** The rebuilt binary rejected wrong hostname, wrong CA, refused port and dropped SYNs in 5s with 08001. The guest-only blackhole counted five packets and was removed. The real plaintext Db2 port held the TLS handshake until the reader stopped the child in 6s. R/expired.py presented a test-CA-signed expired SAN leaf and received SSLV3_ALERT_BAD_CERTIFICATE, doctor 08001 in 6s. R/valid.py completed TLS 1.3 with the corresponding valid leaf before deliberately closing without Db2. Interrupting the loopback TLS relay gave 08003 on a reused handle, live 200 and ready 503. Ordinary db2stop and db2start completed in 20s. The same API verified fresh SSL4 handle 7 after 201, the expected digest and both validation cases. Rotating the disposable CHADDRR password rejected the retired value with 08001 and a new doctor invocation succeeded. These results use the image adapter.
+
+v0.2.1 and the rebuilt server returned byte-identical complete.py results on POSTDATA 007, including current, retained and guided queries. The first replacement bind raced old-process shutdown and failed with address in use. Wait for the prior PID to exit. Both verified services exited 0.
+
+**Unmodified client preparation.** R/client transferred v12.1.5_linuxx64_client.tar.gz via pinned SSH directly into /var/lib/p8-client on reader and source (3s each), verified the recorded hash and extracted the entire archive with Python tarfile data filtering. No vendor object changed. R/fhs.nix builds only public prerequisites against the checkpoint lock. Direct NixOS prereqcheck returned DBT3505E. Use a private mount namespace and chroot with the real, pinned Rocky 9.9 minimal layer in nix/rocky-inspector.nix. R/rocky mounts the guest public store, media, devices and /opt/ibm and /var/db2 targets. R/rpm-urls and R/rpm-pins record the public dependencies. Rocky rpmkeys verified libaio-0.3.112-1.el9, libxcrypt-compat-4.4.18-3.el9 and numactl-libs-2.0.19-3.el9 before installation in that root. No high-availability server or ksh install. The initial server prerequisite probe was inappropriate. On both guests `unshare -m --propagation private bash /run/rocky ./db2prereqcheck -c -v 12.1.5.0` returned 0, warning about i686 PAM and libstdc++ for 32-bit routines. No IBM support claim for this combination.
+
+R/native.nix imports remote-tls.nix and uses the unmodified external driverLibrary path, DB2INSTANCE=db2cli and service-only vendor, GSKit and Nix library paths. The headless systemd listener started with a disposable credential. No driver, Docker, Podman or administrative credentials. Confirmed dedicated UID, same-UID child, private state/runtime modes, empty effective capabilities, NoNewPrivileges, zero core limit and mixed shutdown. Live 200 and ready 503. The isolated reader reached the Db2 listener over transparent TCP forwarding and OpenSSL verified TLS 1.3 and db2.p8.test. No standalone IBM connection claim. The operator must confirm recording existing client agreement with the mandatory noninteractive installer flag before `./db2_install -n -p CLIENT -b /opt/ibm/db2/V12.1 -y`. Preserve the installed layout, create a dedicated client instance, verify registry, GSKit, runtime resolution and writable paths, then repeat the real controls over the guest link. No host import.
+
+| Remaining gate | State at this continuation |
+| --- | --- |
+| REQ-0006, 0015, 0016, 0020–0021 native deployment | Blocked on recording existing client agreement. Full reader layout, remote SQL, scalar and positive hardening controls not executed. Subset relocation explicitly excluded. |
+| REQ-0017, 0025 maintenance across hosts | Not executed with a working native reader. A maintenance window and independent DBA coordination remain mandatory. |
+| REQ-0018, 0027 build | Passed on the same builder, blocked on a second physical public builder. Separate private builder and cache permissions absent. Public checkpoint runner passed locally, deployed throughput untested. |
+| REQ-0022 server | Passed approved clone upgrade, generation refusal, forward recovery and recreation. Upgrade of an independently restored instance not executed. |
+| REQ-0023 limits and recovery | Original TLS stall and shutdown failed. Corrected server-adapter tests passed. Native credential rotation, stale sessions and recovery blocked. |
+| REQ-0024 schema | Passed concurrent DDL contention, publication lock, previous binary reads and guest generation rollback. Passed uncommitted partial DDL and ledger rollback. Failed transaction completion and committed partial drift remain open. |
+| REQ-0026 physical recovery | Previous verified set retained. Fresh corrected reservation, storage failure controls and coordinated remote drain/resumption remain open. |
+
+R/partialtest held an exclusive CHADDRT ledger lock, created a transient view and changed the 007 digest within one uncommitted transaction. Live stayed available and readiness returned 503 in 13s. Rollback restored the exact ordered version/hash pairs, the owner saw zero transient views and the same API recovered to ready with publication. No migration file changed.
+
+**Public rechecks and retention.** The uncommitted full and headless package NARs respectively were sha256-jKjcWorQ3zz/0HpOX+Zv7AGwgADlIWB9Lt8fNBq6MrA= and sha256-AmI20+fYh1p5oJenDXvaQZPP7CohsNF5PjFzsrnBhNk=. Locked offline flake check passed in 49s. Nix formatting and dev-shell just ci passed (46s for CI, including consumer and 188-commit history). Gitleaks was available through the repository-check closure. R/security uses a separate index of the entire working diff for the staged policy, then checks history and the directory. No leaked material found.
+
+Each row used `nix build -L --offline --max-jobs 1 --cores 6 --no-update-lock-file --no-link ".#$v"`. Elapsed / test script seconds follow. The previous Greenfield containerd timeout did not reproduce. Its underlying cause remains open.
+
+| Target | KVM one vCPU (-kvm) | TCG two vCPUs |
+| --- | --- | --- |
+| module-test | 18 / 14.54 | 33 / 31.02 |
+| remote-transport-test | 21 / 17.68 | 49 / 46.15 |
+| db2-lifecycle-test | 61 / 57.35 | 143 / 140.78 |
+| greenfield-test | 15 / 10.28 | 33 / 30.12 |
+
+R/retire stopped the services, rechecked both archive copies, verified the original backup checksums and retired generated database, TLS and SSH credentials. All three overlays and local runner stopped. Ports 47181–47184 and 47190 had no listeners. The protected transfer image retained SHA-256 43b6b74363f71af75b154238e413e339e7e5c328559b6b948864ead700de6c45. Keep the base disks with their dependent overlays, R/runner/pilot5.qcow2 and all protected evidence. No secure erasure claimed. Do not delete backing files while overlays refer to them.
+
+For the next authorized run generate a new management key in a fresh private directory, rebuild the public guest definitions with its public key and the same restricted networking, use fresh overlays backed by R/p8-source/p8-source.qcow2 and R/p8-reader/p8-reader.qcow2 and verify the saved host keys and machine IDs. R/image is a separate stopped 12.1.6 test only. Re-stage R/rocky, R/fhs.out as /run/fhs and fresh test credentials. Reissue the guest CA and recreate the single private TLS forward. Reuse the verified full media in /var/lib/p8-client. Do not replay initialization or provisioning. Continue from the client acceptance gate above.
+
+The earlier cross-check continues to apply to all other requirements. Phase 8 stays open. No publication, integration or Phase 9 authorization.
+
+### Full Client follow-up on the uncommitted reader
+
+F is R/full. The accepted commit remains 9b924610bafe57a82a3d19cbff25d5772408fd3c. Source and reader used new overlays backed by R, pinned console keys and checked machine identities. Host had 57 GiB available and 752 GiB free. Guest link via a private QEMU stream socket, 192.0.2.1/30 to 192.0.2.2/30. Both retained archives verified again. Rocky 9.9 root and the public dependency closure were reused. The full client prerequisite check returned zero on both. F/starttls verified the real server endpoint with a fresh test CA on both loopback and the remote link using OpenSSL TLS 1.3. These checks precede IBM client installation.
+
+**Idle worker defect.** F/nodrv killed the only idle child on the actual headless reader guest, with the driver absent. The process remained a zombie after one second. A request discarded its broken IPC channel and the next one created a child. The listener now consumes SIGCHLD, checks every idle child because notifications can coalesce and checks liveness when returning and taking a slot. It never waits on an unrelated process or retries a dispatched query. F/nozombie found the old PID gone without a follow-up request. The two-exit regression and stalled login regression passed. Initial Clippy found an incorrect mutable predicate for Option::filter, fixed with ownership transfer. Locked formatting, strict Clippy and workspace tests passed in 4s. Full and headless builds passed in 32s.
+
+F/freezepool froze all eight admitted children three times, the last during systemd shutdown. Each round rejected 96 extra requests with 503 in under a second each, kept liveness responsive and reaped all eight at 6.001–6.002s. Shutdown left no listener PID or service cgroup. F/socketcap opened 45 partial HTTP requests three times. The listener owned at most 32 accepted TCP sockets, no workers were created, and all sockets cleared each time. These are driver-independent results. No IBM memory or throughput estimate is inferred.
+
+#### Independent physical reproduction of the pending reader
+
+Use the same four targets, lock and x86_64-linux settings as the checkpoint recipe above. This working tree is uncommitted. To export the exact public software delta locally from the project root use the following command. Do not transfer F, a guest, a Nix closure or any other private evidence. Only the reviewed public patch and the public baseline are needed.
+
+```bash
+git diff --binary --full-index --no-ext-diff --no-renames 9b924610bafe57a82a3d19cbff25d5772408fd3c -- \
+    crates/db2/src/reader.rs crates/protocol/src/lib.rs service/src/lib.rs \
+    service/src/worker.rs nix/module.nix deploy/swiss-address.service > reader.patch
+```
+
+On the second physical builder from a checkout containing the baseline and reader.patch, use these commands. Reject a mismatched patch. Keep output logs including Nix version, host identity and evidence of four actual local rebuilds.
+
+```bash
+set -euo pipefail
+rev=9b924610bafe57a82a3d19cbff25d5772408fd3c
+patch="$PWD/reader.patch"
+echo '15d03a56e4c6facaa4c6e993a3ecb2d5cb81e1ee5e72b07de31bce232bc120b4  reader.patch' | sha256sum -c
+work=$(mktemp -d)
+mkdir "$work/public"
+git archive "$rev" | tar x -C "$work/public"
+cd "$work/public"
+git apply --check "$patch"
+git apply "$patch"
+nix --version
+echo '163cc6c146fccc3075e83f6b55ca5db93887a62dcee7e30118e33712cc8ef420  flake.lock' | sha256sum -c
+pin="path:$PWD"
+args=("$pin#default" "$pin#swiss-address-headless" "$pin#rocky-service" "$pin#checks.x86_64-linux.rocky-loader")
+build=(nix build --no-link --no-update-lock-file --print-out-paths --max-jobs 1 --cores 6 --builders '' -L)
+"${build[@]}" "${args[@]}" > ../public.out
+"${build[@]}" --offline --no-substitute --rebuild "${args[@]}" > ../forced 2> ../rebuild.log
+cmp ../public.out ../forced
+cd ..
+mapfile -t paths < public.out
+for path in "${paths[@]}"; do
+    printf '%s\t%s\t%s\n' "$path" "$(nix-store -q --deriver "$path")" "$(nix hash path "$path")"
+done > identities
+nix path-info --offline --recursive --json --json-format 1 "${paths[@]}" |
+    jq -r 'to_entries[] | [.key,.value.narHash] | @tsv' | LC_ALL=C sort > closure
+echo 'e716b60a1cab481eb989698903b2035ae9b6d5310fcda3c264bb5f9c19072b42  identities' | sha256sum -c
+echo '810703d4fbf360e2a9f8891831646f06b46f0e773ccb71969f38ee0f54aac101  closure' | sha256sum -c
+```
+
+The reference files F/identities and F/closure contain four rows and twelve rows respectively. Reference derivation hashes and output NARs follow in command order.
+
+| Target | Derivation prefix | NAR |
+| --- | --- | --- |
+| Full | cy6q0181bj4fsgafr5lbhwy47gjvvvs0 | sha256-LPEoozQXcZtQUVjVIr7+iZWUDSB5lCp6iGu5m1vevm4= |
+| Headless | amz0qf0qmljqmh2hjj2sq4rzsgiflxbb | sha256-YTaKVg9+PUJrU9Z5LHXfyYVJmo14FIh4uXYY4JT5X78= |
+| Rocky | 4q8yjggg8icmaq9v84576kmb0xzc754a | sha256-ot1mu5Y7jaK/dJhkaJfczjR8/ZquOwK2bJV3kNRDN1M= |
+| Rocky loader | 80zz23y38jn3gl9w1b0b2ac3ly93xx09 | sha256-d6xi4mKdjkX2JFicDIv5niSzpyI0m/Hnm8GGAIU04kY= |
+
+F/repro ran the export, clean reconstruction, offline builds and four local forced rebuilds in 127s on the desktop. Log evidence showed all four output checks, with identical public.out and forced files. Independent physical reproduction still requires an actual second host.
+
+F/crash killed the listener while one child was stopped in a request. The unit removed the child within 30 ms and returned to live after 3.15s with one systemd restart. The former parent and child PIDs were absent. F/audit0 observed the dedicated UID, zero core limit, no effective capabilities, no privilege escalation, one systemd reader credential and no plaintext reader password in current argv, environment, systemd metadata, generated registrations or journal. No engine executable or socket was present on the reader. These checks exclude driver-generated logs. At cold start the reader showed 4,230 KiB PSS and 4,004 KiB private pages. Under eight stopped pre-login children, aggregate PSS was 11,890–12,041 KiB and peak measured cgroup charge 8,589,312 bytes. The cgroup can charge shared file pages elsewhere. Never size a deployed IBM service using these no-driver measurements.
+
+The updated reader passed 63 workspace tests, module-test and remote-transport-test on one-vCPU KVM (17s and 21s) and two-vCPU TCG (37s and 47s). The previous 12.1.5 and 12.1.6 image results retain their original adapter, binary and profile scope.
+
+The combined guest started before credentials existed and hit its start limit (243/CREDENTIALS). Explicit start after protected delivery succeeded. An initial source audit expected the Docker socket path to be absent and failed. InaccessiblePaths provided a mode-000 placeholder. F/namespace used the service mount namespace and dropped to the service UID/GID with no supplementary groups or privilege escalation. Actual socket connection attempts failed on both guests. Both service identities were denied the original reader file, instance environment and state receipt while the systemd reader credential was readable. F/audit1 checked the effective modes, metadata and current journal. This establishes service restrictions before loading IBM. The locked Nix formatter, dev-shell just ci (49s) and F/security (separate staged index, 188 commits, working directory) passed.
+
+**Pending operator fact.** The owner authorized full native installation. The installer separately records that the holder has read and agreed to the terms. This confirmation is outstanding. No installer acceptance flag was passed for CLIENT. No client objects were patched or added to a Nix store. The patched subset is excluded. Actual native login, driver-backed memory and throughput, TLS controls, rotation, restart, transaction locking and remote recovery remain blocked. Keep the previous server-image measurements separate. The F/bench.py and F/kill-idle.py probes are prepared for a working client and have no passing IBM result yet.
+
+Both F/retire sessions reached the archive hash check after credential retirement. SSH returned 255 as each guest powered off. Both serial logs show Power down, both QEMU processes exited zero and all management and relay ports were closed. Removed the ephemeral console private key. Preserve the stopped overlays and original backup. To resume, use new overlays from R as before, regenerate management access, use F/native.nix with the current reader, then F/prep and fresh credentials and TLS. The F overlays already contain the test account inside the installer root. Do not repeat F/prep on F disks.
+
+### Standalone client on both NixOS guests
+
+T is R/standalone, new private overlays of the stopped R disks. This supersedes the pending CLIENT decision in F. The holder explicitly confirmed having read and accepted the terms and authorized recording that existing acceptance on p8-source and p8-reader only. No patching, subset, host store import, redistribution or independent vendor signature claim. Same reader patch and locked inputs as F, same isolated socket topology, source 4 vCPU / 8 GiB, reader 2 vCPU / 4 GiB. Both archive checks passed. The retained backup verified before startup. Used the original 12.1.5.0 Community image, POSTDATA 007 and the retained ten-row synthetic 20440301 edition. No reinitialization.
+
+T/prep passed twice. On the reader the actual installer additionally required ksh (DBT3618E, exit 67). Linked the pinned public nixpkgs ksh executable into the Rocky installer root only, then in each guest's private mount namespace ran the vendor installer for CLIENT and db2icrt as described in the [operator guide](../guide/db2-client.md#full-unmodified-installation). Both succeeded (7/8s installation, 3/4s instance creation, reader/source). The 32-bit warnings remain outside x86-64 coverage. Matching installed SHA-256 on both guests for libdb2o.so (c8679d3951ce948eeb483abd0a61017390896d9569c8a326111457a372464580) and libgsk9ssl_64.so (46fc05265a1a0d794634477740b5ade02205f1bf4be5ed3d208964955535ea1d). The remote worker mapped libdb2o.so.1, libdb2.so.1, IBMOSauthclient and GSKit 9 under lib64/icc. No separate ICU library observed for these calls. No driver in the listener.
+
+The first remote validation succeeded but journal diagnostics showed a read-only db2dump. Binding a private runtime directory fixed logging. Switching generations masked an ad hoc home traversal ACL and produced a 503. Declaring the ACL with its execute mask and homeMode fixed this on both switches. The private log then showed sqloopenp on cfgcache/conlic.bin. Restricting the profile write exception to that existing file cleared the diagnostic. T/limited-real-{reader,source} and limited-deny-* passed with the final settings. See T/eval.nix for the complete public configuration and T/commands and T/results for the run list.
+
+T/scalar-* used research/db2/examples/read_only.rs with a CHADDRT-only TLS DSN in the service mount namespace under the service UID. Both returned the correct server, prepared string, empty and NULL lengths and UTF-8 hex. T/check.py verified POSTDATA, edition digest, Weg d’Épreuve, unique 8b (52), absent 7b and no 5678 hits. Both ran acceptance/api_contract.py http://127.0.0.1:8786 --prefix 1234 against the checked-in schemas. The initial offline Python build was interrupted to use the public cache. T/locktest verified a CHADDRM exclusive ledger lock before and after a remote ready call on reused CHADDRR SSL4 handle 140. During the call another CHADDRM transaction held publication exclusively for eight seconds. The ledger lock attempt timed out at two seconds while the read remained pending. Readiness succeeded after 7.779s on release. No DDL or changes to migrations.
+
+#### Standalone reader measurements
+
+T/bench.py measured each deployment separately, one HTTP connection per request, eight configured child slots. Cold ready was 452.5 ms remote and 550.4 ms local. Each row uses 16 warmups then 400 requests. Rates include the in-guest Python client and the manifest check. No performance gate or sustained capacity claim.
+
+| Host | Operation | Concurrency | Requests/s | p50 / p95 / p99 ms |
+| --- | --- | ---: | ---: | --- |
+| Remote | Ready | 1 | 914.6 | 1.071 / 1.189 / 1.243 |
+| Remote | Validate | 1 | 732.9 | 1.335 / 1.441 / 1.468 |
+| Remote | Ready | 8 | 2737.1 | 2.857 / 3.802 / 4.558 |
+| Remote | Validate | 8 | 2150.4 | 3.515 / 5.377 / 6.684 |
+| Local | Ready | 1 | 1057.6 | 0.930 / 0.970 / 1.017 |
+| Local | Validate | 1 | 830.4 | 1.201 / 1.238 / 1.306 |
+| Local | Ready | 8 | 3317.9 | 2.264 / 3.448 / 3.932 |
+| Local | Validate | 8 | 2732.4 | 2.769 / 4.180 / 5.248 |
+
+Linux smaps_rollup in KiB. PSS apportions shared pages. USS counts private clean and dirty pages. A single idle child had 47,502 / 47,480 KiB PSS remote / local. Listener alone used 4,220 / 4,214 KiB PSS.
+
+| Host, eight workers | Worker RSS | Worker PSS | Worker USS | Total service PSS |
+| --- | --- | --- | --- | ---: |
+| Remote active | 51804–52460 | 15686–15809 | 10756–10820 | 128073 |
+| Remote idle | 51804–52460 | 15686–15809 | 10756–10820 | 128097 |
+| Local active | 51932–52252 | 15693–15890 | 10764–10888 | 127918 |
+| Local idle | 51932–52252 | 15693–15890 | 10764–10888 | 127926 |
+
+Remote / local peak service charges from memory.peak were 93,659,136 / 94,060,544 bytes. Cgroup page charging differs from PSS. Each child reported two threads and five descriptors. The same PID handled both serial runs. Eight workers stayed stable through both parallel runs and three further 400-request ready batches. Final PSS equalled idle on each. MON_GET_CONNECTION showed eight CHADDRR SSL4 handles per service tested alone. T/kill-idle.py killed four idle children per guest individually, observed removal within about 6 ms at 5 ms polling resolution and verified all eight simultaneous requests each time. Replacement was on demand. T/newhandles-* confirmed new TLS handles.
+
+#### Standalone failure and recovery controls
+
+Tests below used the same two guests, five-second login plus one second of allowance, twelve-second statement timeout, thirty-second HTTP lifetime and 32 accepted HTTP sockets. T/negatives, T/runstall, T/wrong, T/leaf, T/rotatetest and T/restarttest contain the targeted private probes. Positive controls checked the published edition and actual validation. Both services passed doctor, managed ODBC and the OpenAPI checks including disconnected mode.
+
+* **TLS.** Each closed relay returned 503 in 5.021–5.092s. Pointing both relays at the real plaintext Db2 port yielded 503 in 6.003–6.004s, with successful recovery on port 50001. An unrelated CA on each service returned 503 in 5.098–5.349s. On the remote guest, wrong.p8.test resolved to the same IP and returned 503 twice. Rolling back the Nix system profile from generation 7 to 6 restored authenticated access without a database change. The separate TLS peer negotiated TLS 1.3 with the valid leaf and received SSLV3_ALERT_BAD_CERTIFICATE with the expired leaf. Neither peer implements Db2. The real server was restored and validation passed. A conflicting POSTDATA catalog entry targeting a closed loopback port left managed SwissTLS_POSTDATA operational over SSL4. Removed the test alias and node. A separately supplied P8External DSN and explicit TLS XML under /run/p8-ext also passed through nixosModules.swiss-address, with the expected server-side SSL4 sessions. Returned to the managed profile.
+* **Stalled handshakes.** Both services concurrently faced a silent peer for three rounds of eight. The peer saw 24 TLS ClientHellos and 24 socket closures from each host. Each round refused 96 additional ready calls per host within one second per call and served live. The 48 admitted requests returned 503 in 6.003–6.031s. Each child disappeared before reuse. Aggregate PSS during stalls ranged from 122,891 to 123,392 KiB. Third-round systemd stop took 4.424s after the burst, leaving no PIDs or cgroup. Both validated after restart. No proof of unbounded-duration stability follows from this finite run.
+* **Post-login bounds.** With the authenticated remote relay frozen, live remained available. The existing HTTP request limit closed the socket after 30.012s without an HTTP response, as specified in docs/product.md. The blocked worker disappeared. Thawing the relay restored validation on the next request. A separate 18s exclusive publication lock produced a 503 after 12.965s and the same worker recovered after release. The ODBC statement timer alone cannot enforce an end-to-end network deadline. Keep a supervisor deadline for standalone doctor.
+* **Rotation and restart.** Changed the disposable CHADDRR password in the admitted container. Both services rejected their retired credentials in 0.066–0.364s, then authenticated after atomic secret replacement and restart. Rechecked the journal, process arguments, environment, generated files, systemd metadata and private diagnostics for the current reader value during failures and success. No match outside intended credential files. Neither API had administrative credentials. After breaking the relays, the CLP reader query returned 1 with no rows. A count excluding the inspecting session confirmed zero others before normal db2stop (18s). Both APIs kept live, rejected stale reads and recovered without changing listener or worker PID after db2start (1s) and relay restoration. Db2 reported new encrypted handles 7 and 24.
+* **Schema and process failure.** T/drift switched the remote guest to CHADDRT. The precondition compared all seven version, hash and timestamp rows against D/preledger and all repository SQL hashes. The authorized fault committed a six-row ledger with the 007 projection still installed. Warm child 10524 returned 503 with the manifest error for ready, edition and search. Live remained available. Restored the exact seventh record, compared all rows again and confirmed readiness on that same worker. Arbitrary catalog drift with an intact ledger remains outside this test. T/activekill killed this worker during an actual blocked read. The call returned 503 at 452 ms, the child was reaped and a new child served after release. Killing the listener with a stopped IBM child in flight removed that child within 30 ms and restored service in 3.145s. Returned to POSTDATA.
+* **Maintenance.** T/maintenance selected only the local reader for backup.stopUnits. An intentionally impossible 999999 MiB minimum refused before stopping the local reader. With the standard minimum a connected remote reader blocked backup and the local service resumed. No session was forced. The first attempt immediately after remote stop still reported another connection. No partial set or receipt remained. The later inspection saw only the monitoring session. After explicitly rechecking local operation and confirming one local reader, the coordinated window succeeded in 6s. New protected set.W0Y1C9z6, timestamp 20261217224924, image SHA-256 8c3496058124f7c94570db50c4e33776ad1fc1c63aee6f67ac5bba3cba90ee11. The local reader resumed automatically, the remote reader explicitly. Both validated and both sets verified. Only set.2ca3wOUf has actual POSTDR restore evidence. Never infer cross-host exclusion from a host flock.
+* **Final state.** Both T/integrity checks matched all 4,312 installed regular files to their post-install SHA-256 lists. Service namespace tests confirmed traversal without home listing, no profile or driver modification, only conlic.bin writable within cfgcache and a private diagnostic mount. No original reader file, administrative state, media or engine socket access. Both passed final OpenAPI checks. Stopping the two remaining processes per service took 17 ms remote and 1.016s local. Both units returned success, both cgroups and diagnostic directories disappeared, and only the inspection connection remained. The source duration is consistent with the one-second disconnect grace. Clean process removal alone cannot establish SQLDisconnect completion. Reverified both backup sets before retiring the generated keys and credentials. Both guest archives matched on exit, both SSH sessions ended with 255 during poweroff, both serial consoles reported Power down and both QEMU processes exited zero. Removed the disposable console private key and preserved all protected disks and evidence. Do not reuse retired credentials.
+
+#### Phase 8 review boundary
+
+The requirement matrix above reflects the standalone results. Earlier agreement, driver and remote-reader blockers are superseded for this specific installation. No modified subset, private Nix realization or private binary cache was attempted. No independent signing material was supplied. No production or third-party deployment is authorized.
+
+* **Passed in scope.** Native local and remote readers, standalone authentication and TLS controls, scalar handling, transaction guard, generation rollback, worker bounds, recovery, hardening and coordinated backup. Existing image-adapter, upgrade, import and original restore evidence retains its own scope.
+* **Failed attempts reconciled.** Installer prerequisite, traversal mask and profile writes were corrected in the disposable deployment. The final authenticated checks passed. The first post-drain refusal remains unexplained. Check live Db2 sessions and existing sets before any retry.
+* **Blocked.** Use the [public reproduction procedure](#independent-physical-reproduction-of-the-pending-reader) on a second physical machine. No such builder was connected. Keep private reproduction excluded under the current permissions. The original restore target is occupied. A fresh corrected reservation requires another explicitly empty isolated POSTDR target.
+* **Not executed.** Loss exactly during transaction completion, mid-write storage failure, independent cross-host writers, an upgrade of a restored instance, external runner throughput, licensed corpus scale and independent operator verification. No inference from the public seed about deployed throughput. No expansion of the authorized topology. Keep Phase 8 open.
+
+T/guide extracted the client module directly from the guide and combined it with remote-tls.nix and the same test host settings. The resulting system path matched the deployed managed reader exactly (z3qxr0v788r7lxpvf6hbzg6xyzvnm7f3). T/ci ran dev-shell just ci with local bounded concurrency in 42s, passing the locked flake, independent consumers and 188-commit history scan. Existing bootstrap commit subject deviation acknowledged by the repository checker. Reader patch SHA-256 and both reconstruction manifests still match the public reproduction procedure.
+
+T/security passed in 2s with an isolated index of all twelve changed files, history and working-directory scans. No secrets detected. T/docs rebuilt the locked manual and formatting checks in 1s. git diff --check passed. No migration or lockfile changed. No Phase 8 continuation commit.
+
+### Final fault controls on the standalone candidate
+
+2026-12-18, local branch refactor/idiomatic-nixos, base 9b924610bafe57a82a3d19cbff25d5772408fd3c. Phase 8 remains open. C denotes the protected resume-9b92461/closure8 directory under the same qualification root. C/commands and C/results index the timed probes. Fresh copy-on-write layers preserved the earlier guests, synthetic data and backup sets. The Community source stayed on the recorded 12.1.5.0 digest with manifest 007. All network cuts and storage limits below were guest-local.
+
+* **Reader transaction completion passed.** C/tx.diff added a bounded pause immediately before the real ODBC completion calls and error markers to a private build of the accepted reader. C/tx cut the guest TLS relay at that barrier on ready and an unavailable edition, then released the worker. Both commit and rollback returned SQLSTATE 08007, HTTP 503 in six seconds. The same process (1040) recovered with CHADDRR SSL4 handles 26 → 44 → 63. Each replacement passed the edition, Unicode query and validation probes. This targets completion failure, without claiming the server committed any particular request. The earlier RR and concurrent DDL probes cover manifest lock retention. The uninstrumented service passed again. No fault hooks in the product.
+* **Restore passed.** Prepared a new empty instance on the restore overlay, leaving the original tree separate. The first bootstrap lacked its tmpfiles state directory. Recreated it before initialization (18s). C/restore-check rechecked set.2ca3wOUf, proved refusal with an existing postdr sentinel intact, moved the sentinel aside and ran the real restore unit against the empty destination (99s combined). The new reservation gave db2inst1 rwx, CHADDRR and the migration group traversal only, mask --x and others no access. Reader listing and writing and writer traversal were denied. C/dr-query exercised restored POSTDR with the original adapter, including active and retained data, search and positive and negative validation. The occupied catalog check refused further restore. Earlier transfer and snapshot comparisons remain applicable.
+* **Physical write failure passed after diagnostic correction.** On the source overlay alone, used a 1 MiB preflight floor and a separate 12 MiB tmpfs on the container backup path. The physical write failed with SQL2419N after preflight. Exit 4 alone appeared as NOPERMISSION. The wrapper now identifies the private set on failure and confines both output streams to its log. C/shortwrite2 reproduced the engine error in 6s with the corrected message, reader resumption and no verification marker. Retained both partial sets separately. Removed the temporary mount and rechecked SHA256SUMS and VERIFIED on set.2ca3wOUf and set.W0Y1C9z6. The public admin regression checks the diagnostic boundary and preservation of prior bytes.
+* **Independent writer contention passed.** Explicitly authorized separate reader overlay, API masked, dedicated temporary test identity, unmodified client and CHADDRW over TLS. C/refusebusy rejected backup with the independent session present (2s). C/w1 held begin_import and record_import_build uncommitted. MON_GET_APPL_LOCKWAIT showed the database-host writer (LOCAL 200) waiting for the remote writer (SSL4 195) on a row. Remote rollback released it without a committed remote attempt. The second host did not run native IMPORT. This tests Db2 coordination and offline refusal, with no claim that flock spans hosts or excludes an uncoordinated DBA.
+* **Mid-IMPORT exhaustion passed.** Derived a ten-record fixture from the prior synthetic edition, date 20440304 and house 9b. C/p8.zip SHA-256 17de733b6bb815197f207cd844b647f4ff7d7ebf0848827092f93faf97b964a0. On a 96 KiB work mount, native IMPORT committed tables 00–02 then reported inconsistent utility counts at 03. Attempt 62 reached FAILED. Checked utility absence, lease, staging, recovery and validation against the old publication (22, 8b). C/actual-small repeated with the correction below and attempt 65 also reached FAILED with no outstanding lease or staging.
+* **Receipt defect corrected.** A separate 40 KiB mount left a zero-byte attempt file and a committed STAGING row (63). Two fresh inspections, target and archive checks, private work, utility and session checks established the outcome before the writer failed that attempt once. No replay. Writer now holds begin_import uncommitted until the full private receipt is synced and published without replacement and both directories are synced. A write error rolls back. Completion failure discards the session. The Rust regression covers complete private receipts and refusal to overwrite. After correcting a missing harness DSN, C/actual-receipt reproduced ENOSPC without a partial receipt or new committed attempt. C/recheck-receipt matched prior state. The active digest still resolved to attempt 22 on deliberate duplicate import.
+* **Successful corrected publication.** C/published ran the corrected CLI against /incoming/p8.zip with the expected hash and regular /work. Attempt 66 published ten records in 5s. Both native services validated 9b, rejected 8b as active and passed the credential and diagnostic checks. C/houses confirmed both published attempts and house designations, only 66 active. Zero staging rows, leases or remaining writer sessions. The earlier controlled worker measurements retain their original fixture scope.
+* **Full offline installation passed.** C/vendor and C/vendor2 exposed missing root context and an unresolved guest hostname during instance creation. Retained the partial overlay. The isolated setup now supplies root identity, accessible chroot root, loopback and local hostname resolution. On a fresh reader layer C/vendor5 installed CLIENT and created the instance in 18s. Adapter and GSKit hashes matched the standalone inventory. C/itest rejected an incorrect digest and a changed private manifest, and a repeat preserved the setup log and manifest. C/afteruse and C/postcheck verified the tree after authenticated service use and a candidate NixOS activation. C/lastit retested verification and idempotence after moving the reader account preflight earlier. C/final_tls showed CHADDRR SSL4 on both readers. Only the holder's prior acceptance was recorded. No vendor object was patched or entered a Nix store.
+* **Retirement passed.** Removed temporary reader and administrative secrets and test keys, rotated and locked the temporary writer and retired the management key. Rechecked archive hashes on both client guests. All six C guest runs recorded power down, including the failed installation layer. Preserve the private disks, reports, partial runs, verified sets and original archive. Resumption requires fresh management access and credentials. No host activation, external deployment or Git integration.
+
+### Final public reproduction
+
+Use this comparison in place of the earlier reader-only recipe. C/public-comparison contains exactly base.tar, final.patch, identities and closure. Move only these four public files to a distinct physical x86-64 builder, for example the original WSL machine on different hardware. They contain the baseline checkout, pending implementation and public manifests. No guest state or IBM media is needed. No transfer has been made. To regenerate the first two files from this checkout before committing, use an empty directory outside the repository.
+
+```bash
+rev=9b924610bafe57a82a3d19cbff25d5772408fd3c
+out=$(mktemp -d)
+git archive --format=tar "$rev" > "$out/base.tar"
+git diff --binary --full-index --no-ext-diff --no-renames "$rev" -- . ':!docs' ':!STATUS.md' > "$out/final.patch"
+```
+
+The delta excludes pending documentation to avoid embedding its own checksum. The baseline supplies the original documentation. This reproduces the five selected outputs. Neither a private package nor the edited manual is among them. The lock pins nixpkgs c5c4a43b0e8056328ec4529f735cabdb8f1942bb and treefmt-nix 6a8b297e5511e51b6da5b6c72de8ff85aba1dcaf. Native Nix 2.34.7, sandbox on, one local job, six cores. Record the second machine's actual version (previously 2.35.6), physical identity separately and effective sandbox. Use a local daemon and no remote store. From the directory with the four files, use Bash, Git, GNU tools, jq and flake-enabled Nix. The archive extracts the exact checkout even when local commits have never been pushed. The first build may substitute public inputs and outputs. Only the second forced build counts. Retain its full log showing five local rebuilds and both comparisons. Diagnose lock, settings, Nix version, derivation and then content differences separately.
+
+```bash
+set -euo pipefail
+ref=$PWD
+rev=9b924610bafe57a82a3d19cbff25d5772408fd3c
+sha256sum -c <<'HASHES'
+dbc34aae884a7bf41beb8771775daf5e8bf101141009055f99e51df1d23d89e8  base.tar
+efbc96d25a82f43f92b3d6863f6647aaf7a6a0d00b704fa0b1bba6e2a640ab2f  final.patch
+396f515ed6322c8ddfd5ffdc470458433b28faea33f7bf071d04c1f101819252  identities
+efbf41440839f8e6889f906c8f18a7aeba6796a058c23b0dbc0dabd219765608  closure
+HASHES
+test "$(git get-tar-commit-id <base.tar)" = "$rev"
+work=$(mktemp -d)
+echo "Keep evidence in $work"
+mkdir "$work/public"
+tar xf base.tar -C "$work/public"
+cd "$work/public"
+git apply --check "$ref/final.patch"
+git apply "$ref/final.patch"
+echo '163cc6c146fccc3075e83f6b55ca5db93887a62dcee7e30118e33712cc8ef420  flake.lock' | sha256sum -c
+pin="path:$PWD"
+test "$(uname -m)" = x86_64
+{ nix --version; uname -srmo; } | tee ../builder
+nix flake metadata --no-update-lock-file --json "$pin" > ../metadata.json
+args=("$pin#default" "$pin#swiss-address-headless" "$pin#rocky-service"
+      "$pin#checks.x86_64-linux.rocky-loader" "$pin#db2-client-installer")
+build=(nix build --no-link --no-update-lock-file --print-out-paths --max-jobs 1 --cores 6 --builders '' -L)
+"${build[@]}" "${args[@]}" > ../public.out
+"${build[@]}" --offline --no-substitute --rebuild "${args[@]}" > ../forced 2> ../rebuild.log
+cmp ../public.out ../forced
+mapfile -t paths < ../forced
+test "${#paths[@]}" -eq 5
+for i in "${!paths[@]}"; do
+    path=${paths[i]}
+    drv=$(nix eval --offline --no-update-lock-file --raw "${args[i]}.drvPath")
+    grep -F "$drv" ../rebuild.log >&2
+    printf '%s\t%s\t%s\n' "$path" "$drv" "$(nix hash path "$path")"
+done > ../identities
+nix path-info --offline --recursive --json --json-format 1 "${paths[@]}" |
+    jq -r 'to_entries[] | [.key,.value.narHash] | @tsv' | LC_ALL=C sort > ../closure
+diff -u "$ref/identities" ../identities
+diff -u "$ref/closure" ../closure
+sha256sum ../identities ../closure
+```
+
+Desktop C/repro, 128s including preparation, passed all five forced comparisons. C/dry reconstructed the checkout and regenerated both comparison files from the recorded outputs. The reference closure has 102 unique path and NAR hash pairs. The identities file lists output, derivation and NAR hash in command order.
+
+```text
+/nix/store/kl5x14v83q4mjkjyw3b028vbdbia6nwj-swiss-address-0.2.1	/nix/store/kxjy88r36p6d46v7xdsjvfd38la7z8m2-swiss-address-0.2.1.drv	sha256-7PCoBtf/eRiug8+60rGHibvXHCPcMkV3+fsAf2H3Ox4=
+/nix/store/8qzg6qscf57rh6353rxgjiqq0bv2db9l-swiss-address-headless-0.2.1	/nix/store/kaqsqb1yggfzadir7fwn0fbi05d3h79i-swiss-address-headless-0.2.1.drv	sha256-xjfUWWnttHUB2B55OB35qMaEwalAWkCAg7V5o7d0iiM=
+/nix/store/88rzaxm4qp5fcabh8byd24p3dfyhs7p9-swiss-address-rocky9-0.2.1	/nix/store/zd8v1csn6gqyqhjmpg8gfg7ki5b61frx-swiss-address-rocky9-0.2.1.drv	sha256-pe4kSVCIbIiTlCI8SbOA3zvY7EZsHYoSe2W4DnIEAR0=
+/nix/store/wyf2fl18i24w5jyc3adygg0slmgksmgl-swiss-address-rocky-loader-test	/nix/store/jyxqdn19lksv40l2rdq59rqzmxfabf51-swiss-address-rocky-loader-test.drv	sha256-d6xi4mKdjkX2JFicDIv5niSzpyI0m/Hnm8GGAIU04kY=
+/nix/store/5krspkabmblqrfzvkavnlsr8smxzkijn-swiss-address-install-client	/nix/store/1776xqrsap3vc1gf9gyppgp9yb9w7s12-swiss-address-install-client.drv	sha256-IvPSEW8PkLN1ytoYXLCHQH42hLF3+cwFycR3Gj+nlEU=
+```
+
+### Final Phase 8 review
+
+**Open, 2026-12-18.** The [matrix](#phase-8-requirement-cross-check) separates the accepted IBM evidence from public tests and unresolved gates. C/fullci ran `nix develop --offline --no-update-lock-file -c just ci` with the private build directories and local concurrency capped at two jobs, eight cores. Passed in 54s with 20 flake checks, 14 independent consumer configurations and the 188-commit history scan. C/rust passed `cargo fmt --all --check`, `cargo clippy --workspace --offline --locked --all-targets -- -D warnings` and `cargo test --workspace --offline --locked` (64 tests, 5s total). C/apps built both corrected binaries in 30s. The installer check now uses the already available minimal ShellCheck after stopping an unnecessary offline compiler rebuild. No IBM dependency in public checks.
+
+C/vmcheck ran `nix build --offline -L --no-link --no-update-lock-file --max-jobs 1 --cores 6 --print-out-paths "path:$D/public#$target"` on the reconstructed software candidate in two bounded queues. Here D points to C. Each cell gives command seconds / NixOS test script seconds. All passed.
+
+| Target | KVM one vCPU (-kvm) | TCG two vCPUs |
+| --- | --- | --- |
+| module-test | 15 / 13.28 | 34 / 31.47 |
+| remote-transport-test | 21 / 17.70 | 54 / 49.96 |
+| db2-lifecycle-test | 65 / 56.68 | 152 / 147.89 |
+| greenfield-test | 14 / 11.38 | 34 / 30.39 |
+
+Greenfield Docker listened at 9.74s and 26.49s respectively. No containerd startup timeout observed. Retain the 300-second assertion and earlier one-vCPU diagnostic. The WSL issue remains unexplained. The earlier restricted offline job is evidence for 9b92461 only. The seed enumerator requires a commit. After a separately authorized reviewed checkpoint regenerate it twice, compare roots, inspect the added public installer dependencies and rerun the isolated job before considering any deployment. No deployed runner performance claim.
+
+**Actions and limits.** Run the [public comparison](#final-public-reproduction) on a second physical machine and return the two manifests, builder details and forced build log. Preserve the first post-drain discrepancy as an operational caveat. Recheck live sessions before another offline backup. Only the original set has been restored. Keep verified backups and guest layers protected. Do not reuse retired secrets. A separate restored-instance upgrade, external runner, new Rocky rollout, licensed corpus, publication or external operator work requires the applicable access and scope. The signed-image question remains distinct from the operator's authenticated acquisition. Do not pursue the excluded modified subset without new rights. No production qualification, Phase 8 completion or Phase 9 authorization follows from these results.
+
+#### Overnight checkpoint, 2026-12-18
+
+C/finalci repeated the locked CI after the guide and report updates in 43s, 20 checks and 14 consumers passed. C/final-security passed on a separate index covering every changed path, the 188-commit history and working tree. Only the previously recorded bootstrap subject exception was reported. C/handoff scanned the four comparison files including the archive with no leak detected. No applied migration or lockfile changed. Git diff whitespace checks passed. The 23 paths (18 modified and five intent-to-add) remain uncommitted at 9b92461.
+
+The desktop had no active build, guest, container or database job at the final inspection. All six guest consoles recorded power down, their disks are retained and the temporary management key is gone. Keep both verified backup sets, the original client archive and protected evidence under ~/.local/state/swiss-address/p8-cd0415f/resume-9b92461/closure8. The location contains private material. Only its public-comparison subdirectory is prepared for the second physical builder. Resume from STATUS.md, confirm HEAD and working tree, then compare the five public builds using the instructions above. No new IBM run is necessary for that comparison. Phase 8 remains open. No commit, integration or Phase 9.

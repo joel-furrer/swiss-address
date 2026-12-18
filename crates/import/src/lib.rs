@@ -49,6 +49,16 @@ fn private_file(path: &Path) -> std::io::Result<File> {
         .mode(0o600)
         .open(path)
 }
+fn persist_receipt(work: &Path, database: &str, id: i64) -> std::io::Result<()> {
+    // A partial numeric ID could designate an unrelated attempt during recovery.
+    let mut receipt = tempfile::NamedTempFile::new_in(work)?;
+    writeln!(receipt, "{database} {id}")?;
+    receipt.as_file().sync_all()?;
+    receipt.persist_noclobber(work.join("attempt"))?;
+    File::open(work)?.sync_all()?;
+    File::open(work.join(".."))?.sync_all()
+}
+
 fn small_text(path: &Path, limit: u64) -> Result<String> {
     let mut text = String::new();
     File::open(path)?
@@ -260,19 +270,16 @@ pub fn import_verified(
     if let Some(directory) = pending {
         let _ = directory.keep();
     }
-    let (id, disposition) = writer.begin(Source {
+    let source = Source {
         archive: &digest,
         member: &src.member_sha256.to_string(),
         member_name: &src.member_name,
         date: &src.inspection.effective_date,
         code: &src.inspection.edition_code,
         count: src.inspection.total() as i64,
-    })?;
-    // No bulk lease or partial utility commits exist before the durable receipt.
-    let mut receipt = private_file(&work.join("attempt"))?;
-    writeln!(receipt, "{database} {id}")?;
-    receipt.sync_all()?;
-    File::open(&work)?.sync_all()?;
+    };
+    let (writer, id, disposition) =
+        writer.begin_with_receipt(source, |id| persist_receipt(&work, database, id))?;
     match disposition {
         Disposition::Published => {
             println!("database={database} attempt={id} disposition=PUBLISHED")
@@ -358,6 +365,18 @@ pub fn recover(database: &str, run: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn receipt_is_private_complete_and_never_replaces_an_attempt() -> std::io::Result<()> {
+        let work = tempfile::tempdir()?;
+        persist_receipt(work.path(), "CHADDRT", 12345)?;
+        assert!(persist_receipt(work.path(), "CHADDRT", 123).is_err());
+        let path = work.path().join("attempt");
+        assert_eq!(path.metadata()?.mode() & 0o777, 0o600);
+        assert_eq!(fs::read_to_string(path)?, "CHADDRT 12345\n");
+        assert_eq!(fs::read_dir(work.path())?.count(), 1);
+        Ok(())
+    }
+
     #[test]
     fn statistics_privilege_boundary_has_only_fixed_arguments() {
         assert!(statistics_command("POSTDATA", None).is_err());

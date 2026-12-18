@@ -75,7 +75,17 @@ impl Reader {
 
 impl Reader {
     pub fn query(&self, f: &Filters, op: Operation) -> Result<Value, ReadError> {
+        self.query_with_login(f, op, || Ok(()))
+    }
+
+    pub fn query_with_login(
+        &self,
+        f: &Filters,
+        op: Operation,
+        connected: impl FnOnce() -> Result<(), ReadError>,
+    ) -> Result<Value, ReadError> {
         let conn = self.connect()?;
+        connected()?;
         let session = ReadSession {
             connection: &conn,
             query_seconds: self.config.query_seconds,

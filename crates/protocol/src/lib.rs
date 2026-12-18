@@ -1,6 +1,6 @@
 //! Public directory query types and route names.
 pub mod response;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -8,7 +8,7 @@ pub struct InputError(pub &'static str);
 
 macro_rules! source_id {
     ($name:ident, $width:literal) => {
-        #[derive(Deserialize)]
+        #[derive(Deserialize, Serialize)]
         #[serde(try_from = "String")]
         pub struct $name(String);
 
@@ -37,7 +37,7 @@ source_id!(LocalityId, 10);
 source_id!(StreetId, 13);
 source_id!(HouseId, 13);
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Serialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Filters {
     pub postcode: String,
@@ -53,7 +53,7 @@ pub struct Filters {
     pub unnumbered: bool,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum Operation {
     Ready,
     Edition,

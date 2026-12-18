@@ -1,6 +1,6 @@
 # Db2 client and managed ODBC on NixOS
 
-The candidate module can generate private ODBC configuration for the native reader. The full IBM 12.1.5 client archive and its TLS behavior still require qualification. Existing installations can continue using their qualified external DSN and runtime. The Rocky service, writer CLP and released flake inputs have their own existing setup.
+The candidate module generates private ODBC configuration for the native reader. The [full unmodified installation](#full-unmodified-installation) passed local and remote TLS tests against the isolated 12.1.5 Community server. This evidence covers the external driver path only. Existing installations can continue using their qualified external DSN and runtime. The Rocky service, writer CLP and released flake inputs have their own existing setup.
 
 ## Configure the reader
 
@@ -62,6 +62,8 @@ Setting `openFirewall = true` adds the fixed API port to the host's allowed TCP 
 
 ## Boot, outages and credential rotation
 
+Each read worker is a reusable process with one private ODBC session. The HTTP process validates and limits requests, sends queries over an inherited Unix socket and reaps a timed-out child before reusing the slot. The service and doctor require Linux procfs to re-execute the same binary. Keep configuration and credentials stable until restart. New processes read the same invocation and credential path. Allow memory for one driver per busy slot and measure the actual service cgroup.
+
 The enabled reader is wanted by multi-user.target. It binds loopback or wildcard addresses after network.target. A specific non-loopback bind also requests network-online.target to allow the host's configured address to appear. Boot never probes a remote database. With Type=exec, systemd bounds the unit start operation to 30 seconds and can mark the unit active before its listening socket is available. Use the HTTP liveness endpoint to verify that it accepts requests. systemd restarts a failed process after three seconds, subject to five starts per minute. systemd sends SIGTERM on stop. The server stops admitting sockets and drains accepted requests within its configured request lifetime. The unit's stop timeout adds ten seconds to that lifetime.
 
 Use `/api/v1/live` to check the running HTTP process and `/api/v1/ready` to exercise the reader. An unavailable Db2 connection yields HTTP 503. The next request can open a fresh connection. Bounded reader workers, login and statement deadlines and the HTTP request lifetime apply separately. The reader discards handles on ODBC, unexpected-result, commit or rollback errors. The API performs no background reconnection loop. The unit requests journal rate limiting during sustained failures. Confirm effective driver deadlines with the installed IBM client.
@@ -96,11 +98,76 @@ tar -tzf "$vendor/$name" > "$vendor/$name.members"
 
 Compare the digest or signature to IBM's separately supplied verification information when available. Record the exact acquisition source if IBM supplies none. Inventory component archives and their license/notice files offline before extracting reviewed members in an isolated private workspace. Installer top-level listings alone can miss nested libraries. Report the file path, verified digest, applicable terms and permitted builder scope to resume private qualification.
 
+## Full unmodified installation
+
+IBM identifies Linux x86-64 PTF DYN2606181600AMD64 and build s2606181600 in the [12.1.5 release inventory](https://www.ibm.com/support/pages/db2-version-121-mod-5-fix-pack-0-linux-unix-and-windows). Its Signature field is the version number. IBM documents detached signatures and public keys for Linux images. The public inventory did not furnish an independently trusted checksum, detached signature or key for this client tarball. An authenticated order and matching local copies provide acquisition and continuity evidence. Report cryptographic verification separately.
+
+For an entitled full client, preserve the installer and vendor tree. Use [IBM db2_install](https://www.ibm.com/docs/en/db2/12.1.x?topic=commands-db2-install-install-db2-database-product) in a private compatible environment. Check the client prerequisites with `./db2prereqcheck -c -v 12.1.5.0`. Noninteractive installation requires confirmation of the holder's existing acceptance with `-y`. Select CLIENT and the full path /opt/ibm/db2/V12.1. Keep the client profile and registry separate from the application package. Use the external driverLibrary setting in the managed example and supply the dependency search path only to the reader unit. Verify actual CLI and GSKit loading, the client instance, writable caches, credentials and TLS before admitting requests. The private qualification record tracks what has run on NixOS. This approach requires its own installation and access rights. It requires neither a changed RUNPATH nor the candidate subset.
+
+For the [tested guest profile](../proposals/nixos-refactoring-progress.md#standalone-client-on-both-nixos-guests), use the external path above and add these definitions to the host module with arguments `lib` and `pkgs`. The public closure contains the loader dependencies. The IBM tree and registry remain private local state. Reserve the dedicated account and its empty home before client installation. Apply the service bindings only after the vendor instance exists.
+
+```nix
+{
+    users.groups.db2cli = {};
+    users.users.db2cli = {
+        isSystemUser = true;
+        group = "db2cli";
+        home = "/var/lib/db2cli";
+        createHome = true;
+        homeMode = "0710";
+        shell = pkgs.bashInteractive;
+    };
+    systemd.tmpfiles.rules = [
+        "a /var/lib/db2cli - - - - u::rwx,u:swiss-address:--x,g::---,m::--x,o::---"
+    ];
+    systemd.services.swiss-address.serviceConfig = {
+        RuntimeDirectory = [ "swiss-address-db2dump" ];
+        BindPaths = [ "/run/swiss-address-db2dump:/var/lib/db2cli/sqllib/db2dump" ];
+        ReadWritePaths = [ "/var/lib/db2cli/sqllib/cfgcache/conlic.bin" ];
+    };
+    systemd.services.swiss-address.environment = {
+        DB2INSTANCE = "db2cli";
+        LD_LIBRARY_PATH =
+            "/opt/ibm/db2/V12.1/lib64:/opt/ibm/db2/V12.1/lib64/icc:"
+            + lib.makeLibraryPath [
+                pkgs.libxcrypt-legacy
+                pkgs.linux-pam
+                pkgs.libxml2_13
+                pkgs.stdenv.cc.cc.lib
+                pkgs.libaio
+                pkgs.krb5
+                pkgs.numactl
+            ];
+    };
+}
+```
+
+Keep media outside the flake source and verify the full SHA-256 before running the installer. Use a dedicated private installation step and record the installer version, input digest, public prerequisites, product path and [client instance creation](https://www.ibm.com/docs/en/db2/12.1.x?topic=clients-data-server) separately. A managed account alone does not create the IBM instance. Confirm runtime access as the service identity. Limit profile writes to the observed cache file and service-private diagnostics. Verify the executable and library inventory before and after service use. Do not rerun the installer on ordinary activation or automatically replace an existing copy. A NixOS rollback changes the declared service and dependencies independently of this installation.
+
+The tested installer ran inside each guest in a private mount namespace with the Rocky 9.9 minimal root pinned in nix/rocky-image.nix. Direct NixOS prerequisite detection had failed with DBT3505E. This is a compatibility test without a vendor support claim. The installed reader runs directly under systemd on NixOS. No installer, container or compatibility root is required at reader startup.
+
+### Explicit offline installer
+
+On a dedicated private x86-64 NixOS guest, include `inputs.swiss-address.packages.x86_64-linux.db2-client-installer` in `environment.systemPackages` using the locked public input. The public package contains the command and references the pinned installation tools. Preload its closure before disconnecting. The application has no dependency on the installer. Prepare the accounts above including swiss-address, stop the reader and restrict guest access to authorized users. Use a fresh installation root, empty /var/db2 and empty /var/lib/db2cli. Reserve space for the archive, temporary copies, Rocky root and final tree.
+
+Acquire the authorized archive once per version and keep it in private custody. Transfer the unchanged bytes only to entitled guests over a protected channel. Use a private root-owned directory and a root-owned 0400 or 0600 regular file. Keep it out of the Nix store, flake, caches and service environment. Verify the [rights and provenance](#verify-the-input-and-scope) first. **Only a holder who has already read and accepted the applicable terms** may record that decision. The following explicit guest command passes IBM's -y flag on first installation. There is no activation hook.
+
+```bash
+sudo swiss-address-install-client install --record-existing-acceptance /var/lib/p8-client/v12.1.5_linuxx64_client.tar.gz
+sudo swiss-address-install-client verify
+```
+
+The command locks /var/lib/swiss-address-client and checks SHA-256 `422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526` on a private copy before unpacking. It validates the signed RPMs, runs db2prereqcheck, db2_install for CLIENT and db2icrt for the db2cli client instance. Setup uses private mounts and loopback-only networking. This is privileged installation of trusted software. The temporary root exposes guest devices, proc and sys, and the guest store read-only. No vendor path is a Nix build input.
+
+A repeat checks the archive and existing installation without reinstalling. Standalone verify needs no archive. Both check required registry and instance paths and compare the versioned product tree against the private manifest of content hashes, paths, links, modes and numeric ownership. This local baseline detects drift. It does not authenticate the first install or hash mutable instance state. Preserve setup.log and any pending marker under /var/lib/swiss-address-client on failure. Reconcile with the registry, inventory and instance before proceeding. Never adopt an unknown installation by regenerating the manifest.
+
+After installation check db2level under the client profile, the traversal ACL and the service mounts. Provide the protected reader credential and CA, start the unit, check live, ready, expected edition, known addresses and CHADDRR over SSL4 and repeat verify. For an upgrade prepare a separate authorized installation with its own reviewed media pin, registry, instance and receipt. Qualify and switch the reader explicitly. Retain the old environment for rollback. V12.1 alone does not identify a fix pack. The versioned tree is read-only to the service. Vendor-created state remains outside Nix generation rollback and there is no byte-reproducibility claim for this installation.
+
 ## Private Nix media intake and loader test
 
-Conventional packaging remains the first choice. A public fetch and publication require verified rights. The private candidate pins the supplied bytes and selects the inventoried adapter layout. An operator-supplied fixed-output input is implemented for the private route. The following procedure realizes **the unchanged archive only**. Use a private x86_64-linux builder whose store readers, build logs and backup scope are authorized. Disable upload hooks and public cache publication for that builder and all downstream unit/system closures. Store files are readable by other local users. Nix metadata cannot enforce cache upload policy.
+**Excluded from the qualified deployment.** Conventional private packaging requires separate permission for every operation below. A public fetch and publication require verified rights. The private candidate pins the supplied bytes and selects the inventoried adapter layout. An operator-supplied fixed-output input is implemented for the private route. The following procedure realizes **the unchanged archive only**. Use a private x86_64-linux builder whose store readers, build logs and backup scope are authorized. Disable upload hooks and public cache publication for that builder and all downstream unit/system closures. Store files are readable by other local users. Nix metadata cannot enforce cache upload policy.
 
-For the measured 12.1.5.0 archive use the [private reader procedure](#private-reader-candidate) directly. The standalone media-only check below is optional. Only run it after confirming these rights, from the project checkout with the pinned flake inputs already present.
+For the qualified external runtime skip store intake and use the [full unmodified installation](#full-unmodified-installation). The standalone media-only check below is optional. Only run it after confirming these rights, from the project checkout with the pinned flake inputs already present.
 
 ```bash
 set -eu
@@ -125,7 +192,7 @@ Compare the independently verified SRI with the private package pin before build
 
 Once an entitled package exposes its adapter, select the private test as `import (project + "/nix/tests/db2-client.nix") { inherit pkgs client; }` in the private consumer. Build that expression on the isolated builder using the same offline/no-substitute/no-remote-builder arguments. It checks the ELF class/machine, eager dynamic loading and ODBC symbols in a clean process. Then use the candidate-generated DSN on an authorized isolated instance to exercise the project's read-only probe, UTF-8, SQL NULL, empty results, scalar length, authentication and three TLS rejection cases. Confirm real file accesses, runtime writes and pool reconnection and record the identity and observations. Compare two independent package builds before claiming reproducibility. [Read-only probe](../../research/db2/examples/read_only.rs)
 
-A verified versioned external runtime is the third route if license review or a reproducible private build establishes a concrete blocker. Private licensing and runtime qualification remain open. Existing externally qualified deployments can keep using their current DSN while this work proceeds.
+The full external installation is the tested route for this private qualification. The modified subset remains excluded. Existing externally qualified deployments can keep using their current DSN while this work proceeds.
 
 
 ### Read-only media inventory
@@ -142,11 +209,11 @@ Read `client/db2/license/en_US.iso88591/client_LI_en` from the original archive.
 
 | Operation | Evidence required from the operator |
 | --- | --- |
-| Authenticate | Retain the Fix Central order and separately authenticate the corresponding signing key. IBM describes [detached signatures for Linux installation images](https://www.ibm.com/docs/en/db2/12.1.x?topic=installing-requirements-db2-products). Use the [verification method matching the actual signature and key](https://www.ibm.com/docs/en/db2/11.5.x?topic=installing-code-signing-db2-images-post-02282023). Record the verified key fingerprint, command, outcome and archive digest privately. Local byte agreement alone cannot prove origin. |
+| Authenticate | Record the authenticated Fix Central order or the holder's acquisition statement and local hash. Check the exact order for verification files. IBM describes [detached signatures for Linux installation images](https://www.ibm.com/docs/en/db2/12.1.x?topic=installing-requirements-db2-products). If supplied, authenticate the key separately and use the [verification method matching the actual signature and key](https://www.ibm.com/docs/en/db2/11.5.x?topic=installing-code-signing-db2-images-post-02282023). Record the verified key fingerprint, command, outcome and archive digest privately. Local byte agreement alone cannot prove origin. |
 | Extract, install and run | IPLA §1(a–g) addresses partial copies, installation supporting authorized use, a backup copy, notices, users acting for the licensee and limits on separate use. The LI limits use to Db2 12.1 or successors. Supporting programs including GSKit and ODBC/CLI must support the principal program. Confirm entitlement covers the selected subset, each guest and builder and every operator. |
 | Change ELF files | The LI's Modifiable Third Party Code section concerns specifically identified third-party code. Review NOTICES and NON_IBM_LICENSE and obtain an applicable basis for changing IBM RUNPATHs. The candidate changes vendor files. Stop before building if that basis is absent. |
 | Private Nix propagation | Inventory store readers, build accounts, logs, mirrors, backups and downstream closures. Confirm copying and access rights for every destination and organizational boundary under §1(c–g). Isolate the store and disable upload hooks, external builders and substitution. A trusted cache signature authenticates a build without granting deployment rights. |
-| Automate acquisition | IBM describes [secure Fix Central transfer methods](https://www.ibm.com/support/pages/changes-fix-central-bulkftp-download-method). Confirm product-specific access, service-account permission, order and signature handling before automating. No stable authenticated unattended URL was established. Prefer one verified acquisition per version with requireFile and explicitly permitted private transfers. |
+| Automate acquisition | IBM describes [secure Fix Central transfer methods](https://www.ibm.com/support/pages/changes-fix-central-bulkftp-download-method). Confirm product-specific access, service-account permission, order and signature handling before automating. No stable authenticated unattended URL was established. Prefer one verified acquisition per version with explicitly permitted private transfers. The external installer requires no store intake. |
 | Distribute externally | The LI Redistributables section lists Unix libdb2o.so and libdb2o.so.1. Check each object against the list, the value-added application condition, purpose, notices, trademark restrictions and protective end-user agreement. No blanket right for the archive, modified subset or system closure was established. Keep the public flake free of these bytes. |
 
 The candidate assembles BASE_CLIENT, DB2_PRODUCT_MESSAGES_EN and GSK_CRYPTO from the supplied archive. Its reader layout includes the unixODBC adapter, dependent vendor libraries, configuration templates, conversion and message data, authentication plugins, notices and GSKit 9 with its signed ICC tree. It excludes CLP and the administrative API shim that needs server libdb2e and vendor ICU 77. Static inspection of 413 selected paths found external ELF dependencies on glibc, the C++ and GCC runtimes, legacy libcrypt, PAM, libxml2.so.2 and Kerberos. The derivation sets explicit runpaths on the top-level shared libraries and client authentication plugins, leaving the ICC objects intact. Runtime loading, additional plugins, ICU/GSKit discovery, NSS, registry access and service-private mutable files remain qualification gates.

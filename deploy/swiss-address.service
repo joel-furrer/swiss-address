@@ -10,6 +10,7 @@ Environment=SWISS_ADDRESS_DATABASE=CHADDR
 Environment=SWISS_ADDRESS_LISTEN=127.0.0.1:8786
 ExecStart=/opt/swiss-address/current/bin/swiss-address serve
 Restart=on-failure
+KillMode=mixed
 RestartSec=3s
 # Allow the maximum supported request lifetime and bounded reader teardown.
 TimeoutStopSec=130s

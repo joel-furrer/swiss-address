@@ -2,6 +2,7 @@
 import fcntl
 import hashlib
 import pwd
+import re
 import os
 import shutil
 import secrets
@@ -130,7 +131,7 @@ fi
     physical = root / "physical.sh"
     owner = pwd.getpwuid(os.getuid()).pw_name
     hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(migrations.glob("*.sql"))]
-    physical.write_text("expected=(" + " ".join(hashes) + ")\n" + (scripts / "manifest.sh").read_text() + (scripts / "physical.sh").read_text().replace("/backup", str(backup))
+    physical.write_text("expected=(" + " ".join(hashes) + ")\n" + (scripts / "manifest.sh").read_text() + re.sub(r"/backup(?=[/ )])", str(backup), (scripts / "physical.sh").read_text())
                         .replace("/database/postdr", str(drill)).replace("/database/data", str(data)).replace("== db2inst1:", f"== {owner}:"))
     command("id", "echo db2inst1")
     command("hostname", "echo postdb2")
@@ -143,7 +144,8 @@ case "$*" in
     *SYSCAT.TABLES*) echo "$TABLE_COUNT" ;;
     *schema_migration*) printf '%s\n' "$LEDGER" ;;
     *bulk_lease*) echo "$STAGING" ;;
-    *mon_get_connection*) echo 2 ;;
+    *mon_get_connection*) echo "$SESSIONS" ;;
+    "backup database "*) echo "private diagnostic" >&2; exit 4 ;;
     *) exit 0 ;;
 esac
 """)
@@ -151,7 +153,11 @@ esac
         log.write_text("")
         proc = subprocess.run(["bash", physical, *args],
                               env=dict(env, DB2INSTANCE="db2inst1", CATALOG=settings.get("catalog", "empty"),
+                                       SESSIONS=settings.get("sessions", "2"),
                                        STAGING=settings.get("staging", "0"), LEDGER=settings.get("ledger", "\n".join(f"{i} {h}" for i,h in enumerate(hashes,1)))), capture_output=True, text=True)
+        if settings.get("sessions") == "0":
+            assert "Db2 backup failed. Preserve " in proc.stderr
+            assert "private diagnostic" not in proc.stderr + proc.stdout
         return proc.returncode, log.read_text()
     classify = root / "classify.sh"
     classify.write_text("expected=(" + " ".join(hashes) + ")\n" + (scripts / "manifest.sh").read_text() + (scripts / "classify.sh").read_text())
@@ -190,6 +196,11 @@ esac
     (selected / "VERIFIED").touch()
     assert physical_result("check-restore", *args)[0] == 0
     prior = {p.name: p.read_bytes() for p in selected.iterdir()}
+    rc, calls = physical_result("backup", "1", sessions="0")
+    assert rc and calls.count("backup database") == 1 and "check-image" not in calls
+    partial, = set(backup.iterdir()) - {selected}
+    assert (partial / "backup.log").read_text().strip() == "private diagnostic"
+    assert not (partial / "VERIFIED").exists() and not (partial / "SHA256SUMS").exists()
     assert physical_result("backup", "999999999999")[0] != 0
     assert {p.name: p.read_bytes() for p in selected.iterdir()} == prior
     manifest.chmod(0o644)

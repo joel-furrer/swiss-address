@@ -89,6 +89,7 @@
           };
           rocky-service = import ./nix/rocky-service.nix { inherit pkgs product; };
 
+          db2-client-installer = pkgs.callPackage ./nix/packages/db2-client-installer.nix { };
           postdata-tools = pkgs.callPackage ./nix/packages/postdata-tools.nix { };
           repository-hooks = quality.install;
           repository-check = quality.gate;
@@ -114,6 +115,12 @@
           assert !(builtins.tryEval (pkgs.callPackage self.lib.db2Client { }).drvPath).success;
           pkgs.runCommand "swiss-address-client-layout-fixture" { } ''
             ${pkgs.python3}/bin/python3 -I ${./nix/tests/client-layout.py} ${./nix/packages/db2-client-layout.py}
+            installer=${self.packages.${system}.db2-client-installer}/bin/swiss-address-install-client
+            if "$installer" install /missing 2>log; then exit 1; fi
+            grep -F 'Usage:' log
+            if "$installer" install --record-existing-acceptance "$installer" 2>log; then exit 1; fi
+            grep -F 'outside the Nix store' log
+            ${pkgs.shellcheck-minimal}/bin/shellcheck -s bash ${./nix/packages/db2-client-root.sh}
             touch "$out"
           '';
         admin = import ./nix/tests/admin.nix { inherit pkgs self; };

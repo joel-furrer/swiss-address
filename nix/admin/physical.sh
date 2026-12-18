@@ -43,7 +43,8 @@ case "$1" in
         snapshot > "$dir/source.snapshot"
         db2 connect reset >/dev/null
         # Db2 itself excludes concurrent access while taking an offline image.
-        db2 "backup database POSTDATA to $dir compress without prompting" > "$dir/backup.log"
+        db2 "backup database POSTDATA to $dir compress without prompting" > "$dir/backup.log" 2>&1 ||
+            die "Db2 backup failed. Preserve $dir and reconcile the utility status and private log before retrying."
         connect POSTDATA
         verify_ledger
         snapshot > "$dir/after.snapshot"

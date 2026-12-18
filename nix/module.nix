@@ -128,6 +128,7 @@ in
           "-/var/lib/swiss-address-db2"
         ];
         Restart = "on-failure";
+        KillMode = "mixed";
         RestartSec = "3s";
         TimeoutStopSec = cfg.settings.request_seconds + 10;
         UMask = "0077";

@@ -12,6 +12,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum DbError {
+    #[error("could not persist import receipt: {0}")]
+    Receipt(#[source] std::io::Error),
     #[error("{function}: SQLSTATE {state} (native {native})")]
     Diagnostic {
         function: &'static str,
@@ -152,7 +154,31 @@ impl Writer {
         Ok(Self(connect(database, "CHADDRW")?))
     }
 
-    pub fn begin(&self, source: Source<'_>) -> Result<(i64, Disposition), DbError> {
+    /// Never expose a staging row before its recovery identity is durable.
+    /// Consume the session so an uncertain commit cannot return it to the caller.
+    pub fn begin_with_receipt(
+        self,
+        source: Source<'_>,
+        persist: impl FnOnce(i64) -> std::io::Result<()>,
+    ) -> Result<(Self, i64, Disposition), DbError> {
+        self.0.set_autocommit(false).map_err(diagnostic)?;
+        let result = self.begin(source).and_then(|(id, disposition)| {
+            persist(id).map_err(DbError::Receipt)?;
+            Ok((id, disposition))
+        });
+        let (id, disposition) = match result {
+            Ok(attempt) => attempt,
+            Err(error) => {
+                self.0.rollback().map_err(diagnostic)?;
+                return Err(error);
+            }
+        };
+        self.0.commit().map_err(diagnostic)?;
+        self.0.set_autocommit(true).map_err(diagnostic)?;
+        Ok((self, id, disposition))
+    }
+
+    fn begin(&self, source: Source<'_>) -> Result<(i64, Disposition), DbError> {
         let mut id = 0;
         let mut disposition = VarCharArray::<32>::default();
         let mut stmt = self
