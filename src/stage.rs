@@ -46,22 +46,7 @@ struct Staging {
 impl Staging {
     fn append(&mut self, record: &DirectoryRecord<'_>) -> io::Result<()> {
         self.sequence += 1; // SortingReader bounds the record number.
-        self.row.clear();
-        write!(self.row, "{}", self.sequence)?;
-        for &field in &record.fields()[1..] {
-            self.row.push(b',');
-            if !field.is_empty() {
-                self.row.push(b'"');
-                for &byte in field.as_bytes() {
-                    if byte == b'"' {
-                        self.row.push(b'"');
-                    }
-                    self.row.push(byte);
-                }
-                self.row.push(b'"');
-            }
-        }
-        self.row.push(b'\n');
+        encode(&mut self.row, self.sequence, record)?;
         self.bytes += self.row.len() as u64;
         if self.bytes > MAX_DEL_BYTES {
             return Err(io::Error::other("DEL staging exceeds the 2 GiB limit"));
@@ -150,4 +135,28 @@ pub fn stage_tables_until_cancelled(
         archive: report,
         del_digests,
     })
+}
+
+pub(crate) fn encode(
+    row: &mut Vec<u8>,
+    sequence: u64,
+    record: &DirectoryRecord<'_>,
+) -> io::Result<()> {
+    row.clear();
+    write!(row, "{}", sequence)?;
+    for &field in &record.fields()[1..] {
+        row.push(b',');
+        if !field.is_empty() {
+            row.push(b'"');
+            for &byte in field.as_bytes() {
+                if byte == b'"' {
+                    row.push(b'"');
+                }
+                row.push(byte);
+            }
+            row.push(b'"');
+        }
+    }
+    row.push(b'\n');
+    Ok(())
 }

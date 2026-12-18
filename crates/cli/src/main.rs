@@ -42,6 +42,8 @@ enum Command {
     },
     /// Refresh optimizer statistics as the project table owner.
     RefreshStats { database: String },
+    #[command(hide = true)]
+    VerifyPublish { database: String },
     /// Inspect and manage validated retained editions.
     Dataset {
         #[command(subcommand)]
@@ -213,6 +215,7 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
         Command::Migrate { database } => {
             Ok(swiss_address_db2::Owner::connect(&database)?.migrate()?)
         }
+        Command::VerifyPublish { database } => Ok(swiss_address_import::verify_publish(&database)?),
         Command::RefreshStats { database } => {
             Ok(swiss_address_import::refresh_statistics(&database)?)
         }

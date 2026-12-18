@@ -5,6 +5,7 @@ pub mod observations;
 pub mod record;
 pub mod schema;
 pub mod stage;
+pub mod verification;
 
 use schema::{SchemaError, SortingSchema};
 

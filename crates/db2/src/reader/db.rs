@@ -59,7 +59,7 @@ pub fn verify_server(
 pub(super) fn verify_manifest(db: &super::ReadSession<'_>) -> Result<(), ReadError> {
     use crate::migrations::{VERSION, missing_ledger, verified_prefix};
     match verified_prefix(db.connection, true, db.query_seconds) {
-        Ok(count) if count == VERSION as usize => {
+        Ok(count) if count == 8 || count == VERSION as usize => {
             verify_publication(|| {
                 let status = query::<1>(
                     db,
@@ -70,7 +70,7 @@ pub(super) fn verify_manifest(db: &super::ReadSession<'_>) -> Result<(), ReadErr
                 Ok(!status.is_empty())
             })?;
         }
-        // The 008 projection returns no rows on any divergence, including a
+        // The sealed projection returns no rows on any divergence, including a
         // removed eighth row. A genuine 007 still has the old projection.
         Ok(7) => (),
         Err(crate::DbError::Diagnostic { state, native, .. }) if missing_ledger(&state, native) => {

@@ -2,6 +2,8 @@
 mod editions;
 mod migrations;
 pub mod reader;
+mod verification;
+pub use verification::{Evidence, verify_and_publish};
 
 pub use editions::EditionAction;
 use odbc_api::{
@@ -299,15 +301,6 @@ impl Writer {
                     (&id, &reason.into_parameter()),
                     Some(30),
                 )
-                .map_err(diagnostic)?;
-            Ok(())
-        })
-    }
-
-    pub fn publish(&self, id: i64) -> Result<(), DbError> {
-        mutate(&self.0, true, || {
-            self.0
-                .execute("CALL CHADDR.PUBLISH(?)", &id, Some(1800))
                 .map_err(diagnostic)?;
             Ok(())
         })

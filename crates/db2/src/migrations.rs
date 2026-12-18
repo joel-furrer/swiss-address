@@ -19,6 +19,7 @@ const FILES: &[(&str, &str)] = &[
     migration!("006_routing_observations"),
     migration!("007_reader_manifest"),
     migration!("008_directory_integrity"),
+    migration!("009_verified_publication"),
 ];
 pub(super) const VERSION: i32 = FILES.len() as i32;
 
@@ -143,7 +144,7 @@ fn statements(sql: &str) -> Result<Vec<&str>, DbError> {
 }
 
 /// Only the owner can write this reference. Check it independently on reapply.
-fn verify_seal(db: &Connection<'_>) -> Result<(), DbError> {
+fn verify_seal(db: &Connection<'_>, version: i32) -> Result<(), DbError> {
     if scalar(
         db.execute(
             "SELECT TRIM(CHAR(matched)) FROM chaddr.compatible_schema",
@@ -151,7 +152,7 @@ fn verify_seal(db: &Connection<'_>) -> Result<(), DbError> {
             Some(30),
         )
         .map_err(diagnostic)?,
-    )? != "8"
+    )? != version.to_string()
         || scalar(
             db.execute(
                 "SELECT TRIM(CHAR(COUNT(*))) FROM chaddr.publication_status",
@@ -207,7 +208,7 @@ impl Owner {
                 .map_err(diagnostic)?;
                 let index = verified_prefix(&db, false, 30)?;
                 let Some((name, _)) = FILES.get(index) else {
-                    verify_seal(&db)?;
+                    verify_seal(&db, VERSION)?;
                     db.commit().map_err(diagnostic)?;
                     break;
                 };
@@ -232,6 +233,9 @@ impl Owner {
                 {
                     return Err("reconcile the outstanding import lease before migration".into());
                 }
+                if index == 8 {
+                    verify_seal(&db, 8)?;
+                }
                 let version = index as i32 + 1;
                 for statement in &scripts[index] {
                     db.execute(statement, (), Some(1800)).map_err(diagnostic)?;
@@ -252,7 +256,15 @@ impl Owner {
                         )
                         .map_err(diagnostic)?;
                     }
-                    verify_seal(&db)?;
+                    verify_seal(&db, version)?;
+                } else if version == 9 {
+                    db.execute(
+                        "INSERT INTO chaddr.verification_migration(version,sha256) VALUES (?,?)",
+                        (&version, &HASHES[index].as_str().into_parameter()),
+                        Some(30),
+                    )
+                    .map_err(diagnostic)?;
+                    verify_seal(&db, version)?;
                 }
                 db.commit().map_err(|_| DbError::Invalid("migration commit outcome unknown; reconnect and verify the ledger before retrying"))?;
                 println!("Verified migration {name}");
@@ -300,7 +312,7 @@ mod tests {
 
     #[test]
     fn verifies_every_version_and_hash_for_each_supported_manifest() {
-        for version in [6, 7, 8] {
+        for version in [6, 7, 8, 9] {
             let rows: Vec<_> = HASHES
                 .iter()
                 .take(version)

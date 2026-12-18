@@ -103,6 +103,15 @@ pub(crate) fn visit_archive(
     path: &Path,
     visit: &mut impl FnMut(&DirectoryRecord<'_>) -> io::Result<()>,
 ) -> Result<ArchiveInspection, ArchiveError> {
+    let bytes = snapshot(path)?;
+    inspect_snapshot(
+        path.file_name().ok_or(ArchiveError::NotRegular)?,
+        &bytes,
+        visit,
+    )
+}
+
+pub fn snapshot(path: &Path) -> Result<Vec<u8>, ArchiveError> {
     // A FIFO can block inside open(), before the handle's type can be checked.
     let file = OpenOptions::new()
         .read(true)
@@ -121,11 +130,7 @@ pub(crate) fn visit_archive(
     if bytes.len() as u64 != size {
         return Err(ArchiveError::LengthChanged);
     }
-    inspect_snapshot(
-        path.file_name().ok_or(ArchiveError::NotRegular)?,
-        &bytes,
-        visit,
-    )
+    Ok(bytes)
 }
 
 // Check the classic end record before letting the ZIP library allocate its
@@ -263,7 +268,7 @@ impl<R: Read> Read for DigestReader<R> {
     }
 }
 
-fn inspect_snapshot(
+pub(crate) fn inspect_snapshot(
     name: &OsStr,
     bytes: &[u8],
     visit: &mut impl FnMut(&DirectoryRecord<'_>) -> io::Result<()>,
@@ -404,6 +409,41 @@ mod tests {
 
     fn stored() -> Vec<u8> {
         fixture(&[(NAME, BODY)], CompressionMethod::Stored)
+    }
+
+    #[test]
+    fn independent_comparison_requires_the_exact_archive_and_stage() {
+        use crate::verification::compare_source;
+        let dir = std::env::temp_dir().join(format!("swiss-verify-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("source.zip");
+        let bytes = fixture(&[(NAME, BODY)], CompressionMethod::Deflated);
+        std::fs::write(&path, &bytes).unwrap();
+        crate::stage::stage_tables(&path, &dir.join("stage")).unwrap();
+        let manifest = std::fs::read(dir.join("stage/manifest")).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+
+        let name = OsStr::new("source.zip");
+        let result = compare_source(name, &bytes, &manifest).unwrap();
+        assert_eq!(result.counts, [1, 0, 0, 0, 0, 0, 1, 0, 0]);
+        // The global position, two NULLs and a final NULL all participate.
+        let expected: [u8; 32] = Sha256::digest(b"2:31:32:-:-:4A:4E:-\n").into();
+        assert_eq!(result.hashes[6], expected);
+        assert_ne!(
+            result.hashes[6],
+            <[u8; 32]>::from(Sha256::digest(b"1:31:32:-:-:4A:4E:-\n"))
+        );
+        let altered = fixture(
+            &[(NAME, b"00;20440229;000003\r\n06;1;3;;;J;N;\r\n")],
+            CompressionMethod::Deflated,
+        );
+        assert!(compare_source(name, &altered, &manifest).is_err());
+        assert!(compare_source(OsStr::new("other.zip"), &bytes, &manifest).is_err());
+        let mut wrong = manifest.clone();
+        let end = wrong.len() - 2;
+        wrong[end] ^= 1;
+        assert!(compare_source(name, &bytes, &wrong).is_err());
+        assert!(compare_source(name, &bytes, &manifest[..end]).is_err());
     }
 
     #[test]

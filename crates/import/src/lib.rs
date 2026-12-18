@@ -2,6 +2,8 @@
 mod bulk;
 mod cancel;
 mod clp;
+mod verify;
+pub use verify::verify_publish;
 
 use std::{
     fs::{self, File, OpenOptions},
@@ -83,6 +85,7 @@ struct ImportRun<'a> {
 }
 
 fn finish_load(
+    path: &Path,
     run: &ImportRun<'_>,
     staged: &StagedArchive,
     writer: &Writer,
@@ -120,7 +123,7 @@ fn finish_load(
         std::time::Duration::from_secs(35),
     )?;
     run.cancel.check()?;
-    writer.publish(id)?;
+    verify::submit(run, id, path)?;
     if !matches!(
         writer.state(id, &archive.archive_sha256.to_string())?,
         State::Published
@@ -284,7 +287,7 @@ pub fn import_verified(
         }
         Disposition::New => {
             println!("database={database} attempt={id} disposition=NEW");
-            if let Err(e) = finish_load(&run, &stage, &writer, id) {
+            if let Err(e) = finish_load(archive, &run, &stage, &writer, id) {
                 if matches!(e, ImportError::UnconfirmedUtility { .. }) {
                     // A surviving CLP can still write. Preserve the lease and durable receipt.
                     return Err(e);
