@@ -66,7 +66,7 @@ Local Pages preflight passed on the clean PR revision. `nix build --offline --no
 
 ## Hosted qualification
 
-All times below refer to 18 December 2026 UTC. The control SHA is `119ef58b7e1ae447e275977e2f3ad67241742901`, product SHA `77b369eb4e4cb3c268c106371a99a1c5bb1dc483`. Only the standard public `ubuntu-24.04` label was used. The GitHub-hosted checks have no authority to update a product reference, verify physical host identity, perform the complete isolated seeded job or qualify IBM operations.
+All times below refer to 18 December 2026 UTC. The initial probe, standard matrix and browser retry used control SHA `119ef58b7e1ae447e275977e2f3ad67241742901` and standard public `ubuntu-24.04` runners. The product remained pinned to `77b369eb4e4cb3c268c106371a99a1c5bb1dc483` through the later browser runs. The GitHub-hosted checks have no authority to update a product reference, verify physical host identity, perform the complete isolated seeded job or qualify IBM operations.
 
 * [Pages run 50302958434](https://github.com/joel-furrer/swiss-address/actions/runs/50302958434) on the main push passed. Build 13:15:28–13:21:18, deploy 13:21:24–13:21:39. GitHub recorded successful deployment `8663994213`. Fetched the [live index](https://joel-furrer.github.io/swiss-address/) over HTTPS with a revision query. HTTP 200, 30,486 bytes, SHA-256 `3c054e1365f0226d0a020f76bdc0948616cfe0d2988c9fe5bfe2c8bf8eaa82b3`. Its source link points to the full main revision and the response contains no product candidate SHA.
 * [Probe 50303083245](https://github.com/joel-furrer/swiss-address/actions/runs/50303083245) passed. Runner image `ubuntu24 20261129.29.1`, kernel `7.0.0-1020-azure`, x86-64, four logical CPUs, 15 GiB RAM with roughly 14 GiB available, 3 GiB unused swap, root 145 GiB with 85 GiB free. Across five samples, minima were 83.48 GiB free disk and 14.25 GiB available RAM. Observed decreases were 1.36 and 0.42 GiB. These measurements justified trying the standard matrix. They are specific to this runner.
@@ -101,15 +101,38 @@ The [hosted comparison](https://github.com/joel-furrer/swiss-address/actions/run
 
 Compared the [merged output, derivation and NAR table](https://github.com/joel-furrer/swiss-address/blob/119ef58b7e1ae447e275977e2f3ad67241742901/.github/qualification/identities.tsv) byte for byte with the local WSL measurement. Rechecked all seven [manifest digests](https://github.com/joel-furrer/swiss-address/blob/119ef58b7e1ae447e275977e2f3ad67241742901/.github/qualification/manifests.sha256) against the WSL files. Table SHA-256 `1235a65fbf4c62c1b962d62b425e41be0a4dcb2894d23d6055dfbffab483c2e9`, union of 102 runtime paths `916179cd0bd1224de926912b8df89231c756483a36314609c9be1910be8dffd5`. The hosted result is based on the successful comparisons executed in that job. It does not replace D0.
 
-### Hosted browser investigation
+### Hosted browser investigation before PR #2
 
 The [browser job](https://github.com/joel-furrer/swiss-address/actions/runs/50303321718/job/155162665049) passed the lock, Playwright and Chromium steps. The combined `nix shell` Node setup and synthetic browser command failed after two seconds with exit 1. The job annotation only repeats the exit status. No approved diagnostic pattern matched. The exact failing substep cannot be inferred from that result. The runner had ample sampled RAM and disk.
 
 Repeated the control script on WSL against the clean application clone in a minimal environment with `LC_ALL=C`, a scratch HOME, no substitutes and Chromium sandboxing enabled. A deep scratch TMPDIR caused Chromium to abort with a socket path length error. Changing the temporary directory to a short private path made the synthetic fixture pass in five seconds. This is a local failure mode. The hosted job disclosed neither the path length nor a matching error. [Ubuntu's user namespace policy](https://documentation.ubuntu.com/release-notes/24.04/) and [Chromium's sandbox requirements](https://chromium.googlesource.com/chromium/src/%2B/main/docs/security/apparmor-userns-restrictions.md) also warrant checking. The image build scripts inspected at `ubuntu24/20261129.29` did not establish effective runtime policy. Do not attribute this failure to AppArmor without evidence.
 
-Ran `gh run rerun 50303321718 --repo joel-furrer/swiss-address --job 155162665049` once to test whether this was transient. [Attempt 2](https://github.com/joel-furrer/swiss-address/actions/runs/50303321718/attempts/2) repeated the failure on a new runner with the same image and unchanged inputs. Locked inputs, Playwright and Chromium passed. The same command exited 1 after four seconds. No successful matrix job was rebuilt. Both annotations only report exit 1. Stop retries until new diagnostics are available. The public browser acceptance result remains open.
+Ran `gh run rerun 50303321718 --repo joel-furrer/swiss-address --job 155162665049` once to test whether this was transient. [Attempt 2](https://github.com/joel-furrer/swiss-address/actions/runs/50303321718/attempts/2) repeated the failure on a new runner with the same image and unchanged inputs. Locked inputs, Playwright and Chromium passed. The same command exited 1 after four seconds. No successful matrix job was rebuilt. Both annotations only report exit 1. Browser qualification remained open pending the diagnostic changes in PR #2.
 
-For a separately reviewed control change, distinguish Node realization, sandboxed browser launch, fixture start and assertion phases. Report only fixed failure classifications, directory length and namespace policy status. Keep raw stderr, command lines, environment values, profiles and screenshots private. Preserve `chromiumSandbox: true` and all assertions. No product modification is justified by this evidence.
+The workflow change separated Node realization, sandboxed launch, fixture execution and cleanup. It kept raw stderr, command lines, environment values, profiles and screenshots private and preserved `chromiumSandbox: true` and all fixture assertions.
+
+### Hosted acceptance after PR #2
+
+**All nine public qualification jobs have successful evidence across separate runs** for `77b369eb4e4cb3c268c106371a99a1c5bb1dc483`. The original standard run remains failed. Its eight successful jobs were retained without rerunning them. Each retained log and the merged browser log identified the same candidate tree and strict Nix sandbox. Hosted reproduction remains supplemental to desktop D0.
+
+The [24.04 diagnostic](https://github.com/joel-furrer/swiss-address/actions/runs/50316186906/job/155206832312) reached launch with a short private directory. AppArmor restricted unprivileged user namespaces, the child probe received EPERM and Chromium aborted at the SUID sandbox helper before any fixtures. The [22.04 branch trial](https://github.com/joel-furrer/swiss-address/actions/runs/50316654223/job/155208444503) passed. These results isolate a hosted launch failure. Earlier combined-step logs cannot distinguish their own causes.
+
+[PR #2](https://github.com/joel-furrer/swiss-address/pull/2) merged as `4aafb40010c7c7ee304bf60b59e4eb0eb8ba42e8` with the exact tree of `765d9472df022e691960a6f5f4e7726d35dd1ca5`. The [merged-main browser job](https://github.com/joel-furrer/swiss-address/actions/runs/50317516193/job/155211466777) passed in 46 seconds on standard `ubuntu-22.04` image `20261213.390.1`. AppArmor was active and the namespace probe succeeded. Chromium 152.0.7977.64 confirmed PID and network isolation and seccomp. Node 24.19.0 and Playwright 1.59.1 completed the unchanged synthetic scenarios, exited zero and passed cleanup. No live database was involved.
+
+[Pages run 50317463200](https://github.com/joel-furrer/swiss-address/actions/runs/50317463200) built and deployed the main manual. The public homepage and CLI reference returned HTTP 200 and linked to the full merge SHA with footer text `4aafb40010c7`.
+
+**CI maintenance requirement.** Requalify a supported standard runner before the [first scheduled brownout on 23 March 2027](https://github.com/actions/runner-images/issues/14254). GitHub retires Ubuntu 22.04 on 17 April 2027. Require the same pinned inputs, deadlines, positive sandbox checks, fixture marker, successful exit and cleanup. Leave host security and Chromium sandboxing intact. A blocked launch fails qualification.
+
+The published documentation checkpoint `e932e6534f74d9e947d0b37b5921b355bc49a7a1` adds only the three review documents. Offline evaluation of both Git inputs matched all five reference derivations and output paths.
+
+### Remaining native qualification
+
+**Phase 8 remains open.** Use the original product pin and the [desktop campaign](phase8-desktop-readiness.md) with its target-specific authorization and evidence rules.
+
+* **D0–D3.** Independently rebuild the five outputs and compare their combined closure on the physical desktop. Run the complete isolated seeded job. Inspect protected schema 006 evidence before scheduling any missing controls. Verify fresh 008 compilation, the 007 upgrade, migration contention, previous-binary compatibility and the native IMPORT baseline.
+* **D4–D8.** Verify manifest lock retention through a dependent query (REV-87), effective grants, atomicity, direct writer denials and replay controls (REV-88), lease and cross-host contention, publication generation, chronology, retirement and reclamation. Reconcile stored fields and measure performance.
+* **D9–D10.** Observe active IMPORT interruption and reconcile uncertain commits (REV-89). Verify administrative replay (REV-88), authenticated restart, backup refusal, physical backup, isolated restore and rollback boundaries.
+* Compare Greenfield startup on matched KVM and TCG runs. The intermittent containerd timeout remains unresolved. REV-81 remains a separate release blocker.
 
 ## New findings register
 
