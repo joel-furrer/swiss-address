@@ -579,6 +579,8 @@ The nine VM output requests after the module changes reused existing derivations
 
 ### Phase 8 requirement cross-check
 
+**Subsequent review.** Read the scoped pass results below with the [database integrity register](../reviews/database-integrity-triage.md#requalification-scope-and-closure). It reopens acceptance for the affected paths, especially REQ-0001–0005, 0017 and 0023–0025. Prior drills did not establish safety for every granted SQL call, fault or interleaving.
+
 This is the consolidated Phase 8 report against the [original register](../requirements.md) and the [refactoring matrix](#phase-1-design-and-acceptance-mapping). It includes previous accepted evidence, the [standalone results](#standalone-client-on-both-nixos-guests) and [final fault controls](#final-fault-controls-on-the-standalone-candidate). Historical entries below retain their original dates and scope.
 
 **Implemented** describes the product or operator procedure. **Public** and **IBM** report only the named verified scope. Pass in one column cannot close an exception in another. N/A means that layer is not applicable. NE means not executed on this candidate. Blocked denotes a missing resource, authorization or external decision. No known uncorrected product failure was observed in the final tested profiles. Failed attempts and residual diagnostic questions are recorded separately below.
@@ -1046,6 +1048,8 @@ nix build -L --offline --impure --no-link --option substitute false \
 
 ### Phase 8 acceptance decision
 
+**Closure hold.** The [database integrity triage](#database-integrity-triage-2026-12-18) adds required decisions, regressions and real Db2 verification to these earlier conditions.
+
 Read the [27-row cross-check](#phase-8-requirement-cross-check) with the [product requirements](../requirements.md), [extension criteria](#phase-1-design-and-acceptance-mapping) and [six verification layers](nixos-refactoring.md#verification-design). This separates candidate evidence from [earlier product acceptance](../acceptance.md) and the [independent installation of the released version](../qualification.md). Those earlier results remain valid for the revisions tested.
 
 | Evidence on this candidate | Requirements | Decision |
@@ -1063,3 +1067,13 @@ First check the protected desktop records for a matching run. If absent, obtain 
 **Review boundary.** Keep Phase 8 open. The public comparison passed. The plan also calls for an independent private comparison. The modified subset remains excluded and unqualified. The owner must decide whether the full external route satisfies the delivery requirement and explicitly resolve the private comparison criterion for that route. If the private comparison remains mandatory, establish the necessary rights and designate two entitled isolated builders and their readers before comparing private sources, derivations, NARs, closures and loader results. Independent cryptographic authentication needs IBM verification material for the exact order and a separately trusted verification source. Keep it unverified unless that evidence becomes available.
 
 Retain dataset, browser, independent installation, site-specific and publication evidence as separate acceptance work. These require the applicable data rights, approved targets and operator authorization before expanding support claims. No Phase 9 work, deployment or private operation was undertaken.
+
+### Database integrity triage, 2026-12-18
+
+Local documentation checkpoint `030b143a7332ce358ab832fecb857d54b40a7f15` preserves the five-output and 102-entry result for `c01ff4a`. Reviewed the documentation diff, rechecked saved reproduction manifests, ran `git diff --check`, `git diff --cached --check` and `repository-check staged`, and committed only this record, the plan and STATUS.md. No push. The external input remained separate.
+
+The [findings register](../reviews/database-integrity-triage.md) accounts for all 34 finding headings in the supplied file, including DB-27–34 beyond the requested 26. The reported migration revision and candidate have identical SQL trees. The application revision seen by the external reviewer is unspecified. WSL passed `cargo test --workspace --locked --offline -j 2` (64 tests, 16.56 s). The register records the public fixture outcomes, static checks and limits of the desktop evidence. Real fault injection, concurrent sessions, grants and migration tests were **not executed** in this review. No implementation changed.
+
+Matched all 34 original IDs and priorities in order and verified the original SHA-256. `git diff --check` passed. A temporary index including the new register passed `git diff --cached --check` and `repository-check staged`. For the untracked document, assembled a temporary HEAD export with the four proposed documents overlaid. `nix build --offline --no-substitute --no-update-lock-file --no-link --builders '' --cores 2 --max-jobs 1 -L "path:$src#checks.x86_64-linux.documentation" "path:$src#manual" "path:$src#checks.x86_64-linux.formatting"` passed. The separate `python3 -IB scripts/check-docs.py "$src"` also passed with the original external review included locally (55 documents).
+
+Keep Phase 8 open. Review DB-01/03/04/13 first, then the linked integrity, recovery and qualification controls. The [ordered plan](../reviews/database-integrity-triage.md#decisions-and-implementation-order) requires owner approval before coding and separate authorization for disposable IBM targets. Leave 001–007, the original external review, the stopped guests and the protected evidence untouched.
