@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Public equivalent of the WSL transfer kit. Never use the kit or its archive on CI.
+# Public equivalent of the desktop transfer kit. Never use the kit or its archive on CI.
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd -P)
 out=${1:?provide a new directory outside the Git checkout}
 [[ $out = /* && $out != "$PWD"/* ]]
 mkdir -m 700 "$out"
-[[ $(git rev-parse HEAD) = 77b369eb4e4cb3c268c106371a99a1c5bb1dc483 ]]
+[[ $(git rev-parse HEAD) = cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d ]]
 [[ -z $(git status --porcelain) && -z $(nix config show builders) ]]
 sha256sum -c "$here/locks.sha256"
 PIN="git+file://$PWD?rev=$(git rev-parse HEAD)"
@@ -60,7 +60,7 @@ cmp "$here/identities.tsv" "$out/identities.tsv"
 [[ -z $(git status --porcelain) ]]
 # Publish only the five validated events, identities and matched public manifests.
 {
-    echo '### Forced offline comparison with the WSL reference'
+    echo '### Forced offline comparison with the desktop reference'
     echo '~~~text'
     cat "$out/events" "$out/identities.tsv" "$here/manifests.sha256" "$out/closure.tsv"
     echo '~~~'
