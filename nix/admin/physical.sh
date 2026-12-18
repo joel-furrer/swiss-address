@@ -17,6 +17,9 @@ connect() {
 }
 snapshot() {
     db2 -x 'select version,sha256 from chaddr.schema_migration order by version with RR'
+    if [[ -n $verified_generation ]]; then
+        printf 'generation %s\n' "$verified_generation"
+    fi
     db2 -x "select count(*), coalesce(max(a.archive_sha256),'EMPTY') from chaddr.attempt a join chaddr.publication p on p.edition_id=a.attempt_id"
     db2 -x "select attempt_id,archive_sha256,state,coalesce(char(retired_at),'') from sysibm.sysdummy1 left join chaddr.attempt on state='PUBLISHED' order by attempt_id"
     for table in 00 01 02 03 04 05 06 07 08; do

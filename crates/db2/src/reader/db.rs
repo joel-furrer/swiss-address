@@ -59,7 +59,15 @@ pub fn verify_server(
 pub(super) fn verify_manifest(db: &super::ReadSession<'_>) -> Result<(), ReadError> {
     use crate::migrations::{VERSION, missing_ledger, verified_prefix};
     match verified_prefix(db.connection, true, db.query_seconds) {
-        Ok(count) if count == VERSION as usize => (),
+        Ok(count) if count == VERSION as usize => {
+            // A missing or dangling pointer is not a compatible empty directory.
+            if query::<1>(db, "SELECT TRIM(CHAR(generation)) FROM chaddr.publication_status WITH RS USE AND KEEP SHARE LOCKS", &[], 1)?.len() != 1 {
+                return Err(ReadError::Schema);
+            }
+        }
+        // The 008 projection returns no rows on any divergence, including a
+        // removed eighth row. A genuine 007 still has the old projection.
+        Ok(7) => (),
         Err(crate::DbError::Diagnostic { state, native, .. }) if missing_ledger(&state, native) => {
             // Legacy 006 only when its DBA explicitly granted ledger SELECT.
             if verified_prefix(db.connection, false, db.query_seconds).ok() != Some(6) {

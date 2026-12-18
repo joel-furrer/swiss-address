@@ -1,5 +1,5 @@
 //! Owner-only maintenance of validated editions. Each cleanup statement commits one batch.
-use super::{DbError, diagnostic, scalar};
+use super::{DbError, diagnostic, migrations, mutate, scalar};
 use odbc_api::{Connection, Cursor, IntoParameter, parameter::VarCharArray};
 use serde_json::{Map, Value, json};
 
@@ -16,6 +16,11 @@ fn digest(value: &str) -> Result<&str, DbError> {
 }
 
 fn list(db: &Connection<'_>, after: i64) -> Result<(), DbError> {
+    let generation = match migrations::verified_prefix(db,false,30)? {
+        6 | 7 => None,
+        8 => Some(scalar(db.execute("SELECT TRIM(CHAR(generation)) FROM chaddr.publication_status WITH RS USE AND KEEP SHARE LOCKS", (), Some(30)).map_err(diagnostic)?)?.parse::<i64>().map_err(|_| DbError::Invalid("invalid directory generation"))?),
+        _ => return Err("unsupported edition catalogue".into())
+    };
     let sql = "SELECT TRIM(CHAR(a.attempt_id)),a.archive_sha256,a.effective_date,a.state,\
         VARCHAR(a.created_at),VARCHAR(a.published_at),VARCHAR(a.retired_at),s.source_name,\
         a.importer_version,TRIM(CHAR(a.import_schema)),TRIM(CHAR(a.expected_rows)),\
@@ -68,7 +73,10 @@ fn list(db: &Connection<'_>, after: i64) -> Result<(), DbError> {
     }
     let more = rows.len() > 100;
     rows.truncate(100);
-    println!("{}", json!({"editions":rows,"more":more}));
+    println!(
+        "{}",
+        json!({"editions":rows,"more":more,"generation":generation})
+    );
     Ok(())
 }
 
@@ -83,18 +91,41 @@ fn prune_status(db: &Connection<'_>, target: &str) -> Result<String, DbError> {
     )
 }
 
-fn change(db: &Connection<'_>, action: &str, target: &str, expected: &str) -> Result<(), DbError> {
-    db.execute(
-        "CALL chaddr.manage_edition(?,?,?)",
-        (
-            &action.into_parameter(),
-            &target.into_parameter(),
-            &digest(expected)?.into_parameter(),
-        ),
-        Some(30),
-    )
-    .map_err(diagnostic)?;
-    Ok(())
+fn change(
+    db: &Connection<'_>,
+    action: &str,
+    target: &str,
+    expected: &str,
+    generation: Option<i64>,
+) -> Result<(), DbError> {
+    let expected = digest(expected)?;
+    mutate(db, false, || {
+        if let Some(generation) = generation {
+            db.execute(
+                "CALL chaddr.manage_edition_at(?,?,?,?)",
+                (
+                    &action.into_parameter(),
+                    &target.into_parameter(),
+                    &expected.into_parameter(),
+                    &generation,
+                ),
+                Some(30),
+            )
+            .map_err(diagnostic)?;
+        } else {
+            db.execute(
+                "CALL chaddr.manage_edition(?,?,?)",
+                (
+                    &action.into_parameter(),
+                    &target.into_parameter(),
+                    &expected.into_parameter(),
+                ),
+                Some(30),
+            )
+            .map_err(diagnostic)?;
+        }
+        Ok(())
+    })
 }
 
 fn reclaim(db: &Connection<'_>, target: &str) -> Result<(), DbError> {
@@ -107,10 +138,28 @@ fn reclaim(db: &Connection<'_>, target: &str) -> Result<(), DbError> {
         let mut statement = db.prepare(&sql).map_err(diagnostic)?;
         statement.set_query_timeout_sec(60).map_err(diagnostic)?;
         loop {
-            statement
-                .execute(&target.into_parameter())
-                .map_err(diagnostic)?;
-            match statement.row_count().map_err(diagnostic)? {
+            let affected = mutate(db, false, || {
+                db.execute("CALL chaddr.lock_directory()", (), Some(30))
+                    .map_err(diagnostic)?;
+                if scalar(
+                    db.execute(
+                        "SELECT TRIM(CHAR(COUNT(*))) FROM chaddr.bulk_lease",
+                        (),
+                        Some(30),
+                    )
+                    .map_err(diagnostic)?,
+                )? != "0"
+                {
+                    return Err(
+                        "bulk import in progress; resume reclamation after reconciliation".into(),
+                    );
+                }
+                statement
+                    .execute(&target.into_parameter())
+                    .map_err(diagnostic)?;
+                statement.row_count().map_err(diagnostic)
+            })?;
+            match affected {
                 Some(0) => break,
                 Some(n) if n <= 5000 => (),
                 _ => return Err("unexpected batch delete count; inspect and resume pruning".into()),
@@ -124,20 +173,31 @@ pub enum EditionAction<'a> {
     List(i64),
     Activate {
         target: &'a str,
+        generation: Option<i64>,
         expected: &'a str,
     },
     Prune {
         target: &'a str,
+        generation: Option<i64>,
         expected: Option<&'a str>,
     },
 }
 
 pub(super) fn run(db: &Connection<'_>, action: EditionAction<'_>) -> Result<(), DbError> {
     match action {
-        EditionAction::List(after) if after >= 0 => list(db, after),
+        EditionAction::List(after) if after >= 0 => {
+            db.set_autocommit(false).map_err(diagnostic)?;
+            let result = list(db, after);
+            db.rollback().map_err(diagnostic)?;
+            result
+        }
         EditionAction::List(_) => Err("invalid pagination cursor".into()),
-        EditionAction::Activate { target, expected } => {
-            change(db, "ACTIVATE", digest(target)?, expected)?;
+        EditionAction::Activate {
+            target,
+            expected,
+            generation,
+        } => {
+            change(db, "ACTIVATE", digest(target)?, expected, generation)?;
             println!(
                 "{}",
                 json!({"action":"activate","sha256":target,"complete":true})
@@ -147,6 +207,7 @@ pub(super) fn run(db: &Connection<'_>, action: EditionAction<'_>) -> Result<(), 
         EditionAction::Prune {
             target,
             expected: None,
+            ..
         } => {
             let status = prune_status(db, digest(target)?)?;
             println!(
@@ -158,8 +219,9 @@ pub(super) fn run(db: &Connection<'_>, action: EditionAction<'_>) -> Result<(), 
         EditionAction::Prune {
             target,
             expected: Some(expected),
+            generation,
         } => {
-            change(db, "RETIRE", digest(target)?, expected)?;
+            change(db, "RETIRE", digest(target)?, expected, generation)?;
             reclaim(db, target)?;
             println!(
                 "{}",

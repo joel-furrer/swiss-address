@@ -6,5 +6,22 @@ verify_ledger() {
             die "Database migration manifest differs from the reviewed SQL."
         i=$((i+1))
     done <<< "$result"
-    [[ $i == 6 || $i == 7 ]] || die "This operation requires a complete supported migration manifest."
+    [[ $i == 6 || $i == 7 || $i == 8 ]] || die "This operation requires a complete supported migration manifest."
+    verified_generation=
+    if [[ $i == 8 ]]; then
+        # A valid ledger alone does not establish the seal or current selection.
+        result=$(db2 -x 'select trim(char(generation)) from chaddr.publication_status where (select count(*) from chaddr.reader_manifest)=8 with RR') ||
+            die "Cannot verify the directory generation and migration seal."
+        [[ $result =~ ^[[:blank:]]*([0-9]+)[[:blank:]]*$ ]] || die "Invalid directory generation or migration seal."
+        verified_generation=${BASH_REMATCH[1]}
+    else
+        # Refuse a truncated newer database before accepting a legacy prefix.
+        result=$(db2 -x "SELECT COUNT(*) FROM SYSCAT.TABLES WHERE TABSCHEMA='CHADDR' AND
+            (TABNAME IN ('EXPECTED_MIGRATION','PUBLICATION_STATUS') OR (TABNAME='READER_MANIFEST' AND $i=6))")
+        [[ $result =~ ^[[:space:]]*0[[:space:]]*$ ]] || die "Migration ledger conflicts with newer schema objects."
+        if [[ $i == 7 ]]; then
+            result=$(db2 -x 'select count(*) from chaddr.reader_manifest with RR')
+            [[ $result =~ ^[[:space:]]*7[[:space:]]*$ ]] || die "Invalid legacy reader manifest."
+        fi
+    fi
 }

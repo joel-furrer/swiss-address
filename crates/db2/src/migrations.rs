@@ -18,6 +18,7 @@ const FILES: &[(&str, &str)] = &[
     migration!("005_edition_lifecycle"),
     migration!("006_routing_observations"),
     migration!("007_reader_manifest"),
+    migration!("008_directory_integrity"),
 ];
 pub(super) const VERSION: i32 = FILES.len() as i32;
 
@@ -50,13 +51,17 @@ pub(super) fn verified_prefix(
     projection: bool,
     seconds: usize,
 ) -> Result<usize, DbError> {
-    let sql = if projection {
-        "SELECT TRIM(CHAR(version)),sha256 FROM chaddr.reader_manifest ORDER BY version FETCH FIRST 8 ROWS ONLY WITH RR"
+    let table = if projection {
+        "reader_manifest"
     } else {
-        "SELECT TRIM(CHAR(version)),sha256 FROM chaddr.schema_migration ORDER BY version FETCH FIRST 8 ROWS ONLY WITH RR"
+        "schema_migration"
     };
+    let sql = format!(
+        "SELECT TRIM(CHAR(version)),sha256 FROM chaddr.{table} ORDER BY version FETCH FIRST {} ROWS ONLY WITH RR",
+        FILES.len() + 1
+    );
     let mut cursor = db
-        .execute(sql, (), Some(seconds))
+        .execute(&sql, (), Some(seconds))
         .map_err(diagnostic)?
         .ok_or("missing migration ledger cursor")?;
     let mut rows = Vec::new();
@@ -88,10 +93,87 @@ pub(super) fn missing_ledger(sqlstate: &str, native_error: i32) -> bool {
     native_error == -204 && matches!(sqlstate, "42S02" | "42704")
 }
 
+// A deliberately small SQL dialect for reviewed files. Single-line quoted
+// strings and -- comments are allowed. Only a bare end-of-line @ terminates.
+fn statements(sql: &str) -> Result<Vec<&str>, DbError> {
+    let mut result = Vec::new();
+    let mut start = 0;
+    let mut offset = 0;
+    let mut content = false;
+    for line in sql.split_inclusive('\n') {
+        let mut quote = None;
+        let mut chars = line.char_indices().peekable();
+        while let Some((index, c)) = chars.next() {
+            if c == '@' {
+                if !content || quote.is_some() || !line[index + 1..].trim().is_empty() {
+                    return Err("invalid migration delimiter".into());
+                }
+                result.push(sql[start..offset + index].trim());
+                start = offset + index + 1;
+                content = false;
+                break;
+            }
+            if let Some(q) = quote {
+                if c == q && chars.next_if(|&(_, next)| next == q).is_none() {
+                    quote = None;
+                }
+            } else if line[index..].starts_with("--") {
+                if line[index..].contains('@') {
+                    return Err("migration delimiter inside comment".into());
+                }
+                break;
+            } else if line[index..].starts_with("/*") {
+                return Err("use line comments in migration scripts".into());
+            } else if !c.is_whitespace() {
+                content = true;
+                if matches!(c, '\'' | '"') {
+                    quote = Some(c);
+                }
+            }
+        }
+        if quote.is_some() {
+            return Err("unterminated migration string".into());
+        }
+        offset += line.len();
+    }
+    if result.is_empty() || content {
+        return Err("missing final migration delimiter".into());
+    }
+    Ok(result)
+}
+
+/// Only the owner can write this reference. Check it independently on reapply.
+fn verify_seal(db: &Connection<'_>) -> Result<(), DbError> {
+    if scalar(
+        db.execute(
+            "SELECT TRIM(CHAR(matched)) FROM chaddr.compatible_schema",
+            (),
+            Some(30),
+        )
+        .map_err(diagnostic)?,
+    )? != "8"
+        || scalar(
+            db.execute(
+                "SELECT TRIM(CHAR(COUNT(*))) FROM chaddr.publication_status",
+                (),
+                Some(30),
+            )
+            .map_err(diagnostic)?,
+        )? != "1"
+    {
+        return Err("check the migration seal and publication control row".into());
+    }
+    Ok(())
+}
+
 impl Owner {
     /// Each migration and its checksum share one transaction. On any error the
     /// connection is discarded after rollback, including uncertain commit outcomes.
     pub fn migrate(self) -> Result<(), DbError> {
+        let scripts = FILES
+            .iter()
+            .map(|(_, sql)| statements(sql))
+            .collect::<Result<Vec<_>, _>>()?;
         let db = self.0;
         if scalar(
             db.execute(
@@ -124,7 +206,8 @@ impl Owner {
                 )
                 .map_err(diagnostic)?;
                 let index = verified_prefix(&db, false, 30)?;
-                let Some((name, sql)) = FILES.get(index) else {
+                let Some((name, _)) = FILES.get(index) else {
+                    verify_seal(&db)?;
                     db.commit().map_err(diagnostic)?;
                     break;
                 };
@@ -137,12 +220,20 @@ impl Owner {
                         return Err("unfinished import: reconcile the writer receipt before migrating".into());
                     }
                 }
-                let version = index as i32 + 1;
-                for statement in sql
-                    .split_terminator('@')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
+                if index >= 5
+                    && scalar(
+                        db.execute(
+                            "SELECT TRIM(CHAR(COUNT(*))) FROM chaddr.bulk_lease WITH RR",
+                            (),
+                            Some(30),
+                        )
+                        .map_err(diagnostic)?,
+                    )? != "0"
                 {
+                    return Err("reconcile the outstanding import lease before migration".into());
+                }
+                let version = index as i32 + 1;
+                for statement in &scripts[index] {
                     db.execute(statement, (), Some(1800)).map_err(diagnostic)?;
                 }
                 db.execute(
@@ -151,6 +242,18 @@ impl Owner {
                     Some(60),
                 )
                 .map_err(diagnostic)?;
+                if version == 8 {
+                    for (i, hash) in HASHES[..8].iter().enumerate() {
+                        let number = i as i32 + 1;
+                        db.execute(
+                            "INSERT INTO chaddr.expected_migration(version,sha256) VALUES (?,?)",
+                            (&number, &hash.as_str().into_parameter()),
+                            Some(30),
+                        )
+                        .map_err(diagnostic)?;
+                    }
+                    verify_seal(&db)?;
+                }
                 db.commit().map_err(|_| DbError::Invalid("migration commit outcome unknown; reconnect and verify the ledger before retrying"))?;
                 println!("Verified migration {name}");
             }
@@ -165,11 +268,39 @@ impl Owner {
 
 #[cfg(test)]
 mod tests {
-    use super::{HASHES, matches_manifest, missing_ledger};
+    use super::{FILES, HASHES, matches_manifest, missing_ledger, statements};
+
+    #[test]
+    fn migration_files_are_ordered_and_have_unambiguous_delimiters() {
+        for (index, (name, sql)) in FILES.iter().enumerate() {
+            assert!(name.starts_with(&format!("{:03}_", index + 1)));
+            assert!(statements(sql).is_ok(), "{name}");
+        }
+        assert_eq!(
+            statements("BEGIN ATOMIC\n VALUES 'a'';b';\nEND@\nVALUES 2@")
+                .map(|v| v.len())
+                .ok(),
+            Some(2)
+        );
+        for invalid in [
+            "",
+            "VALUES 1",
+            "VALUES 1@@",
+            "VALUES 1@\n@",
+            "-- comment @\nVALUES 2@",
+            "VALUES '@'@",
+            "VALUES 'a''@'@",
+            "VALUES 'abc@",
+            "/* @ */ VALUES 1@",
+            "VALUES 1@ VALUES 2@",
+        ] {
+            assert!(statements(invalid).is_err(), "{invalid}");
+        }
+    }
 
     #[test]
     fn verifies_every_version_and_hash_for_each_supported_manifest() {
-        for version in [6, 7] {
+        for version in [6, 7, 8] {
             let rows: Vec<_> = HASHES
                 .iter()
                 .take(version)

@@ -1,4 +1,5 @@
 """Exercise host policy using synthetic command results, without a Db2 engine."""
+import csv
 import fcntl
 import hashlib
 import pwd
@@ -141,6 +142,9 @@ case "$*" in
     'list db directory') [ "$CATALOG" != occupied ] || echo 'Database name = POSTDATA' ;;
     *SESSION_USER*) echo POSTDATA:DB2INST1 ;;
     *SYSCAT.SCHEMATA*) echo "$OWNER_RESULT" ;;
+    *EXPECTED_MIGRATION*) echo "${MARKER_COUNT:-0}" ;;
+    *publication_status*) echo "${GENERATION-0}" ;;
+    *reader_manifest*) echo 7 ;;
     *SYSCAT.TABLES*) echo "$TABLE_COUNT" ;;
     *schema_migration*) printf '%s\n' "$LEDGER" ;;
     *bulk_lease*) echo "$STAGING" ;;
@@ -153,6 +157,7 @@ esac
         log.write_text("")
         proc = subprocess.run(["bash", physical, *args],
                               env=dict(env, DB2INSTANCE="db2inst1", CATALOG=settings.get("catalog", "empty"),
+                                       MARKER_COUNT=settings.get("markers", "0"), GENERATION=settings.get("generation", "0"),
                                        SESSIONS=settings.get("sessions", "2"),
                                        STAGING=settings.get("staging", "0"), LEDGER=settings.get("ledger", "\n".join(f"{i} {h}" for i,h in enumerate(hashes,1)))), capture_output=True, text=True)
         if settings.get("sessions") == "0":
@@ -163,6 +168,10 @@ esac
     classify.write_text("expected=(" + " ".join(hashes) + ")\n" + (scripts / "manifest.sh").read_text() + (scripts / "classify.sh").read_text())
     for owner_result, count, records, diagnostic in [
         ("CHADDRM", "1", hashes, ""),
+        ("CHADDRM", "1", hashes[:6], ""),
+        ("CHADDRM", "1", hashes[:7], ""),
+        ("CHADDRM", "1", hashes + ["0" * 64], "differs from the reviewed SQL"),
+        ("CHADDRM", "1", hashes[:2] + hashes[3:], "differs from the reviewed SQL"),
         ("ABSENT", "0", [], "Incomplete provisioning"),
         ("WRONG", "1", hashes, "Incompatible existing project schema owner"),
         ("CHADDRM", "0", [], "already provisioned without a migration ledger"),
@@ -176,6 +185,11 @@ esac
     assert physical_result("preflight", "999999999999")[0] != 0
     assert physical_result("preflight", "1", staging="1")[0] != 0
     assert physical_result("preflight", "1", ledger="1 incorrect")[0] != 0
+    # A damaged 008 with only seven ledger rows is not a legacy 007.
+    prefix = "\n".join(f"{i} {h}" for i, h in enumerate(hashes[:7], 1))
+    assert physical_result("preflight", "1", ledger=prefix, markers="2")[0] != 0
+    for invalid in ["", "NULL", "-1", "1\n2"]:
+        assert physical_result("preflight", "1", generation=invalid)[0] != 0
     assert physical_result("preflight", "1")[0] == 0
     rc, calls = physical_result("backup", "1")
     assert rc and "backup database" not in calls
@@ -196,9 +210,10 @@ esac
     (selected / "VERIFIED").touch()
     assert physical_result("check-restore", *args)[0] == 0
     prior = {p.name: p.read_bytes() for p in selected.iterdir()}
-    rc, calls = physical_result("backup", "1", sessions="0")
+    rc, calls = physical_result("backup", "1", sessions="0", generation="  42  ")
     assert rc and calls.count("backup database") == 1 and "check-image" not in calls
     partial, = set(backup.iterdir()) - {selected}
+    assert "generation 42" in (partial / "source.snapshot").read_text().splitlines()
     assert (partial / "backup.log").read_text().strip() == "private diagnostic"
     assert not (partial / "VERIFIED").exists() and not (partial / "SHA256SUMS").exists()
     assert physical_result("backup", "999999999999")[0] != 0
@@ -231,6 +246,26 @@ esac
     archive = root / "staged.zip"
     with zipfile.ZipFile(archive, "w") as z:
         z.writestr("Post_Adressdaten20440102.csv", fixture.read_text().replace("\n", "\r\n").encode("cp1252"))
+    for action in ("activate", "prune"):
+        help_text = subprocess.check_output([cli, "dataset", action, "--help"], text=True)
+        assert "--expect-active" in help_text and "--expect-generation" in help_text
+    for invalid in [
+            ["activate", "CHADDRT", "target", "--expect-active", "old", "--expect-generation=-1"],
+            ["prune", "CHADDRT", "target", "--expect-generation", "0"],
+            ["prune", "CHADDRT", "target", "--apply", "--expect-generation", "1"]]:
+        result = subprocess.run([cli, "dataset", *invalid], capture_output=True, timeout=5)
+        assert result.returncode == 2 and b"--expect-" in result.stderr
+
+    # Compare the packaged Rust stage against a separate wire decoder. The
+    # public sorting fixture contains exactly one row per type, in file order.
+    stage = root / "public-stage"
+    subprocess.run([cli, "stage", archive, stage], check=True, timeout=10, stdout=subprocess.DEVNULL)
+    with zipfile.ZipFile(archive) as z:
+        source = z.read(z.namelist()[0]).decode("cp1252").splitlines()
+    for i, row in enumerate(source, 1):
+        tag, *fields = row.split(";")
+        with (stage / (tag + ".del")).open(encoding="utf-8", newline="") as data:
+            assert list(csv.reader(data, strict=True)) == [[str(i), *fields]]
     result = subprocess.run([cli, "import", "CHADDRT", "--archive", archive, "--work-parent", root,
                              "--expected-sha256", "0" * 64], capture_output=True, text=True,
                             env=dict(env, SWISS_ADDRESS_ADMIN_DATABASE="CHADDRT"))

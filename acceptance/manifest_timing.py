@@ -1,4 +1,4 @@
-"""Private CLP timing comparison on a quiescent, synthetic schema-007 CHADDRT."""
+"""Private CLP timing comparison on a quiescent, synthetic schema-008 CHADDRT."""
 import argparse
 import hashlib
 import math
@@ -8,7 +8,7 @@ import subprocess
 import time
 
 LEDGER = ("SELECT TRIM(CHAR(version)),sha256 FROM chaddr.reader_manifest "
-          "ORDER BY version FETCH FIRST 8 ROWS ONLY WITH RR")
+          "ORDER BY version FETCH FIRST 9 ROWS ONLY WITH RR")
 EDITION = "SELECT COUNT(*) FROM chaddr.editions WHERE is_current=1"
 
 
@@ -30,12 +30,15 @@ def connect():
 def run(samples):
     files = sorted((Path(__file__).resolve().parents[1] / "db/migrations").glob("*.sql"))
     expected = [[str(i), hashlib.sha256(p.read_bytes()).hexdigest()] for i, p in enumerate(files, 1)]
-    if len(expected) != 7:
+    if len(expected) != 8:
         raise ValueError("Review the benchmark query and schema target for this revision")
 
     def verify():
         if [line.split() for line in clp(LEDGER).splitlines()] != expected:
-            raise RuntimeError("Reader projection differs from the reviewed schema-007 manifest")
+            raise RuntimeError("Reader projection differs from the reviewed schema-008 manifest")
+        generation = clp("SELECT TRIM(CHAR(generation)) FROM chaddr.publication_status WITH RS USE AND KEEP SHARE LOCKS")
+        if not generation.isascii() or not generation.isdecimal():
+            raise RuntimeError("Reader control row is missing or inconsistent")
 
     for mode in ("physical-connection", "per-transaction", "reconnect"):
         durations = []

@@ -144,6 +144,8 @@ pkgs.runCommand "swiss-address-administration-checks" { } ''
   setfacl --test -m u:24002:rwx,d:u:24002:rwx \
     ${lib.replaceStrings [ "chaddrr" ] [ "24003" ] restoreAcl} postdr |
     grep -Fx "postdr: u::rwx,u:24003:--x,g::--x,m::--x,o::---,*"
+  ${pkgs.python3}/bin/python3 -IB ${self}/db/test-integrity.py
+  ${pkgs.python3}/bin/python3 -B ${self}/ingest/test_fidelity.py
   ${pkgs.python3}/bin/python3 ${./admin-workflows.py} ${../admin} ${
     self.packages.${pkgs.stdenv.hostPlatform.system}.default
   }/bin/swiss-address ${../../research/discovery/fixtures/sorting.utf8} ${../../db/migrations} ${../../db/provision.sh} ${../db2/instance.sh}

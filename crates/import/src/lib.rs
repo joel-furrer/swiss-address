@@ -90,18 +90,6 @@ fn finish_load(
 ) -> Result<()> {
     run.cancel.check()?;
     let archive = &staged.archive;
-    writer.record_source(
-        id,
-        &archive.archive_sha256.to_string(),
-        &archive.member_sha256.to_string(),
-        &archive
-            .archive_name
-            .as_encoded_bytes()
-            .escape_ascii()
-            .to_string(),
-        archive.archive_bytes as i64,
-        archive.member_bytes as i64,
-    )?;
     bulk::load(run, staged, id)?;
     run.cancel.check()?;
     for kind in [
@@ -133,7 +121,10 @@ fn finish_load(
     )?;
     run.cancel.check()?;
     writer.publish(id)?;
-    if !matches!(writer.state(id)?, State::Published) {
+    if !matches!(
+        writer.state(id, &archive.archive_sha256.to_string())?,
+        State::Published
+    ) {
         return Err("database did not confirm publication".into());
     }
     Ok(())
@@ -271,6 +262,13 @@ pub fn import_verified(
         let _ = directory.keep();
     }
     let source = Source {
+        name: &src
+            .archive_name
+            .as_encoded_bytes()
+            .escape_ascii()
+            .to_string(),
+        archive_bytes: src.archive_bytes as i64,
+        member_bytes: src.member_bytes as i64,
         archive: &digest,
         member: &src.member_sha256.to_string(),
         member_name: &src.member_name,
@@ -278,7 +276,7 @@ pub fn import_verified(
         code: &src.inspection.edition_code,
         count: src.inspection.total() as i64,
     };
-    let (writer, id, disposition) =
+    let (mut writer, id, disposition) =
         writer.begin_with_receipt(source, |id| persist_receipt(&work, database, id))?;
     match disposition {
         Disposition::Published => {
@@ -292,10 +290,11 @@ pub fn import_verified(
                     return Err(e);
                 }
                 // Reconnect after an uncertain commit before issuing any state change.
-                let fresh = Writer::connect(database)?;
-                match fresh.state(id)? {
+                drop(writer);
+                writer = Writer::connect(database)?;
+                match writer.state(id, &digest)? {
                     State::Staging => {
-                        fresh.fail(
+                        writer.fail(
                             id,
                             "Native import failed; inspect the private run directory",
                         )?;
@@ -319,6 +318,26 @@ pub fn import_verified(
         fs::remove_file(work.join("stage").join(format!("{}.del", kind.tag())))?;
     }
     Ok(())
+}
+
+fn receipt_digest(manifest: &str) -> Result<&str> {
+    let mut digests = manifest
+        .lines()
+        .filter_map(|line| line.strip_prefix("archive_sha256="));
+    match (digests.next(), digests.next()) {
+        (Some(digest), None)
+            if digest.len() == 64
+                && digest
+                    .bytes()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()) =>
+        {
+            Ok(digest)
+        }
+        _ => Err(
+            "recovery requires the original archive digest from the private staging manifest"
+                .into(),
+        ),
+    }
 }
 
 pub fn recover(database: &str, run: &Path) -> Result<()> {
@@ -349,11 +368,13 @@ pub fn recover(database: &str, run: &Path) -> Result<()> {
     if parts.next().is_some() {
         return Err("invalid attempt receipt".into());
     }
+    let manifest = small_text(&work.join("stage/manifest"), 16384)?;
+    let digest = receipt_digest(&manifest)?;
     let writer = Writer::connect(database)?;
-    if matches!(writer.state(id)?, State::Staging) {
+    if matches!(writer.state(id, digest)?, State::Staging) {
         writer.fail(id, "Recovered after importer termination")?;
     }
-    let state = match writer.state(id)? {
+    let state = match writer.state(id, digest)? {
         State::Failed => "FAILED",
         State::Published => "PUBLISHED",
         State::Staging => return Err("could not reconcile interrupted attempt".into()),
@@ -365,6 +386,15 @@ pub fn recover(database: &str, run: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recovery_rejects_missing_malformed_and_duplicate_digests() {
+        let line = format!("archive_sha256={}\n", "a".repeat(64));
+        assert!(receipt_digest(&line).is_ok());
+        for bad in ["", "archive_sha256=00", &line.repeat(2)] {
+            assert!(receipt_digest(bad).is_err());
+        }
+    }
+
     #[test]
     fn receipt_is_private_complete_and_never_replaces_an_attempt() -> std::io::Result<()> {
         let work = tempfile::tempdir()?;

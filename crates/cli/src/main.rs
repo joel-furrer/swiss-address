@@ -96,6 +96,9 @@ enum Dataset {
         sha256: String,
         #[arg(long)]
         expect_active: String,
+        /// Also reject intervening selections, including a return to the same digest.
+        #[arg(long, value_parser=clap::value_parser!(i64).range(0..))]
+        expect_generation: Option<i64>,
     },
     /// Inspect an edition for pruning. Applying requires the current active digest.
     Prune {
@@ -105,6 +108,9 @@ enum Dataset {
         apply: bool,
         #[arg(long, requires = "apply")]
         expect_active: Option<String>,
+        /// Generation inspected with dataset list.
+        #[arg(long, requires = "apply", value_parser=clap::value_parser!(i64).range(0..))]
+        expect_generation: Option<i64>,
     },
 }
 
@@ -253,17 +259,21 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
                     database,
                     sha256,
                     expect_active,
+                    expect_generation,
                 } => Ok(Owner::connect(&database)?.edition(EditionAction::Activate {
                     target: &sha256,
+                    generation: expect_generation,
                     expected: &expect_active,
                 })?),
                 Dataset::Prune {
                     database,
                     sha256,
                     expect_active,
+                    expect_generation,
                     ..
                 } => Ok(Owner::connect(&database)?.edition(EditionAction::Prune {
                     target: &sha256,
+                    generation: expect_generation,
                     expected: expect_active.as_deref(),
                 })?),
             }

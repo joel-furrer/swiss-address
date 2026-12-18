@@ -71,13 +71,52 @@ exit 3
             raise AssertionError("Concurrent test requires a published synthetic edition")
 
 
-def verify(port, schema, concurrent):
+def mutation_refused(statement, state):
+    try:
+        refusal = subprocess.run(["db2", "+c", "-x", statement], capture_output=True, timeout=15)
+        if not refusal.returncode or state not in refusal.stdout + refusal.stderr:
+            raise AssertionError("unexpected mutation result on damaged directory")
+    finally:
+        sql("ROLLBACK")
+
+
+def singleton(port):
+    # Require a real 008 selection. Rewinding to zero used to match the
+    # cutover exception even after the first generation had been committed.
+    current = sql("SELECT generation,edition_id FROM chaddr.publication WHERE slot=1").split()
+    if len(current) != 2 or not all(re.fullmatch("[1-9][0-9]*", v) for v in current):
+        raise RuntimeError("singleton test needs a published 008 generation")
+    generation, edition = current
+    mutation_refused("DELETE FROM chaddr.publication WHERE slot=1", b"75028")
+    for damaged in ("0", str(int(generation) + 1)):
+        def replace(old, new):
+            sql(f"UPDATE chaddr.publication SET generation={new} "
+                f"WHERE slot=1 AND edition_id={edition} AND generation={old}")
+            if sql("SELECT generation,edition_id FROM chaddr.publication").split() != [new, edition]:
+                raise RuntimeError("unexpected concurrent selection, retain the isolated clone")
+        replace(generation, damaged)
+        try:
+            api(port, "live", 200)
+            api(port, "ready", 503)
+            api(port, "edition", 503)
+            mutation_refused("CALL chaddr.lock_directory()", b"75028")
+        finally:
+            replace(damaged, generation)
+        api(port, "ready", 200)
+
+
+def verify(port, schema, concurrent, check_singleton):
     folder = Path(__file__).resolve().parents[1] / "db/migrations"
     manifest = [(n, hashlib.sha256(p.read_bytes()).hexdigest())
                 for n, p in enumerate(sorted(folder.glob("*.sql")), 1) if n <= schema]
-    def ledger():
-        return [(int(n), digest) for n, digest in (line.split() for line in
-                sql("SELECT version,sha256 FROM chaddr.schema_migration ORDER BY version").splitlines())]
+    def check_manifests():
+        tables = ["schema_migration"]
+        if schema == 8:
+            tables.append("expected_migration")
+        for table in tables:
+            rows = sql(f"SELECT version,sha256 FROM chaddr.{table} ORDER BY version")
+            if [line.split() for line in rows.splitlines()] != [[str(n), h] for n, h in manifest]:
+                raise RuntimeError(f"Unexpected {table} manifest, retain isolated clone for review")
     def ready():
         data = api(port, "ready", 200)
         if data.get("database") != "CHADDRT" or data.get("ready") is not True:
@@ -86,16 +125,23 @@ def verify(port, schema, concurrent):
         sql("CONNECT TO CHADDRT")
         if sql("VALUES RTRIM(CURRENT SERVER)||':'||RTRIM(SESSION_USER)") != "CHADDRT:CHADDRM":
             raise RuntimeError("Only the migration owner on disposable CHADDRT may run this rehearsal")
-        if ledger() != manifest:
-            raise RuntimeError("Starting ledger differs from candidate manifest")
+        check_manifests()
         ready()
+        if check_singleton:
+            singleton(port)
         version, digest = manifest[-1]
         faults = [
             (f"UPDATE chaddr.schema_migration SET sha256=REPEAT('0',64) WHERE version={version}",
              f"UPDATE chaddr.schema_migration SET sha256='{digest}' WHERE version={version} AND sha256=REPEAT('0',64)"),
-            ("INSERT INTO chaddr.schema_migration(version,sha256) VALUES(8,REPEAT('1',64))",
-             "DELETE FROM chaddr.schema_migration WHERE version=8 AND sha256=REPEAT('1',64)"),
+            ("INSERT INTO chaddr.schema_migration(version,sha256) VALUES(9,REPEAT('1',64))",
+             "DELETE FROM chaddr.schema_migration WHERE version=9 AND sha256=REPEAT('1',64)"),
         ]
+        if schema == 8:
+            # Change only the owner seal while the actual ledger is intact.
+            faults.append((f"UPDATE chaddr.expected_migration SET sha256=REPEAT('0',64) "
+                           f"WHERE version=8 AND sha256='{digest}'",
+                           f"UPDATE chaddr.expected_migration SET sha256='{digest}' "
+                           "WHERE version=8 AND sha256=REPEAT('0',64)"))
         for missing, checksum in (manifest[2], manifest[-1]):
             applied = sql(f"SELECT CHAR(applied_at) FROM chaddr.schema_migration WHERE version={missing}")
             if not re.fullmatch(r"[0-9.:-]+", applied):
@@ -108,10 +154,11 @@ def verify(port, schema, concurrent):
                 api(port, "live", 200)
                 api(port, "ready", 503)
                 api(port, "edition", 503)
+                if schema == 8:
+                    mutation_refused("CALL chaddr.lock_directory()", b"75021")
             finally:
                 sql(undo)
-            if ledger() != manifest:
-                raise RuntimeError("Ledger reconciliation failed; retain isolated clone for review")
+            check_manifests()
             ready()
         # Hold an exclusive lock in this CLP session. A warm API pool must
         # respect its configured query deadline; admission resumes after rollback.
@@ -133,9 +180,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--disposable-database", required=True, choices=["CHADDRT"])
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--schema", type=int, required=True, choices=[6, 7])
+    parser.add_argument("--schema", type=int, required=True, choices=[6, 7, 8])
     parser.add_argument("--concurrent", action="store_true", help="exercise the ledger lock through a blocked edition read on a populated clone")
+    parser.add_argument("--singleton", action="store_true", help="inject reversible generation faults on populated schema 008")
     args = parser.parse_args()
-    if os.environ.get("DB2OPTIONS") or not 0 < args.port < 65536:
-        parser.error("Clear DB2OPTIONS and supply the disposable API port")
-    verify(args.port, args.schema, args.concurrent)
+    if os.environ.get("DB2OPTIONS") or os.environ.get("DB2DBDFT") or not 0 < args.port < 65536:
+        parser.error("Clear implicit CLP settings and supply the disposable API port")
+    if args.singleton and args.schema != 8:
+        parser.error("singleton test requires 008")
+    verify(args.port, args.schema, args.concurrent, args.singleton)
