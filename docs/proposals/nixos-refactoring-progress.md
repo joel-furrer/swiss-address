@@ -2,11 +2,11 @@
 
 ## Resume here
 
-Phase 8 is open on `refactor/idiomatic-nixos` at local checkpoint `9b92461` with uncommitted qualification corrections against the Phase 8 start `cd0415f`. The owner approved the [Phase 7 implementation](#phase-7-implementation-and-acceptance). Keep the protected local evidence for review. Local tracking remains authoritative. Forgejo integration is disabled.
+Phase 8 is open for review on `refactor/idiomatic-nixos` at `c01ff4a`. The [independent physical build](#independent-physical-builder-2026-12-18) passed for all five public outputs. Start with the [acceptance decision](#phase-8-acceptance-decision) and [requirement cross-check](#phase-8-requirement-cross-check). The earlier desktop handoff describes the pre-commit state. Keep the protected evidence on the desktop. Local tracking remains authoritative. Forgejo integration is disabled.
 
 **Native NixOS desktop, 2026-12-17.** At checkpoint `cd0415f`, `stat` and `sha256sum` confirmed that `/home/joel/ibm-media/v12.1.5_linuxx64_client.tar.gz` matches the [Phase 5 inventory](#phase-5-implementation-and-acceptance) in both size (720,564,824 bytes) and SHA-256 (`422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526`). The archive remained outside the Nix store. No extraction or license acceptance occurred.
 
-Start with the [final review](#final-phase-8-review) and [requirements cross-check](#phase-8-requirement-cross-check). Earlier pending confirmations are historical. Full private CLIENT use was authorized only for p8-source and p8-reader. Preserve the archive entry above. Do not commit, integrate or publish.
+Full private CLIENT use was authorized only for p8-source and p8-reader. No private work, commit, integration, publication or Phase 9 is authorized by the WSL comparison.
 
 ## Requirement register
 
@@ -605,15 +605,15 @@ This is the consolidated Phase 8 report against the [original register](../requi
 | REQ-0018 | Yes | Pass, locked Rust, Clippy and packages | Pass, lifecycle and scalar probe | Blocked, private closure and fresh Rocky deployment |
 | REQ-0019 | Yes | Pass, manual and examples | Pass, transferred backup and isolated restore | Blocked, publication and independent operator review |
 | REQ-0020 | Yes | Pass, consumer evaluations and legacy options | Pass, native local and remote readers | NE, independent operator installation |
-| REQ-0021 | External path yes | Pass, installer gates, DSN, layout and TLS configuration | Pass, full CLIENT, managed and external, bounded failures | Blocked, modified subset and private package. No independent signature supplied |
+| REQ-0021 | External path yes | Pass, installer gates, DSN, layout, TLS configuration and public installer reproduction | Pass, full external CLIENT, managed and external, bounded failures | Modified subset excluded. Private comparison blocked. Independent IBM cryptographic authentication unverified |
 | REQ-0022 | Yes | Pass, lifecycle and image safeguards | Pass, initialization, restart, persistence and isolated source upgrade | NE, restored-instance upgrade outside authorization. WSL timeout cause open |
 | REQ-0023 | Yes | Pass, worker, lifecycle and transport | Pass, credential isolation, rotation, TLS, recovery and shutdown | NE, deferred sandbox variants |
-| REQ-0024 | Yes | Pass, compatibility guards | Pass, 006→007, hashes, prior binary, generation rollback, DDL locks and completion errors | N/A in tested profile |
+| REQ-0024 | Yes | Pass, compatibility guards | Pass, restricted 006 refusal, 006→007, hashes, prior binary, profile rollback on 007, DDL locks and completion errors | No recorded positive 006 candidate read with explicit grant or generation rollback on the separate 006 copy |
 | REQ-0025 | Yes | Pass, writer and receipt tests | Pass, native IMPORT, statistics, interruption, contention and publication | Failed receipt persistence corrected and retested. Off-host IMPORT NE |
 | REQ-0026 | Yes | Pass, physical workflow and diagnostics | Pass, preflight, real short write, old sets, fresh POSTDR and ACL | Failed diagnostic corrected. First post-drain refusal unexplained. Second set restore NE |
-| REQ-0027 | Partial evidence | Pass, locked CI, local repeat build and prior isolated job | Pass, private drills only | Blocked, independent physical build, final reviewed seed and external review. Deployed throughput NE |
+| REQ-0027 | Partial evidence | Pass, locked CI, five outputs on two physical builders, combined closure, repeated c01ff4a seed and two-boot smoke | Pass, scoped private drills only | Latest isolated job at 9b92461. Final seeded job, deployed throughput and external review NE. Private comparison blocked |
 
-The qualified alternative for REQ-0021 uses one authorized acquisition, an [explicit full installation](../guide/db2-client.md#explicit-offline-installer) and declarative external runtime. Confirmed rights do not cover the requested modified-subset build, private propagation or comparison of that proprietary derivation. This leaves that part of REQ-0021 and private reproducibility open. All five public deliverables can be tested without proprietary inputs. No requirement is waived. Use the [current physical-builder procedure](#final-public-reproduction) and [review boundary](#final-phase-8-review).
+The qualified alternative for REQ-0021 uses one authorized acquisition, an [explicit full installation](../guide/db2-client.md#explicit-offline-installer) and declarative external runtime. Confirmed rights do not cover the requested modified-subset build, private propagation or comparison of that proprietary derivation. This leaves that part of REQ-0021 and private reproducibility open. See the [public comparison](#independent-physical-builder-2026-12-18) and [review boundary](#phase-8-acceptance-decision).
 
 ### Performance and edition evidence
 
@@ -943,6 +943,8 @@ Desktop C/repro, 128s including preparation, passed all five forced comparisons.
 
 ### Final Phase 8 review
 
+This desktop handoff predates the Git checkpoint. The [WSL results](#independent-physical-builder-2026-12-18) and [acceptance decision](#phase-8-acceptance-decision) supersede its pending public comparison.
+
 **Open, 2026-12-18.** The [matrix](#phase-8-requirement-cross-check) separates the accepted IBM evidence from public tests and unresolved gates. C/fullci ran `nix develop --offline --no-update-lock-file -c just ci` with the private build directories and local concurrency capped at two jobs, eight cores. Passed in 54s with 20 flake checks, 14 independent consumer configurations and the 188-commit history scan. C/rust passed `cargo fmt --all --check`, `cargo clippy --workspace --offline --locked --all-targets -- -D warnings` and `cargo test --workspace --offline --locked` (64 tests, 5s total). C/apps built both corrected binaries in 30s. The installer check now uses the already available minimal ShellCheck after stopping an unnecessary offline compiler rebuild. No IBM dependency in public checks.
 
 C/vmcheck ran `nix build --offline -L --no-link --no-update-lock-file --max-jobs 1 --cores 6 --print-out-paths "path:$D/public#$target"` on the reconstructed software candidate in two bounded queues. Here D points to C. Each cell gives command seconds / NixOS test script seconds. All passed.
@@ -963,3 +965,101 @@ Greenfield Docker listened at 9.74s and 26.49s respectively. No containerd start
 C/finalci repeated the locked CI after the guide and report updates in 43s, 20 checks and 14 consumers passed. C/final-security passed on a separate index covering every changed path, the 188-commit history and working tree. Only the previously recorded bootstrap subject exception was reported. C/handoff scanned the four comparison files including the archive with no leak detected. No applied migration or lockfile changed. Git diff whitespace checks passed. The 23 paths (18 modified and five intent-to-add) remain uncommitted at 9b92461.
 
 The desktop had no active build, guest, container or database job at the final inspection. All six guest consoles recorded power down, their disks are retained and the temporary management key is gone. Keep both verified backup sets, the original client archive and protected evidence under ~/.local/state/swiss-address/p8-cd0415f/resume-9b92461/closure8. The location contains private material. Only its public-comparison subdirectory is prepared for the second physical builder. Resume from STATUS.md, confirm HEAD and working tree, then compare the five public builds using the instructions above. No new IBM run is necessary for that comparison. Phase 8 remains open. No commit, integration or Phase 9.
+
+### Independent physical builder, 2026-12-18
+
+**Source selection.** The operator identified this WSL machine as physically separate from the native desktop. The clean local branch `refactor/idiomatic-nixos` matched its tracking ref at `c01ff4a18582f1e9761aed2ca659b7ec26109a66` (tree `4275dc536d9d0b786ace06e6e25620fd642ebad4`). The [desktop reference](#final-public-reproduction) captured pending code on `9b924610bafe57a82a3d19cbff25d5772408fd3c`. Building the parent alone would select different derivations for all four existing targets and omit the installer. Recreated the handoff from the two commits using the desktop procedure with these source commands. Here `ref` is a fresh directory outside Git.
+
+```bash
+base=9b924610bafe57a82a3d19cbff25d5772408fd3c
+head=c01ff4a18582f1e9761aed2ca659b7ec26109a66
+git archive --format=tar "$base" > "$ref/base.tar"
+git diff --binary --full-index --no-ext-diff --no-renames "$base" "$head" \
+    -- . ':!docs' ':!STATUS.md' > "$ref/final.patch"
+```
+
+The archive, embedded commit ID, patch and unchanged `flake.lock` matched the four corresponding reference values above. The 16-path patch applied cleanly. `nix flake metadata --offline --no-update-lock-file --json "$pin"` matched all locked nodes. Evaluated each available output and derivation on both local Git revisions and the resulting `path:` snapshot. All five pairs on the patched tree matched both the desktop manifest and the final Git revision. Documentation changes affect the source tree and the runner seed, outside these five derivations.
+
+**Local execution.** NixOS 26.11.20261121.2786a2a, Linux 6.18.40.1-microsoft-standard-WSL2, Intel Core i7-10750H, x86_64, six cores and twelve logical CPUs. At inspection 7.6 GiB RAM with 6.4 GiB available, 2 GiB swap and 830 GiB free on the store filesystem. No tighter cgroup memory or CPU quota. Nix 2.35.6 client and local daemon, sandbox enabled, fallback disabled, signatures required, no remote builders. The desktop used 2.34.7. Available development tools included Git 2.56.0, direnv 2.38.2, just 1.51.0, jq 1.8.2, Rust and Cargo 1.95.0, Clippy, rustfmt and nixfmt. Kept the daemon configuration unchanged. Limited each build to one job and two cores. Sampled the build daemon's anonymous memory and host availability every two seconds during both trials with cancellation thresholds of 5 GiB and 512 MiB respectively.
+
+The cold offline plan listed 2,245 derivations. Enumerated the direct input edges with `nix derivation show --offline`, excluded the candidate derivations and realized 45 dependency outputs separately using `nix build --no-link --no-update-lock-file --print-out-paths --max-jobs 1 --cores 2 --builders '' -L` with the selected `.drv^output` arguments. Preparation took 242s (148 derivations and 261 substitutions from `https://cache.nixos.org/`, including ordinary public build dependencies). Public fixed-output downloads included pinned crates and Rocky inputs. All five outputs were still absent. The disconnected dry run then listed exactly the five reference derivations.
+
+```bash
+# Same pin and argument array as the desktop procedure.
+build=(nix build --no-link --no-update-lock-file --print-out-paths --max-jobs 1 --cores 2 --builders '' -L)
+"${build[@]}" --offline --no-substitute "${args[@]}" > ../public.out 2> ../initial.log
+"${build[@]}" --offline --no-substitute --rebuild "${args[@]}" > ../forced 2> ../rebuild.log
+cmp ../public.out ../forced
+```
+
+**Passed.** Initial build 506s, forced rebuild 506s, both exit zero. Only the forced pass counts for acceptance. Five `building` lines, five corresponding `checking outputs of` lines, sampled local `nixbld1` compiler processes, no remote or copy events in either log. Each forced Rust variant passed 64 tests. The Rocky probe returned `records=2`. Forced-run sampled daemon anonymous memory peaked at 487,559,168 bytes. Both trials stayed within the guard.
+
+The [five reference rows](#final-public-reproduction) also give the observed output paths, derivations and NAR hashes. The rows matched byte for byte, including independently computed `nix hash path` values. Registered derivers (`nix-store -q --deriver`) matched too. Each recursive count includes the root and counts shared paths once per output.
+
+| Public target | Derivation, path and NAR | Closure paths | NAR bytes including dependencies |
+| --- | --- | ---: | ---: |
+| `default` | Match | 9 | 59,358,072 |
+| `swiss-address-headless` | Match | 9 | 59,315,216 |
+| `rocky-service` | Match | 1 | 8,551,336 |
+| `checks.x86_64-linux.rocky-loader` | Match | 1 | 112 |
+| `db2-client-installer` | Match | 96 | 620,169,728 |
+| Sorted union | Match | 102 | 649,823,696 |
+
+The checkout carried the desktop digest of the combined closure, without its raw manifest or individual closure digests. Both local closure manifests matched byte for byte in the recorded JSON-to-TSV sort order. Recomputed `nix hash path` from disk for **all 102** paths and compared every row with `nix path-info`. All matched.
+
+| Manifest | Desktop and WSL SHA-256 |
+| --- | --- |
+| `identities` | `396f515ed6322c8ddfd5ffdc470458433b28faea33f7bf071d04c1f101819252` |
+| `closure` | `efbf41440839f8e6889f906c8f18a7aeba6796a058c23b0dbc0dabd219765608` |
+
+The local evidence bundle `$HOME/.local/state/swiss-address/phase8-public-LjlzZHLC/c01ff4a-wsl-public-evidence.tar.gz` contains both manifests, per-root closures, source comparison, builder details, commands, timings, process samples and both build logs. SHA-256 `1e6c9ed788c276cb89bbbce06de8590b026fb0daf2d539d9835356a5524bd09e`. Gitleaks found no leaks in the evidence set. No IBM product, installation, database, backup or guest was needed for this comparison. This result covers the public installer command and its public dependencies only. It makes no claim about independent source builds of those dependencies, the private installation tree or the manual.
+
+#### Public CI and restricted inputs at c01ff4a
+
+Ran the following from the clean checkout. Used `GC_FREE_SPACE_DIVISOR=40`, a 5 GiB virtual-memory limit on auxiliary command clients, one Nix job, two cores and no remote builders. Pre-staged signed public paths from each dry run via `nix copy --from https://cache.nixos.org` (376 for the Greenfield plan, 69 for the public checks and 43 for the runner smoke). Excluded all five candidate outputs. Disabled substitution for the following commands.
+
+```bash
+src="git+file://$PWD?rev=$head"
+nix build --no-link --no-update-lock-file --max-jobs 1 --cores 2 --builders '' \
+    --impure --expr "builtins.attrValues (builtins.getFlake \"$src\").checks.x86_64-linux"
+nix develop --offline --no-update-lock-file -c just ci
+python3 -IB infra/runner/seed.py "$head" > "$work/seed1.out"
+python3 -IB infra/runner/seed.py "$head" > "$work/seed2.out"
+cmp "$work/seed1.out" "$work/seed2.out"
+nix-store -qR $(jq -r '.[]' "$work/seed1.out") | LC_ALL=C sort -u > "$work/seed-paths"
+for target in greenfield-test-kvm greenfield-test; do
+    nix build --offline --no-link --no-update-lock-file --print-out-paths --no-substitute \
+        --max-jobs 1 --cores 2 --builders '' -L "$src#$target"
+done
+nix build -L --offline --impure --no-link --option substitute false \
+    --max-jobs 1 --cores 2 --builders '' --file infra/runner/pilot-check.nix smoke
+```
+
+* **Passed** all 20 check outputs in 70s. Verified their presence with `nix-store -q --outputs`. Subsequent CI (236s) evaluated all 20 with zero additional check builds, 14 independent consumer configurations and a 189-commit secret scan. Only the previously documented bootstrap subject exception. The separate `repository-check history --base "$base" --head "$head"` also passed.
+* **Passed** both unmodified seed runs (53s, 56s) using locked Python 3.13.15. JSON SHA-256 `1ac01340baefbfbbc40811ef4afb9c1e5048b96d967727a6e9f8899b44eeced8`, 104 distinct roots, 646 paths and 5,086,470,832 NAR bytes. Computed the older logical roots using the same `seed.py` function `inputs` without realizing the previous software (76s). That list matched the desktop's 101-root digest for `9b92461`. Compared sorted lists with `comm` (14 added and 11 removed). Reviewed the public scripts, source, Rust outputs, ShellCheck, installer and its entire 96-path closure including ksh, Rocky root and RPMs. No matches for IBM client archives or libraries, project backup images or named postal data in the targeted path check. No transfer to a worker.
+* **Passed** Greenfield at the original 300s deadline. One-vCPU KVM took 93s command / 31.95s script, Docker listening at guest second 26.52. Two-vCPU TCG took 158s / 145.33s. First dockerd started containerd at 76.78s and reported its startup timeout at 91.79s. Systemd scheduled one restart. The replacement started containerd at 98.40s and listened at 130.60s. The desktop's scripts took 11.38s and 30.39s. Workloads and host resources differed. This reproduces the intermittent failure followed by recovery, without establishing a cause. Retain both accelerator profiles and the separate constrained diagnostic.
+
+* **Passed** the two-boot disconnected runner smoke (225s command, 193.07s script) with the stock 2,048 MiB TCG fixture, no NIC or shares, the rootless worker probe and persistent store check. This fixture uses an empty seed.
+* **Not executed** the full isolated `c01ff4a` job. The separate 6,144 MiB profile would consume nearly all available WSL memory before QEMU overhead. The desktop's private `R/runner/launch` fixture and loopback relay were outside the Git transfer. Before worker deployment, replay that fixture on a suitably sized machine with the reviewed seed and exact commit, check the worker result and exit code, isolation and 1,800s budget. The earlier full job on `9b92461` and the current host CI cannot attest this run.
+
+**Documentation review.** Only STATUS.md, this record and the execution plan changed after the clean candidate checks. `nix build --no-link --offline --no-substitute --no-update-lock-file --builders '' --max-jobs 1 --cores 2 -L .#checks.x86_64-linux.documentation .#manual .#checks.x86_64-linux.formatting` passed (7s, 53 Markdown documents, no formatting changes). `git diff --check`, redacted Gitleaks on the diff and `repository-check staged` on an isolated review index passed. The real index and both lockfiles remained unchanged.
+
+### Phase 8 acceptance decision
+
+Read the [27-row cross-check](#phase-8-requirement-cross-check) with the [product requirements](../requirements.md), [extension criteria](#phase-1-design-and-acceptance-mapping) and [six verification layers](nixos-refactoring.md#verification-design). This separates candidate evidence from [earlier product acceptance](../acceptance.md) and the [independent installation of the released version](../qualification.md). Those earlier results remain valid for the revisions tested.
+
+| Evidence on this candidate | Requirements | Decision |
+| --- | --- | --- |
+| Verified within the published test profile | REQ-0004–0008, 0015–0017, 0023, 0025–0026 | Locked CLI and HTTP contracts, synthetic editions on real Db2, native IMPORT, reader isolation and recovery, concurrent writer exclusion, publication and isolated physical recovery. Separate-host lock probes exercised transactions. Native IMPORT ran on the database host. Only the original verified backup set was restored. Retain the unresolved first post-drain refusal and recheck sessions before retry. |
+| Functional evidence with limits on scale or environment | REQ-0001–0003, 0011–0012, 0018, 0020, 0022, 0024 | Public fixtures and private synthetic editions cover provenance, decoding, integrity and parent selection. Rocky ABI and loader checks, independent consumer evaluations, native readers, guarded 006→007 migration, source-clone adoption and image upgrade passed. No new full licensed corpus, real external Rocky or separately operated LUW rollout, or restored-instance image upgrade. The intermittent TCG timeout cause remains open. |
+| Historical acceptance with partial candidate evidence | REQ-0009–0010, 0013–0014, 0019 | Candidate packaging and manual checks do not repeat live full-data browser, keyboard/mobile, presentation, Rocky deployment, public site deployment or independent operator walkthrough. Retain those release requirements. |
+| Qualified external route with licensing limits | REQ-0021 | The holder attested to authenticated Fix Central acquisition. The local archive hash and installation drift checks do not establish independent IBM cryptographic authentication. No verified vendor signature, trusted signing key or independent IBM digest was supplied. The authorized CLIENT 12.1.5.0 installation remained outside the Nix store, with declarative service integration. The public installer contains tools only. |
+| Public reproduction and remaining distribution evidence | REQ-0027 | The five public targets have a separate verdict above. No private derivation comparison, independently operated production site, external publication or deployed-runner performance result follows. |
+
+**Separate 006 evidence (REQ-0024).** The [CHADDRT rehearsal](#restore-compatibility-and-security-findings) verified the released doctor, candidate refusal without the grant and recovery after migration to 007. The [authenticated system-profile rollback](#standalone-failure-and-recovery-controls) used POSTDATA 007. The committed six-row fault with the 007 view present correctly failed closed. None exercises the successful legacy branch in `crates/db2/src/reader/db.rs::verify_manifest`. The [approved checklist](nixos-refactoring.md#phase-8-qualification-in-progress) calls for rollback on a separate 006 copy.
+
+First check the protected desktop records for a matching run. If absent, obtain separate approval for a disposable, unchanged 006 CHADDRT clone, temporary reader ledger SELECT, reversible ledger faults and a software profile switch. Follow the [private rehearsal](../guide/database-administration.md#private-qualification) with `--schema 6` on the isolated copy. Check both generations, the ordered hashes, denials, publication and restored access on the same 006 data. Reconcile the original ledger and remove the temporary grant. Keep this conditional transition unqualified pending that evidence. The default 007 path requires no such grant.
+
+**Review boundary.** Keep Phase 8 open. The public comparison passed. The plan also calls for an independent private comparison. The modified subset remains excluded and unqualified. The owner must decide whether the full external route satisfies the delivery requirement and explicitly resolve the private comparison criterion for that route. If the private comparison remains mandatory, establish the necessary rights and designate two entitled isolated builders and their readers before comparing private sources, derivations, NARs, closures and loader results. Independent cryptographic authentication needs IBM verification material for the exact order and a separately trusted verification source. Keep it unverified unless that evidence becomes available.
+
+Retain dataset, browser, independent installation, site-specific and publication evidence as separate acceptance work. These require the applicable data rights, approved targets and operator authorization before expanding support claims. No Phase 9 work, deployment or private operation was undertaken.
