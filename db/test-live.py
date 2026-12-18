@@ -42,6 +42,10 @@ def begin(digest, *, interrupt=False, count=9, date="20440229"):
 
 def admit(attempt, digest):
     clp(f"CALL chaddr.record_import_build({attempt},'fixture',8)")
+    register(attempt, digest)
+
+
+def register(attempt, digest):
     clp(f"CALL chaddr.register_input({attempt},'{digest}','{digest}','synthetic.zip',256,512)")
 
 
@@ -142,7 +146,12 @@ def bulk_lease():
         claim(attempts[0], "75021", version=6)
         claim(attempts[0], "75021", version=7)
         claim(attempts[0])
-        claim(attempts[0])
+        # An identical build leaves the guarded UPDATE with zero rows on Db2.
+        clp(f"CALL chaddr.record_import_build({attempts[0]},'0.1.0',8)", state="02000")
+        if clp(f"SELECT COUNT(*) FROM chaddr.attempt a "
+               f"WHERE a.attempt_id={attempts[0]} "
+               "AND a.importer_version='0.1.0' AND a.import_schema=8") != "1":
+            raise AssertionError("identical build replay changed the build")
         clp(f"CALL chaddr.record_import_build({attempts[0]},'different',8)", state="75021")
         claim(attempts[1], "23505")
         clp(f"CALL chaddr.fail_import({attempts[0]},'synthetic lease recovery')")
@@ -203,6 +212,7 @@ def run():
         tag, *values = fixture[index].split(";")
         if unknown_code:
             values[2] = "99"  # Width-valid, undocumented postal locality category.
+            values[-1] = ""  # PLZ_COFF would independently reject type 99 before classification.
         if broken:
             values[1] = "99999"  # Building refers to a non-existent street.
         return clp(f"INSERT INTO chaddr.r{tag} (attempt_id,record_no,{','.join(fields[tag])}) "
@@ -266,7 +276,7 @@ def run():
         clp(f"CALL chaddr.record_import_build({attempt},'fixture',8)")
         insert(attempt, 0, state="75003")
         rejected(attempt, "75030")
-        admit(attempt, digests[index])
+        register(attempt, digests[index])
         rejected(b, "75030")
         for i in range(len(fixture)):
             insert(attempt, i, broken=(attempt == bad and i == 6),

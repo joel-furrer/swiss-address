@@ -241,3 +241,9 @@ Follow the [authorization checklist](../guide/security-and-recovery.md#authoriza
 For the [008 checkpoint](nixos-refactoring-progress.md#integrity-transfer-review), bind WSL output and closure hashes to the committed derivation pairs. The native desktop independently rebuilds that pin. No third host is required. Reuse earlier installation, TLS and image results only within their original scope. Recheck every affected database path and run the complete isolated job from the new seed.
 
 The reviewed `c01ff4a` seed was generated twice and Greenfield was compared on the second builder. Retain the intermittent containerd startup diagnostic. Measure the isolated job with the updated seed before worker deployment or any new throughput claim. No private test may use the restricted public worker.
+
+### Native review boundary
+
+The [desktop record](nixos-refactoring-progress.md#native-integrity-requalification) covers the authorized D0–D10 campaign. The 77b369e pin passed physical comparison and the full isolated job but failed a reader concurrency control. The corrected working tree passed the targeted native checks. Before acceptance, review and pin the correction, compare that exact candidate on the second physical machine, run the corresponding reviewed isolated event and decide the DB-05 reconciliation gate. Preserve the separate release and site requirements. Phase 8 remains open.
+
+The [consolidated candidate](nixos-refactoring-progress.md#consolidation-after-native-review) includes the diagnostic deadline. Independent field reconciliation is conditionally accepted. Pre-publication enforcement and representative performance are distinct open gates. Review the new physical comparison and isolated job against the exact committed candidate before any closure decision.

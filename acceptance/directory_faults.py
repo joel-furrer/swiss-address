@@ -30,23 +30,29 @@ def verify_owner(schema):
     ledger = sql("SELECT version,sha256 FROM chaddr.schema_migration ORDER BY version")
     if len(expected) != schema or [row.split() for row in ledger.splitlines()] != expected:
         raise RuntimeError("unexpected migration ledger")
+    if schema == 8:
+        seal = sql("SELECT version,sha256 FROM chaddr.expected_migration ORDER BY version")
+        if [row.split() for row in seal.splitlines()] != expected:
+            raise RuntimeError("unexpected migration seal")
     sql("COMMIT")
 
 
 def hold_gate(retire):
-    # A third, passive fixture connection holds only this test row. Neither
+    # A third, passive fixture connection holds only this test table. Neither
     # actor needs an extra grant. The trigger runs after the manager's lease test.
-    sql("CREATE TABLE chaddr.p8_barrier (k INTEGER PRIMARY KEY, marker INTEGER NOT NULL)")
+    sql("CREATE TABLE chaddr.p8_barrier (k INTEGER NOT NULL PRIMARY KEY, marker INTEGER NOT NULL)")
     sql("INSERT INTO chaddr.p8_barrier VALUES (1,0)")
     event = "retired_at ON chaddr.attempt" if retire else "edition_id ON chaddr.publication"
     sql(f"""CREATE TRIGGER chaddr.p8_pause NO CASCADE BEFORE UPDATE OF {event}
         FOR EACH ROW BEGIN ATOMIC
             DECLARE observed INTEGER;
-            SET observed=(SELECT marker FROM chaddr.p8_barrier WHERE k=1 WITH RR);
+            SET observed=(SELECT marker FROM chaddr.p8_barrier WHERE k=1);
             IF observed<>0 THEN SIGNAL SQLSTATE '75998' SET MESSAGE_TEXT='unexpected barrier'; END IF;
         END""")
     sql("COMMIT")
-    sql("UPDATE chaddr.p8_barrier SET marker=1 WHERE k=1")
+    # Trigger SELECT ignores an explicit isolation clause (SQL20159W).
+    # An X table lock blocks even a currently committed read of the marker.
+    sql("LOCK TABLE chaddr.p8_barrier IN EXCLUSIVE MODE")
     barrier("Gate held. Release only after the claim result and recorded lock wait.")
     sql("ROLLBACK")
     barrier("After the manager finishes, remove just the test objects created by this run.")
@@ -108,9 +114,9 @@ def split_claim(args):
 def snapshot(attempt):
     return [
         sql("SELECT generation,edition_id FROM chaddr.publication"),
-        sql("SELECT COUNT(*),MAX(change_id) FROM chaddr.edition_change"),
+        sql("SELECT * FROM chaddr.edition_change ORDER BY change_id"),
         sql(f"SELECT state,published_at FROM chaddr.attempt WHERE attempt_id={attempt}"),
-        sql(f"SELECT COUNT(*),COALESCE(SUM(occurrences),0) FROM chaddr.audit WHERE attempt_id={attempt}"),
+        sql("SELECT attempt_id,rule,occurrences FROM chaddr.audit ORDER BY attempt_id,rule"),
         sql("SELECT attempt_id FROM chaddr.bulk_lease"),
     ]
 
@@ -145,6 +151,7 @@ def publication_faults(attempt):
                 connect("CHADDRM")
                 if snapshot(attempt) != before:
                     raise AssertionError("cross-session reconciliation detected partial publication")
+                print(f"{event} {condition} {mode}: 75997, unchanged on reconnect", flush=True)
                 sql("ROLLBACK")
         finally:
             sql("ROLLBACK")

@@ -1,6 +1,6 @@
 # Project checkpoint
 
-Phase 8 remains open on `refactor/idiomatic-nixos`. `030b143` preserves the independent comparison for `c01ff4a`, `f825cf3` the 34-finding triage and `eed4136` the verbatim external report. The [008 transfer checkpoint](docs/proposals/nixos-refactoring-progress.md#integrity-transfer-review) uses WSL as the public reference. Next verify the pinned bundle on the native desktop, inspect protected 006 evidence and obtain [targeted authorization](docs/reviews/database-integrity-triage.md#desktop-campaign) before any IBM drills. Preserve the stopped guests and backups. The full unmodified external client remains the supported route. Local tracking only. No Phase 9 approval.
+Phase 8 remains open on `refactor/idiomatic-nixos`. The [consolidation record](docs/proposals/nixos-refactoring-progress.md#consolidation-after-native-review) covers reader fix `edbe60b` and doctor deadline `44a35b3`. Review the exact public handoff on independent physical hardware and decide how to enforce DB-05 before publication. Retain protected evidence and backups. Local tracking only. No Phase 9 approval.
 
 SwissAddress [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1) is the current software release at `26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec`. [Release verification](http://localhost:3000/joel/swiss-address/issues/69)
 

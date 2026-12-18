@@ -416,3 +416,50 @@ nix build --offline --impure --no-link --option substitute false --file infra/ru
 Review roots and transitive contents for credentials, restricted payloads, postal data and backups. Permit public wrappers only. Independently inspect the protected desktop `runner/launch` fixture used for the earlier full job. Recreate the local-only Git relay with full-history review and target refs for this head and verified base. Rebuild the guest from the matching `infra/runner/local-vm.nix`, new seed, pinned launcher image digest and local test CA. Replace all old fixture revision and seed references in a disposable copy. Confirm the submitted event and guest checkout resolve exactly to the candidate. Use the reviewed launcher with a fresh run ID, without live Forgejo, registration, host shares, credentials or public egress. If the fixture is unavailable or fixed to an earlier candidate, stop and obtain the reviewed fixture on that host. The prior launcher is outside Git.
 
 Keep restricted TCG, two vCPUs, 6,144 MiB guest, 4 GiB worker, zero worker swap, CPUQuota 200%, GC_FREE_SPACE_DIVISOR=40 and 1,800-second job deadline. Require the isolation probe, untrusted daemon, no default route, empty substituters, no secret mounts, exact history check and full `just ci` payload from `infra/runner/launcher.nix`. Record head, base, seed, guest/image identities, probe, job result **and** process exit zero, elapsed time, peak memory and shutdown. Neither host CI nor the two-boot smoke replaces this measurement.
+
+## Native dispositions
+
+These results supersede the preflight status above for the [native campaign](../proposals/nixos-refactoring-progress.md#native-integrity-requalification). N, S and L refer to the protected branch indexes there. Unless marked W, tests used 77b369e, Db2 Community 12.1.5.0 and the unchanged 008 schema. W changes the reader status check only. Historical trials used the exact older versions identified in D1. Pass means the stated control passed on disposable synthetic inputs. A deferred criterion remains outside that pass.
+
+| Finding | Result and observed criterion | Limit or follow-up |
+| --- | --- | --- |
+| DB-01 | Pass. S/fullmatrix and N/matrix, 36 injected errors across three caller modes, fresh snapshots, positive retries. Rust caller and S/cut1–4 commit boundaries. | Reconcile missing acknowledgements from durable state. |
+| DB-02 | Pass. N/aba, S/edition and N/fork proved monotonic changes, stale 75016 and token reuse after restore. | Digest-only compatibility cannot detect ABA. Discard old plans on branch changes. |
+| DB-03 | Pass. N/split7c and retire7 reproduced the historical split race. Both 008 waits were on publication. N/reverse and L/gate proved the other direction. | Keep combined admission and enforced serialization. |
+| DB-04 | Pass for database admission. S/direct3, bulk and provenance exercised granted writer calls, absent families, incomplete metadata, wrong builds, input and lease checks. | Metadata cannot authenticate supplied bytes. Require DB-05 independently. |
+| DB-05 | Partial. S/fields, mutations, scale and L/counts verified 74 fields, adverse data and cost. | Independent method accepted conditionally. Pre-publication enforcement failed review. Representative performance remains unqualified. |
+| DB-06 | Pass. S/available, hidden and hide7 proved prior visibility, durable retirement and all 18 projections. N/httpret supplied the HTTP control. | Reinspect before resuming cleanup. |
+| DB-07 | Pass. S/paired2 rejected invalid Gregorian and malformed values, accepted leap day. | Retain paired source and database validation. |
+| DB-08 | Pass. S/edition and positive9 refused date regression after reactivation and retirement, allowed later input. | Preserve all published metadata. |
+| DB-09 | Pass for bound replay. S/provenance, N/receiptpair and L/binding checked changed identities and independent event counts. | Preserve first acquisition metadata. |
+| DB-10 | Pass. S/bulk and dual checked identical failure, invalid transitions and competing final states with no lease left. | No automatic retry on uncertain commit. |
+| DB-11 | Pass for participating hosts. N/util8, writer/claim221, quiet and recon, S/admit and foreigncheck. | Require all actors quiescent. No clock-based takeover. |
+| DB-12 | Pass. N/schema8 and S/schemafix on W rejected singleton and event corruption, then recovered. | Owner repair still requires independent inspection. |
+| DB-13 | Pass. N/d4w denied mutations and readers after separate ledger and seal damage, freshraw1/2 and rawfixed proved lock retention. | Exact checks per transaction. No cached compatibility. |
+| DB-14 | Deferred. Fresh and upgraded inventories and positive calls passed. | Owner DDL tamper detection remains Phase 10. |
+| DB-15 | Failed on pin, passed on W. N/mix, fixedseries, concurrent and httpret cover dependent reads across switches and cleanup. | Require independent W reproduction. |
+| DB-16 | Pass for paired native boundaries. S/direct3 and paired2 checked classification, width, date, LF and numeric derivation. | Retain lexical controls at both layers. |
+| DB-17 | Pass for sorting fixture, orphan and locality distinction in S/edition. | Wider routing corpus remains separate. |
+| DB-18 | Deferred. N/seven-snap and data preserved unknown historical counters. | No reconstructed timestamps or versions. |
+| DB-19 | Deferred. N/fork/fork3 lineage comparison shows generation scope. | Operator identity and motivation need external records. |
+| DB-20 | Release follow-up. SQLSTATE and native diagnostics observed for all tested refusals. | Error taxonomy requires compatibility review. |
+| DB-21 | Pass within profiles. S/deny-*, N/upgraded-*, permissions, drpermissions and drgrants3 covered denials, positive calls, statistics and ACLs. | Reaudit site groups, packages, PUBLIC and definer grants. |
+| DB-22 | Pass for exercised conflicts. N/reverse, remoteobs, concurrent, S/paused and L/utility measured ordered waits, conflicts and recovery. | No proof of deadlock freedom under arbitrary load. |
+| DB-23 | Deferred. S/scaletime and measured8 quantify synthetic cost. | Representative scan plans required before tuning. |
+| DB-24 | Historical debt retained. All eight checksums match. DDL and old binary controls passed. | Preserve immutable history. |
+| DB-25 | Pass for structural projections and native grants. S/hidden, hide7 and reader controls. | Recheck catalog after any replacement. |
+| DB-26 | Pass for D1, D2 and D10. Exact historical ledger grants, 007 upgrade, old writer refusal and physical POSTDR verified. | Use pre-cutover recovery for data rollback. |
+| DB-27 | Pass. S/a2, b2, pre8 and cutmig, N/migrate8 and migrateagain covered races, invalid preconditions, interruption and exact rerun. | Serialize upgrades operationally and drain old writers. |
+| DB-28 | Release follow-up. S/errRust retained failed metadata and rows. | Set storage thresholds before rollout. No purge authorized. |
+| DB-29 | Pass. S/batch, between2 and resume8 exercised first committed batch, table boundary and migration conflict. | Reconcile before resuming. |
+| DB-30 | Deferred clarification. N/receiptpair distinguishes attempt, digest and selection. | Preserve distinct identifiers. |
+| DB-31 | Deferred clarification. No conversion of historical zone-unknown timestamps. | Document time semantics. |
+| DB-32 | Partial. S/paired2 passed multibyte round trip. | Full string-unit and width boundary matrix remains a release check. |
+| DB-33 | Pass for original-name verification and rejection of renamed stage in N/drfields. | Document replay versus original acquisition. |
+| DB-34 | Pass. Public parsing and immutable embedding checks, D2 actual clean and upgrade compilation. | Repeat on any future migration. |
+
+### DB-05 publication contract
+
+The owner accepted independent field reconciliation as the intended method subject to the full publication contract. **Enforcement is missing.** In crates/import/src/lib.rs, finish_load proceeds from native load and statistics to writer.publish. Migration 008 checks metadata, admission and data invariants without a trusted field-comparison result. The granted CHADDRW publish entry point does not require that result either. The Python qualification tool requires an already published edition. Its bound mode checks the receipt database and attempt, original manifest, ZIP and member hashes, selected digest, initial event, expected generation, provenance and all ordered fields. L/positive and validagain matched 161/G2. L/bad-db, bad-manifest, too-many and too-few and S/diff1–6 failed as intended. The controlled corruption occurred after selection. Those failures neither vetoed publication nor automatically reversed it. No durable verifier result exists to consume, invalidate or protect from reuse at publication.
+
+A mandatory gate requires a separate reviewed contract. Freeze admitted input and staging data before an independent check, bind success to that immutable attempt, target, approved source, manifest and selection predecessor, and require it atomically at every publication entry point. Deny the ordinary writer authority to assert success or alter verified rows. Reject absent, stale and foreign evidence, preserve the prior edition on failure, and reconcile interrupted verification and ambiguous commits on a fresh connection. Test direct granted calls, tampering, concurrency, restore and retry. Review a forward migration and privilege changes before implementation. Preserve 001–008. Until then use the [isolated promotion boundary](../guide/datasets.md#independent-comparison-boundary). Full licensed-corpus timing and operational qualification remain independent open items.

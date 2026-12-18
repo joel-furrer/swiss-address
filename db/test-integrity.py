@@ -59,4 +59,10 @@ with (root / "research/discovery/dictionary.tsv").open() as f:
         name = spec["field"].lower().replace("-", "_")
         gate = publish.split("from chaddr.r" + spec["tag"] + " where attempt_id=p_id and (\n", 1)[1].split("then", 1)[0]
         assert re.search(r"\b" + name + r"\b", gate), name
+
+# Db2 SQL0542N rejects nullable primary key columns even in the fault fixture.
+drill = (root / "acceptance/directory_faults.py").read_text()
+assert "CREATE TABLE chaddr.p8_barrier (k INTEGER NOT NULL PRIMARY KEY," in drill
+assert "LOCK TABLE chaddr.p8_barrier IN EXCLUSIVE MODE" in drill
+assert "chaddr.expected_migration ORDER BY version" in drill
 print("008 source guards, view shapes, admission ordering and immutable history checked")
