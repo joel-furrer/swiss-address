@@ -43,7 +43,7 @@ jobs:
         needs: plan
         permissions:
             contents: read
-        runs-on: ubuntu-24.04
+        runs-on: ${{ matrix.task == 'browser' && 'ubuntu-22.04' || 'ubuntu-24.04' }}
         timeout-minutes: 120
         strategy:
             fail-fast: false

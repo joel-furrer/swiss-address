@@ -4,7 +4,7 @@ The [manual workflow](../workflows/public-qualification.yml) tests Git commit `7
 
 ## Choose a profile
 
-| Dispatch | What runs on fresh standard x64 Ubuntu 24.04 runners |
+| Dispatch | What runs on fresh standard x64 Ubuntu runners |
 | --- | --- |
 | `probe` (default) | Report resources, attempt an empty KVM VM, check Nix sandbox isolation and inspect QEMU from locked nixpkgs. A missing KVM device is informational here. |
 | `standard` | Nine independent jobs. Includes `ci`, `consumers`, `browser`, `reproduce`, four `tcg` tests and `smoke`. |
@@ -17,6 +17,10 @@ The [manual workflow](../workflows/public-qualification.yml) tests Git commit `7
 | `smoke` | `nix build --no-link --no-update-lock-file --impure --file infra/runner/pilot-check.nix smoke` exercises the two-boot disconnected fixture. |
 
 The flake already groups formatting, strict Clippy, Rust workspace tests, full and headless builds, repository gates, CLI, synthetic HTTP contracts, Rocky package and loader, documentation, generated manual, administration, ODBC and module checks. Building these again in dedicated Rust, manual and Rocky jobs would duplicate cold dependency installation. Check the individual stages in [check.sh](check.sh). The flake uses public synthetic stand-ins for Db2. No live contract, schema or database test belongs here.
+
+Only `browser` uses the standard `ubuntu-22.04` image. The planner and all other jobs stay on `ubuntu-24.04`. In the [24.04 diagnostic](https://github.com/joel-furrer/swiss-address/actions/runs/50316186906/job/155206832312), AppArmor restricted unprivileged user namespaces, the child probe received EPERM and the pinned browser aborted at the SUID helper before any fixture. No host setting or helper permissions may be changed. [GitHub plans to retire 22.04 on 17 April 2027](https://github.com/actions/runner-images/issues/14254). Requalify on a supported standard image with working sandbox isolation before the scheduled brownouts. A blocked launch remains a failure.
+
+The browser profile uses a short, private temporary directory for Chromium singleton sockets. It reports kernel namespace controls and probes an unprivileged user and network namespace in a child process. A separate sandboxed launch must verify Chromium PID and network isolation, seccomp and the browser’s sandbox assessment. Only then does the unmodified fixture run with no arguments. Success requires the scenario completion message, a zero exit after shutdown and scratch cleanup. Namespace probe failures alone are diagnostic. Never change host policy to make the test pass. No raw Playwright traces, screenshots or process arguments are published.
 
 ## Capacity and interpretation
 
