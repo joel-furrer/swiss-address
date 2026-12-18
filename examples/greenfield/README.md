@@ -143,19 +143,23 @@ postdata-role chaddrm swiss-address dataset list POSTDATA
 swiss-address edition
 ```
 
-Import validates, loads, computes statistics, verifies relationships and publishes. The same digest returns the existing published attempt. Keep future editions private until eligible. For a recorded interrupted run, enter its container work path in guest root Bash:
+On the 009 candidate the writer loads staging tables with native IMPORT and runs statistics. The separate verifier must reconcile the original ZIP and stored fields before first publication. Replay of a retained digest returns the existing attempt. Keep future editions private until eligible.
+
+Before recovery, fence writers and schedules on all hosts, ask the DBA to confirm utility and verifier quiescence, then [reconcile the exact database, receipt, stage digest, lease and outcome](../../docs/guide/database-administration.md#import-and-publish) on a fresh connection. For a confirmed publication perform no retry. Only for a confirmed unfinished attempt with a matching lease, enter the recorded container path in guest root Bash.
 
 ```bash
 read -rp 'Recorded /work/import-… directory: ' run_dir
 postdata-role chaddrw swiss-address import POSTDATA --recover "$run_dir"
 ```
 
-To activate a retained eligible edition, including a rollback, run in guest root Bash:
+For candidate activation or rollback, inspect the catalogue under a maintenance fence, including all pages if `more` is true. Take the active digest and generation from the same stable selection. Stop if either changes. Reinspect before resuming. After a restore discard old plans even if both match. Released 006 supports only the older digest check, which misses changes away and back. In guest root Bash on 009:
 
 ```bash
 read -rp 'Retained edition SHA-256: ' retained
-active=$(swiss-address edition | jq -er .id)
-postdata-role chaddrm swiss-address dataset activate POSTDATA "$retained" --expect-active "$active"
+postdata-role chaddrm swiss-address dataset list POSTDATA
+read -rp 'Reviewed active SHA-256: ' active
+read -rp 'Reviewed generation: ' generation
+postdata-role chaddrm swiss-address dataset activate POSTDATA "$retained" --expect-active "$active" --expect-generation "$generation"
 swiss-address edition
 ```
 

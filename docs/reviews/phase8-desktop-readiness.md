@@ -119,3 +119,7 @@ Use the approved protected transfer, reviewed matching set and timestamp, empty 
 ## Decision boundary
 
 D0 and existing-evidence inspection can proceed independently. D1 precedes any legacy mutation. D2 gates every 008 trial. D3 supplies clean siblings for D4–D9. Run D8 before damaging or reclaiming the same data. D10 needs its own initialized POSTDATA and empty restore instance. Only independent clones may overlap. Never mix destructive probes, timing, upgrade, rollback or backup on the same branch. Keep private launchers, exact identities and authorization outside Git. Missing native barriers, unsupported guest profiles, missing rights or inconclusive probes block those individual results. The [review register](phase8-public-review.md) records the gaps. No Phase 8 closure follows from this plan.
+
+## Later checkpoint scope
+
+The instructions above describe the historical 008 campaign. REV-81 was subsequently corrected in `44a35b3` and accepted. The [009 review](../proposals/nixos-refactoring-progress.md#schema-009-working-tree-review) records the current public results. Do not apply old manifest lengths or the earlier handoff hashes to the new working tree.

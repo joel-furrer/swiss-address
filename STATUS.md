@@ -1,6 +1,6 @@
 # Project checkpoint
 
-Phase 8 remains open on `refactor/idiomatic-nixos`. The [consolidation record](docs/proposals/nixos-refactoring-progress.md#consolidation-after-native-review) covers reader fix `edbe60b` and doctor deadline `44a35b3`. Review the exact public handoff on independent physical hardware and decide how to enforce DB-05 before publication. Retain protected evidence and backups. Local tracking only. No Phase 9 approval.
+Phase 8 remains open on `refactor/idiomatic-nixos` at `9ee67aa`. The uncommitted [009 publication gate](docs/reviews/database-integrity-triage.md#db-05-publication-contract) has targeted native evidence and a [public review](docs/proposals/nixos-refactoring-progress.md#schema-009-working-tree-review). Preserve the protected evidence. The final installed workflow and remaining native controls must pass before pinning and reproducing a replacement candidate. No integration or release approval.
 
 SwissAddress [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1) is the current software release at `26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec`. [Release verification](http://localhost:3000/joel/swiss-address/issues/69)
 

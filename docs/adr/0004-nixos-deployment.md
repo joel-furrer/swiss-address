@@ -115,3 +115,7 @@ The owner accepts the full unmodified external IBM Data Server Client and declar
 ### Native 008 evidence
 
 The [reader correction](../proposals/nixos-refactoring-progress.md#reader-correction-and-final-candidate) retains the transaction guard. An empty status observed across a pointer wait is rechecked once on that same locked connection. Errors and persistent absence fail closed. No new isolation or delivery model is introduced. On restore, identical digest and generation can occur on divergent branches. Discard pending administration plans and reconcile receipts against the actual restored instance before new work.
+
+### Schema 009 deployment amendment
+
+[Mandatory comparison](0002-db2-delivery.md#mandatory-comparison-before-first-publication-in-009) supersedes the 008 mutation prerequisite. Keep exact 008 read support alongside the earlier read policies. The combined container uses its own package and a fixed CHADDRV launcher with the administrative loader and library path. A native importer requires a separately installed protected launcher. Remote readers receive no verifier, migration or writer credential. Follow the [cutover checks](../guide/database-administration.md#check-the-009-cutover) before enabling imports. Restoring an earlier database and rolling back a NixOS generation remain independent decisions.

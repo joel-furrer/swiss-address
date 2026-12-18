@@ -15,7 +15,8 @@ Use `nix flake show --no-update-lock-file` in the reviewed candidate checkout. T
 | `nixosModules.default`, `nixosModules.swiss-address` | Read-only server and separately selectable administration units in the candidate |
 | `nixosModules.db2` (candidate) | Independent, explicitly initialized non-production Db2 Community profile |
 | `nixosModules.postdata-client` | Opt-in Greenfield external-DSN compatibility profile for the co-located reader and server |
-| `lib.db2Client` | Private `callPackage` function, subject to [media authorization](db2-client.md#private-reader-candidate) |
+| `packages.x86_64-linux.db2-client-installer` | Public tooling for the [full unmodified installation](db2-client.md#full-unmodified-installation). Supply private media separately. |
+| `lib.db2Client` | Historical modified-subset experiment. Excluded from installation and qualification. |
 | `overlays.default` | Adds the package to the host's Nix package set |
 | `devShells.x86_64-linux.default`, `formatter.x86_64-linux`, `checks.x86_64-linux` | Locked development, formatting and CI |
 

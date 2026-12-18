@@ -64,13 +64,15 @@ Setting `openFirewall = true` adds the fixed API port to the host's allowed TCP 
 
 Each read worker is a reusable process with one private ODBC session. The HTTP process validates and limits requests, sends queries over an inherited Unix socket and reaps a timed-out child before reusing the slot. The service and doctor require Linux procfs to re-execute the same binary. Keep configuration and credentials stable until restart. New processes read the same invocation and credential path. Allow memory for one driver per busy slot and measure the actual service cgroup.
 
+On Rocky, `deploy/swiss-address.service` sets `TasksMax=64`. Parent threads, children, driver threads and helpers all consume that budget. Measure task peaks and memory under the intended service unit before choosing concurrency. For mutable installations drain and restart the API after replacing the executable, client or configuration. Otherwise a running parent can retain old code while a replacement child loads new files.
+
 The candidate CLI `doctor` command uses the existing `request_seconds` setting for its entire worker operation (default 30 seconds, range 1–120). The budget starts before worker acquisition and covers login, queries, transaction completion, the complete reply and graceful disconnect. The existing shorter login limit still applies. Timeout, SIGINT and SIGTERM cancel the operation and return a nonzero status after terminating and reaping the child. No flag or configuration key changed. A short request budget can now end a slow diagnostic. This deadline does not cover loading configuration before the worker starts or an uninterruptible kernel wait. HTTP request deadlines are unchanged.
 
 The enabled reader is wanted by multi-user.target. It binds loopback or wildcard addresses after network.target. A specific non-loopback bind also requests network-online.target to allow the host's configured address to appear. Boot never probes a remote database. With Type=exec, systemd bounds the unit start operation to 30 seconds and can mark the unit active before its listening socket is available. Use the HTTP liveness endpoint to verify that it accepts requests. systemd restarts a failed process after three seconds, subject to five starts per minute. systemd sends SIGTERM on stop. The server stops admitting sockets and drains accepted requests within its configured request lifetime. The unit's stop timeout adds ten seconds to that lifetime.
 
 Use `/api/v1/live` to check the running HTTP process and `/api/v1/ready` to exercise the reader. An unavailable Db2 connection yields HTTP 503. The next request can open a fresh connection. Bounded reader workers, login and statement deadlines and the HTTP request lifetime apply separately. The reader discards handles on ODBC, unexpected-result, commit or rollback errors. The API performs no background reconnection loop. The unit requests journal rate limiting during sustained failures. Confirm effective driver deadlines with the installed IBM client.
 
-The candidate verifies the ordered version/checksum manifest in each read transaction. The 008 candidate also checks directory consistency. It accepts exact 007 through the restricted projection and exact 006 only with separately authorized ledger access. The released 006 reader checked the editions view without this protocol. Qualify locking, privileges and recovery with the actual driver before rollout. [Upgrade matrix](database-administration.md#create-and-upgrade)
+The candidate verifies the ordered version/checksum manifest in each read transaction. On exact 008 and 009 it also checks directory consistency. It accepts exact 007 through the restricted projection and exact 006 only with separately authorized ledger access. The released 006 reader checked the editions view without this protocol. Qualify locking, privileges and recovery with the actual driver before rollout. [Upgrade matrix](database-administration.md#create-and-upgrade)
 
 For file-based rotation, provision a new protected file on the same filesystem, then atomically rename it over the configured source. Coordinate the timing with the Db2 account change. A running unit retains its systemd credential snapshot and the reader retains its startup value. Restart `swiss-address.service`, then verify a fresh readiness request and lookup. If the source is missing, correct unit ordering and restore the file. If its contents are invalid, supply one nonempty UTF-8 line of at most 4096 bytes. After hitting the startup rate limit, run `systemctl reset-failed swiss-address` and start the service after correction. Use `stat` and unit status for diagnosis. Keep credential bytes out of commands and logs.
 
@@ -78,7 +80,7 @@ For file-based rotation, provision a new protected file on the same filesystem, 
 
 IBM identifies the full **IBM Data Server Client**, release **12.1.5.0**, build **s2606181600**, Linux **64-bit x86-64 on AMD64/Intel EM64T**, PTF **DYN2606181600AMD64**. In the Linux x86-64 section select the Client. Confirm the order summary before downloading. The expected base archive is `v12.1.5_linuxx64_client.tar.gz`. A differently named update or Runtime Client requires a separate identity and hash review. [Exact Fix Central product selection](https://www.ibm.com/support/fixcentral/quickorder?fixids=%2A-client-%2AFP000&platform=Linux+64-bit%2Cx86_64&product=ibm%2FInformation+Management%2FIBM+Data+Server+Client+Packages&release=12.1.5.0&searchtype=fix&source=dbluesearch) · [IBM release catalog](https://www.ibm.com/support/pages/db2-version-121-mod-5-fix-pack-0-linux-unix-and-windows) · [Archive filename example](https://community.ibm.com/community/user/blogs/hrishikesh-deshmukh/2026/09/15/connecting-to-ibm-db2-using-a-docker-container)
 
-The operator must review the license presented for this exact media and its enclosed license information, including authority to install, patch and copy into the proposed private environment. Keep the order/entitlement evidence private. The public catalog does not establish a license identifier, a redistribution grant or a vendor checksum for the operator-supplied archive. Version 12.1.2 ODBC/CLI media had different terms and lacked the required unixODBC adapter. Historical Rocky tests observed incorrect scalar lengths with direct libdb2.so. [Prior adapter and license evidence](../feasibility/db2.md#ibm-client-distribution-review)
+The operator must review the license presented for this exact media and its enclosed license information, including authority to install and use the full unmodified client in the proposed environment. Keep the order/entitlement evidence private. The public catalog does not establish a license identifier, a redistribution grant or a vendor checksum for the operator-supplied archive. Version 12.1.2 ODBC/CLI media had different terms and lacked the required unixODBC adapter. Historical Rocky tests observed incorrect scalar lengths with direct libdb2.so. [Prior adapter and license evidence](../feasibility/db2.md#ibm-client-distribution-review)
 
 Use a private directory **outside every flake source**. After authorized download and before any installation, run the following in Bash.
 
@@ -169,41 +171,15 @@ After installation check db2level under the client profile, the traversal ACL an
 
 ## Private Nix media intake and loader test
 
-**Excluded from the qualified deployment.** Conventional private packaging requires separate permission for every operation below. A public fetch and publication require verified rights. The private candidate pins the supplied bytes and selects the inventoried adapter layout. An operator-supplied fixed-output input is implemented for the private route. The following procedure realizes **the unchanged archive only**. Use a private x86_64-linux builder whose store readers, build logs and backup scope are authorized. Disable upload hooks and public cache publication for that builder and all downstream unit/system closures. Store files are readable by other local users. Nix metadata cannot enforce cache upload policy.
-
-For the qualified external runtime skip store intake and use the [full unmodified installation](#full-unmodified-installation). The standalone media-only check below is optional. Only run it after confirming these rights, from the project checkout with the pinned flake inputs already present.
-
-```bash
-set -eu
-media="$HOME/.local/share/swiss-address/vendor/v12.1.5_linuxx64_client.tar.gz"
-export SWISS_DB2_MEDIA_SRI="$(nix hash file --type sha256 --sri "$media")"
-nix-store --add-fixed sha256 "$media"
-nix build --offline --no-link --print-out-paths --option builders '' \
-    --option substitute false --impure --expr '
-    let
-        project = builtins.getFlake ("git+file://" + toString ./.);
-        pkgs = import project.inputs.nixpkgs {
-            system = "x86_64-linux";
-            config.allowUnfreePredicate = p: p.name == "v12.1.5_linuxx64_client.tar.gz";
-        };
-    in pkgs.callPackage ./nix/packages/db2-client-media.nix {
-        hash = builtins.getEnv "SWISS_DB2_MEDIA_SRI";
-        acceptLicense = true;
-    }'
-```
-
-Compare the independently verified SRI with the private package pin before building an adapter. Use readelf -hW, -lW and -dW on extracted ELF files, including helpers, to inventory architecture, interpreters, SONAME, NEEDED and RUNPATH. Inspect transitive dependencies, dlopen components, authentication plugins, PAM, libcrypt, libaio, ICU/conversion tables, GSKit and locale/message catalogs. Compare with the existing greenfield registry, profile and writable cache paths. Separate administrative executables from the reader when supported. Use standard ELF setup hooks for verified dependencies. Establish where the client actually writes under the service user with a read-only package, a clean HOME, limited PATH and explicit private state. Any installation needing mutable registry entries must be rehearsed for replay and interruption before integration.
-
-Once an entitled package exposes its adapter, select the private test as `import (project + "/nix/tests/db2-client.nix") { inherit pkgs client; }` in the private consumer. Build that expression on the isolated builder using the same offline/no-substitute/no-remote-builder arguments. It checks the ELF class/machine, eager dynamic loading and ODBC symbols in a clean process. Then use the candidate-generated DSN on an authorized isolated instance to exercise the project's read-only probe, UTF-8, SQL NULL, empty results, scalar length, authentication and three TLS rejection cases. Confirm real file accesses, runtime writes and pool reconnection and record the identity and observations. Compare two independent package builds before claiming reproducibility. [Read-only probe](../../research/db2/examples/read_only.rs)
-
-The full external installation is the tested route for this private qualification. The modified subset remains excluded. Existing externally qualified deployments can keep using their current DSN while this work proceeds.
-
+**Excluded historical experiment.** Use the [full unmodified installation](#full-unmodified-installation) above. Keep `services.swiss-address.odbc.acceptLicense` false. Server image acceptance is a separate operator decision under `services.swiss-address-db2.acceptLicense`. Neither setting authorizes client acquisition, modification or distribution.
 
 ### Read-only media inventory
 
 The supplied Linux x86-64 archive has local SHA-256 `422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526`. Its product tag identifies IBM Data Server Client 12.1.5 and client/db2/license/client contains the s2606181600 build marker. The nested BASE_CLIENT 12.1.5.0 archive contains lib64/libdb2o.so pointing to libdb2o.so.1. The target is a 43,188,728-byte x86-64 ELF64 shared object. Its direct NEEDED list includes libcrypt.so.1, libpam.so.0, libxml2.so.2, libstdc++, libgcc_s, libc, libm and IBM g11n, genreg, install, locale, osse, osse_db2, sdbin and trcapi libraries. RUNPATH includes vendor build paths and /opt/ibm/db2/V12.1/lib64 and its gskit directory. These findings come from archive headers and readelf on an anonymous memory file. Compare the digest with a trusted IBM source, confirm provenance, rights and authorized private builders, then test the full dependency closure and real authentication/TLS. No vendor scripts or driver were run for this inventory.
 
 ### Private reader candidate
+
+**Historical analysis only.** Use the [full unmodified installation](#full-unmodified-installation).
 
 The included English License Information for IBM Data Server Client 12.1.5 Tool names L-LMXF-493H3B and the base IPLA i125-3301-15 subject to the operator's applicable agreement. Review its supporting-program and redistributable-object provisions against the exact components and intended use. The separate redist.txt identifies the Driver Package. The appearance of an adapter name in a file list alone cannot authorize redistribution of this Client payload, modifying vendor objects, or exposing downstream systems to other store users.
 
@@ -215,55 +191,11 @@ Read `client/db2/license/en_US.iso88591/client_LI_en` from the original archive.
 | --- | --- |
 | Authenticate | Record the authenticated Fix Central order or the holder's acquisition statement and local hash. Check the exact order for verification files. IBM describes [detached signatures for Linux installation images](https://www.ibm.com/docs/en/db2/12.1.x?topic=installing-requirements-db2-products). If supplied, authenticate the key separately and use the [verification method matching the actual signature and key](https://www.ibm.com/docs/en/db2/11.5.x?topic=installing-code-signing-db2-images-post-02282023). Record the verified key fingerprint, command, outcome and archive digest privately. Local byte agreement alone cannot prove origin. |
 | Extract, install and run | IPLA §1(a–g) addresses partial copies, installation supporting authorized use, a backup copy, notices, users acting for the licensee and limits on separate use. The LI limits use to Db2 12.1 or successors. Supporting programs including GSKit and ODBC/CLI must support the principal program. Confirm entitlement covers the selected subset, each guest and builder and every operator. |
-| Change ELF files | The LI's Modifiable Third Party Code section concerns specifically identified third-party code. Review NOTICES and NON_IBM_LICENSE and obtain an applicable basis for changing IBM RUNPATHs. The candidate changes vendor files. Stop before building if that basis is absent. |
+| Change ELF files | The LI's Modifiable Third Party Code section concerns specifically identified third-party code. Review NOTICES and NON_IBM_LICENSE and obtain an applicable basis for changing IBM RUNPATHs. The excluded prototype changes vendor files. Stop before building if that basis is absent. |
 | Private Nix propagation | Inventory store readers, build accounts, logs, mirrors, backups and downstream closures. Confirm copying and access rights for every destination and organizational boundary under §1(c–g). Isolate the store and disable upload hooks, external builders and substitution. A trusted cache signature authenticates a build without granting deployment rights. |
 | Automate acquisition | IBM describes [secure Fix Central transfer methods](https://www.ibm.com/support/pages/changes-fix-central-bulkftp-download-method). Confirm product-specific access, service-account permission, order and signature handling before automating. No stable authenticated unattended URL was established. Prefer one verified acquisition per version with explicitly permitted private transfers. The external installer requires no store intake. |
 | Distribute externally | The LI Redistributables section lists Unix libdb2o.so and libdb2o.so.1. Check each object against the list, the value-added application condition, purpose, notices, trademark restrictions and protective end-user agreement. No blanket right for the archive, modified subset or system closure was established. Keep the public flake free of these bytes. |
 
-The candidate assembles BASE_CLIENT, DB2_PRODUCT_MESSAGES_EN and GSK_CRYPTO from the supplied archive. Its reader layout includes the unixODBC adapter, dependent vendor libraries, configuration templates, conversion and message data, authentication plugins, notices and GSKit 9 with its signed ICC tree. It excludes CLP and the administrative API shim that needs server libdb2e and vendor ICU 77. Static inspection of 413 selected paths found external ELF dependencies on glibc, the C++ and GCC runtimes, legacy libcrypt, PAM, libxml2.so.2 and Kerberos. The derivation sets explicit runpaths on the top-level shared libraries and client authentication plugins, leaving the ICC objects intact. Runtime loading, additional plugins, ICU/GSKit discovery, NSS, registry access and service-private mutable files remain qualification gates.
+The excluded prototype assembles BASE_CLIENT, DB2_PRODUCT_MESSAGES_EN and GSK_CRYPTO from the supplied archive. Its reader layout includes the unixODBC adapter, dependent vendor libraries, configuration templates, conversion and message data, authentication plugins, notices and GSKit 9 with its signed ICC tree. It excludes CLP and the administrative API shim that needs server libdb2e and vendor ICU 77. Static inspection of 413 selected paths found external ELF dependencies on glibc, the C++ and GCC runtimes, legacy libcrypt, PAM, libxml2.so.2 and Kerberos. The derivation sets explicit runpaths on the top-level shared libraries and client authentication plugins, leaving the ICC objects intact. Runtime loading, additional plugins, ICU/GSKit discovery, NSS, registry access and service-private mutable files remain qualification gates.
 
-After confirming entitlement, independent provenance and permission to extract, relocate, retain notices and expose the outputs to the **named private builder and authorized readers**, use the following from the checkout on that isolated builder. Specify permitted private-cache consumers and backups explicitly. A single authorized acquisition for this version can supply the approved trust domain. Keep all upload hooks disconnected from public caches. Cache ACLs must cover the media, adapter and all referring system closures.
-
-```bash
-set -eu
-media=/home/joel/ibm-media/v12.1.5_linuxx64_client.tar.gz
-pin=422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526
-printf '%s  %s\n' "$pin" "$media" | sha256sum --check --status
-nix-store --add-fixed sha256 "$media"
-nix build --offline --impure --no-link --print-out-paths --option builders '' \
-    --option substitute false --expr '
-    let
-        project = builtins.getFlake ("git+file://" + toString ./.);
-        pkgs = import project.inputs.nixpkgs {
-            system = "x86_64-linux";
-            config.allowUnfreePredicate = p: builtins.elem (p.pname or p.name) [
-                "v12.1.5_linuxx64_client.tar.gz"
-                "ibm-db2-reader-candidate"
-                "swiss-address-private-db2-loader"
-            ];
-        };
-        client = pkgs.callPackage project.lib.db2Client { acceptLicense = true; };
-    in [ client (import (project + "/nix/tests/db2-client.nix") { inherit pkgs client; }) ]'
-```
-
-Record both output paths and NAR hashes. Append this host module to the [managed reader example](examples.md) only inside the approved private test boundary. The acceptance setting records the operator's prior decision. The loader check above has its own unfree name. It is unnecessary on readers.
-
-```nix
-{ inputs, pkgs, ... }:
-{
-    nixpkgs.config.allowUnfreePredicate = p: builtins.elem (p.pname or p.name) [
-        "v12.1.5_linuxx64_client.tar.gz"
-        "ibm-db2-reader-candidate"
-    ];
-    services.swiss-address.odbc = {
-        driverLibrary = null;
-        driverPackage = pkgs.callPackage inputs.swiss-address.lib.db2Client {
-            acceptLicense = true;
-        };
-    };
-}
-```
-
-Leave `services.swiss-address.odbc.acceptLicense` false. The module reserves it for a future qualified default. `lib.db2Client` is a function. Public package enumeration does not instantiate the unfree derivation. Pass an already qualified package with the same layout instead where available. No overlay or file copy is required. If using an approved private store transfer, authorize both endpoints and every reader of the destination store. Verify the transferred NAR and signatures against the builder record. Never let a public uploader see a host closure referring to the client. Keep the managed ODBC profile separate from the Greenfield compatibility profile.
-
-Run the authenticated controls. Confirm the immutable objects and private writable paths under the service account and repeat the build on a second authorized builder. The public build exercises the layout with invented archive entries. The private candidate has not been realized or loaded. The existing Rocky CHADDRT probe wrapper expects a full installation with db2cli. The compiled read_only example requires both the test DSN and expected server to be CHADDRT. Use it with a dedicated CHADDRT registration and pass the protected password file on standard input. It cannot exercise the longer managed TLS alias. Verify that path with the actual service and server-side protocol checks. [Private rehearsal](security-and-recovery.md#authorization-for-the-private-rehearsal)
+The historical `lib.db2Client` function remains available for interface compatibility only. No private subset build, relocation, distribution or independent proprietary reproduction is qualified. The five public build comparisons include installer tooling alone. Keep all vendor files, installed trees and dependent closures out of public inputs, builders and caches. [Private rehearsal](security-and-recovery.md#authorization-for-the-private-rehearsal)

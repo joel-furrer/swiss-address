@@ -8,6 +8,7 @@ The reference Rocky installation uses restrictive UTF-8 Db2 LUW databases. CHADD
 | --- | --- |
 | `chaddrm` | Owns schema CHADDR and its tables, views, triggers and procedures. Runs the checksum-locked migrations. |
 | `chaddrw` | Inserts staging rows, reads staging state and invokes the begin/fail/publish routines. Native IMPORT requires explicit utility packages and catalog reads in this restrictive database. |
+| `chaddrv` | Reads the sealed manifest and staged field projections. Runs the comparison and calls the verification and publication routines. No utility, schema or direct evidence write grant. |
 | `chaddrr` | Queries the published current and historical edition views. |
 
 ## Apply a reviewed release
@@ -34,11 +35,23 @@ The default storage volume had 52 GiB available at initial inspection. Files liv
 
 `swiss-address migrate` serializes application of each version with the migration ledger. It applies the DDL and records its checksum in the same transaction. Reapplying the migrations verifies the stored digests. A checksum mismatch fails before executing the changed SQL. Keep applied migrations immutable.
 
-The candidate adds 008 after the restricted reader projection in 007. Migrations 001–007 retain their historical bytes. Apply it only with the matching owner migrator during a drained maintenance window. It inserts an independent checksum reference in the same transaction. The new writer requires 008. Reconcile all old attempts before migration. [Candidate operations and compatibility](../docs/guide/database-administration.md#create-and-upgrade)
+The candidate requires 009 for mutations. Keep 001–008 byte-identical. Install the new verifier identity and launcher, reconcile old attempts, then apply migrations with the matching owner binary during a drained maintenance window. [Cutover, full ledger and seal checks](../docs/guide/database-administration.md#check-the-009-cutover)
 
 Migration 004 adds the archive basename, acquisition type and both byte counts to the durable per-attempt input audit. The importer records them from the verified Rust manifest. Some historical synthetic SQL fixtures omit this acquisition row. The original CHADDRT import 362 preceded the migration. Its [one-time verified receipt](receipts/chaddrt-362.sql) joins the two digests, member, version and row count before filling the measured basename and sizes. Two private import receipts and an independent rehash of the local original agreed. Re-execution verifies existing facts and rejects conflicting values. The source identifier records local acquisition and does not authenticate the upstream publisher.
 
+## Verifier installation
+
+The Community module supplies the dedicated identity, fixed no-argument launcher and matching loader. For Rocky, `db/provision.sh` includes CHADDRV on the reference host. For existing installations have the DBA check identity ownership, local catalog traversal and effective grants before upgrading. The Rocky bundle contains `deploy/verify-publish`. The existing release installer manages the statistics rule separately. The operator must install the verifier launcher as root at `/opt/swiss-address/libexec/verify-publish` with mode 0755 under protected root-owned directories and verify the matching `/opt/swiss-address/libexec/swiss-address` binary. Validate the fixed instance, home, library and ODBC paths in the launcher. Delegate only the approved database using a separate reviewed sudoers rule, for example on the test host:
+
+```text
+chaddrw ALL=(chaddrv) NOPASSWD: NOSETENV: /opt/swiss-address/libexec/verify-publish CHADDRT
+```
+
+Validate with `visudo -cf` before enabling the rule. Select the exact authorized alias, never a wildcard. On generic Linux and native NixOS use a site-owned equivalent with the selected runtime, absolute executable and one fixed database. POSTDATA uses `/usr/local/sbin/postdata-verifier` with no arguments. Other aliases use the libexec path above and one literal alias. The launcher must preserve standard input, clear the environment, and run `swiss-address verify-publish DATABASE` as CHADDRV. No operator should construct verification input manually. Keep the profile and executable outside writer control. Rehearse with synthetic data before enabling scheduled work.
+
 ## Publication
+
+On 009 the [independent verifier](../docs/guide/datasets.md#independent-comparison-boundary) compares the unpublished attempt under shared raw-table locks and invokes PUBLISH_VERIFIED. Its atomic body writes evidence and invokes the 008 publication checks. A transition trigger requires matching evidence and all nine AFTER INSERT guards reject late inserts. Legacy selections retain their original evidence status.
 
 On 008, BEGIN_IMPORT captures the previous edition and generation. The normal writer records its build, lease and input provenance before committing admission. Triggers restrict raw writes to admitted attempts. PUBLISH checks the control row, freezes input tables in order, verifies the predecessor and highest published date and validates the staged edition before changing the selection. Historical views expose only retained editions. FAIL_IMPORT distinguishes matching failure replay from unknown, conflicting or published attempts. Keep failed rows and receipts for diagnosis. See the [transaction and qualification limits](../docs/adr/0002-db2-delivery.md#directory-integrity-amendment-for-008).
 
