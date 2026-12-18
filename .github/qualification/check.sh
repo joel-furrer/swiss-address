@@ -33,6 +33,9 @@ step() {
         local status=$?
         echo "Failed $label after $((SECONDS - start))s, exit $status. Raw logs withheld." >&2
         # Only emit known classifications. Traces can contain HTTP or process details.
+        if [[ $TASK = browser ]] && grep -Fq "error while loading shared libraries" "$work/$label.log"; then
+            echo "Diagnostic match: error while loading shared libraries" >&2
+        fi
         for signal in 'No space left on device' 'Operation not permitted' 'Permission denied' \
             'timed out' 'exceeded timeout' 'hash mismatch' 'differs from' 'HTTP error 403' \
             'HTTP error 429' 'out of memory' 'killed by signal'; do
@@ -77,12 +80,17 @@ case "$TASK" in
         step independent-flake nix develop --no-update-lock-file -c just consumer
         ;;
     browser)
+        step node "${build[@]}" --inputs-from . nixpkgs#nodejs
         step playwright "${build[@]}" --inputs-from . nixpkgs#playwright-driver
         step chromium "${build[@]}" --inputs-from . nixpkgs#chromium
+        node=$(cat "$work/node.out")/bin/node
         PLAYWRIGHT_DRIVER=$(cat "$work/playwright.out")
         CHROMIUM=$(cat "$work/chromium.out")/bin/chromium
         export PLAYWRIGHT_DRIVER CHROMIUM
-        step synthetic-browser nix shell --no-update-lock-file --inputs-from . nixpkgs#nodejs -c node acceptance/browser.cjs
+        step node-runtime "$node" --version
+        step chromium-executable test -x "$CHROMIUM"
+        step chromium-runtime "$CHROMIUM" --version
+        "$node" "$here/browser.cjs" 3>&1 > "$work/browser.out" 2> "$work/browser.log"
         ;;
     reproduce)
         step five-forced-rebuilds bash "$here/reproduce.sh" "$work/proof" 3>&1
