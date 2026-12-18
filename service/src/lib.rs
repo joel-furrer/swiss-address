@@ -172,12 +172,21 @@ async fn run(config: config::Config) -> Result<(), Box<dyn std::error::Error>> {
         capacity: Arc::new(Semaphore::new(workers)),
     });
     if doctor {
+        use tokio::signal::unix::{SignalKind, signal};
+
+        let mut interrupt = signal(SignalKind::interrupt())?;
+        let mut terminate = signal(SignalKind::terminate())?;
+        let cancelled = async {
+            tokio::select! {
+                _ = interrupt.recv() => (),
+                _ = terminate.recv() => (),
+            }
+        };
         let message = app
             .reader
-            .query(&Filters::default(), Operation::Edition)
-            .await;
-        app.reader.close().await?;
-        println!("{}", message?.as_str().ok_or(ReadError::Result)?);
+            .diagnose(Duration::from_secs(request_seconds), cancelled)
+            .await?;
+        println!("{}", message.as_str().ok_or(ReadError::Result)?);
         return Ok(());
     }
     let listener = tokio::net::TcpListener::bind(address).await?;

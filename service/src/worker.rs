@@ -210,6 +210,27 @@ impl Pool {
         .unwrap_or(Ok(()))
     }
 
+    // Doctor owns a fresh pool. Dropping either query or close drops its
+    // worker, which terminates and reaps the child before we report failure.
+    pub(super) async fn diagnose(
+        &self,
+        budget: Duration,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<Value, ApiError> {
+        let unavailable =
+            |message: &str| ApiError::Worker(StatusCode::SERVICE_UNAVAILABLE, message.into());
+        tokio::select! {
+            biased;
+            () = cancel => Err(unavailable("Database diagnostic cancelled.")),
+            () = tokio::time::sleep(budget) => Err(unavailable("Database diagnostic timed out.")),
+            result = async {
+                let message = self.query(&Filters::default(), Operation::Edition).await;
+                self.close().await.map_err(|_| unavailable("Database diagnostic cleanup failed."))?;
+                message
+            } => result,
+        }
+    }
+
     pub(super) async fn query(&self, filters: &Filters, op: Operation) -> Result<Value, ApiError> {
         let idle = self
             .idle
@@ -303,6 +324,113 @@ mod tests {
         ));
         assert!(pool.idle.lock().is_ok_and(|v| v.is_empty()));
         assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists());
+        Ok(())
+    }
+
+    // The peer is an actual child. A plus byte acknowledges login, while a
+    // missing newline models a driver stuck in a read or transaction completion.
+    fn peer(pool: &Pool, script: &str) -> io::Result<u32> {
+        let (local, remote) = UnixStream::pair()?;
+        local.set_nonblocking(true)?;
+        let process = Command::new("sh")
+            .args(["-c", script])
+            .stdin(Stdio::from(OwnedFd::from(remote.try_clone()?)))
+            .stdout(Stdio::from(OwnedFd::from(remote)))
+            .spawn()?;
+        let pid = process.id();
+        pool.idle
+            .lock()
+            .map_err(|_| io::ErrorKind::Other)?
+            .push(Worker {
+                process,
+                channel: Channel::from_std(local)?,
+            });
+        Ok(pid)
+    }
+
+    fn assert_retired(pool: &Pool, pid: u32) {
+        assert!(pool.idle.lock().is_ok_and(|workers| workers.is_empty()));
+        assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists());
+    }
+
+    #[tokio::test]
+    async fn diagnostic_deadline_covers_acknowledged_and_partial_replies() -> io::Result<()> {
+        let pool = Pool::new(1);
+        for script in [
+            "read -r line; printf '+'; exec sleep 30",
+            "read -r line; printf '+partial'; exec sleep 30",
+        ] {
+            let pid = peer(&pool, script)?;
+            let result = tokio::time::timeout(
+                Duration::from_secs(3),
+                pool.diagnose(Duration::from_millis(350), std::future::pending()),
+            )
+            .await?;
+            assert!(
+                matches!(result, Err(ApiError::Worker(_, ref message)) if message == "Database diagnostic timed out.")
+            );
+            assert_retired(&pool, pid);
+
+            let pid = peer(
+                &pool,
+                r#"read -r line; printf '+'; sleep 0.05; echo '{"Ok":"healthy"}'; read -r line"#,
+            )?;
+            let success = pool
+                .diagnose(Duration::from_secs(3), std::future::pending())
+                .await;
+            assert!(matches!(success, Ok(value) if value == "healthy"));
+            assert_retired(&pool, pid);
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn diagnostic_reaps_login_failure_bad_frame_and_early_exit() -> io::Result<()> {
+        let mut pool = Pool::new(1);
+        pool.login = Duration::from_millis(200);
+        for script in [
+            "exec sleep 30",
+            "read -r line; echo '+invalid'; exec sleep 30",
+            "read -r line; exit 1",
+        ] {
+            let pid = peer(&pool, script)?;
+            let result = pool
+                .diagnose(Duration::from_secs(3), std::future::pending())
+                .await;
+            assert!(
+                matches!(result, Err(ApiError::Worker(_, ref message)) if message == "The directory database could not complete the request.")
+            );
+            assert_retired(&pool, pid);
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn diagnostic_cancellation_and_stalled_disconnect_reap_the_child() -> io::Result<()> {
+        let pool = Pool::new(1);
+        let pid = peer(&pool, "read -r line; printf '+'; exec sleep 30")?;
+        let result = pool
+            .diagnose(
+                Duration::from_secs(3),
+                tokio::time::sleep(Duration::from_millis(100)),
+            )
+            .await;
+        assert!(
+            matches!(result, Err(ApiError::Worker(_, ref message)) if message == "Database diagnostic cancelled.")
+        );
+        assert_retired(&pool, pid);
+
+        let pid = peer(
+            &pool,
+            r#"read -r line; echo '+{"Ok":"healthy"}'; exec sleep 30"#,
+        )?;
+        let result = pool
+            .diagnose(Duration::from_millis(350), std::future::pending())
+            .await;
+        assert!(
+            matches!(result, Err(ApiError::Worker(_, ref message)) if message == "Database diagnostic timed out.")
+        );
+        assert_retired(&pool, pid);
         Ok(())
     }
 }
