@@ -30,7 +30,7 @@ INSTANCE
 [[ ! -L "$state/$database" ]]
 if [[ ! -e "$state/$database" ]]; then guarded_create check; fi
 if [[ ! -e "$state" ]]; then
-    for account in chaddrm chaddrw chaddrr; do
+    for account in chaddrm chaddrw chaddrr chaddrv; do
         if getent passwd "$account" >/dev/null || getent group "$account" >/dev/null; then
             echo "Service identity collision: $account" >&2
             exit 1
@@ -45,7 +45,7 @@ if [[ ! -e "$state" ]]; then
     install -d -m 0700 -o "$instance" -g db2iadm1 "$storage"
 fi
 [[ ! -L "$state" && $(stat -c '%U:%a' "$state") == root:700 ]]
-for account in chaddrm chaddrw chaddrr; do
+for account in chaddrm chaddrw chaddrr chaddrv; do
     account_home=/var/lib/swiss-address/db-users/$account
     if ! getent passwd "$account" >/dev/null; then
         useradd --system --user-group --create-home --home-dir "$account_home" --shell /sbin/nologin "$account"
@@ -55,8 +55,8 @@ for account in chaddrm chaddrw chaddrr; do
 done
 [[ $(stat -c '%U:%G' "$storage") == "$instance:db2iadm1" ]]
 # Local Db2 clients read the instance-maintained directory below this parent.
-# Grant traversal to the three project users without exposing directory listings.
-setfacl -m u:chaddrm:--x,u:chaddrw:--x,u:chaddrr:--x "$storage"
+# Grant traversal to the project users without exposing directory listings.
+setfacl -m u:chaddrm:--x,u:chaddrw:--x,u:chaddrr:--x,u:chaddrv:--x "$storage"
 if [[ ! -e "$state/$database" ]]; then
     [[ $(df -Pm "$storage" | awk 'NR==2 {print $4}') -ge 8192 ]]
     guarded_create create

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fixed local Rocky profile. Install separately under the root-owned libexec.
+set -euo pipefail
+[[ $# == 1 && ( $1 == CHADDR || $1 == CHADDRT ) ]] || exit 2
+cd /
+exec /usr/bin/env -i HOME=/var/lib/swiss-address/db-users/chaddrv \
+    PATH=/usr/bin:/bin LANG=C.UTF-8 DB2INSTANCE=db2inst1 DB2CODEPAGE=1208 \
+    ODBCSYSINI=/etc/swiss-address ODBCINI=/etc/swiss-address/odbc.ini \
+    LD_LIBRARY_PATH=/opt/ibm/db2/V12.1/lib64:/usr/lib64 \
+    SWISS_ADDRESS_ADMIN_DATABASE="$1" \
+    /opt/swiss-address/libexec/swiss-address verify-publish "$1"

@@ -27,6 +27,14 @@ let
 in
 {
   inherit libraryPath withMaintenanceLock;
+  # The verifier cannot inherit the writer's environment through sudo.
+  # Use the same public loader and private IBM search path as postdata-role.
+  verifier = pkgs.writeScript "postdata-verifier" (
+    builtins.replaceStrings
+      [ "@loader@" "@libraries@" ]
+      [ pkgs.stdenv.cc.bintools.dynamicLinker libraryPath ]
+      (builtins.readFile ./verifier.sh)
+  );
   # Absolute ELF interpreters, RUNPATHs and IBM dlopen dependencies retain their
   # original paths inside the container. Expose only this public closure.
   store = pkgs.runCommand "postdata-admin-store" { } ''

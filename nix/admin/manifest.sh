@@ -6,11 +6,12 @@ verify_ledger() {
             die "Database migration manifest differs from the reviewed SQL."
         i=$((i+1))
     done <<< "$result"
-    [[ $i == 6 || $i == 7 || $i == 8 ]] || die "This operation requires a complete supported migration manifest."
+    [[ $i == 6 || $i == 7 || $i == 8 || $i == 9 ]] || die "This operation requires a complete supported migration manifest."
     verified_generation=
-    if [[ $i == 8 ]]; then
+    verified_schema=$i
+    if [[ $i -ge 8 ]]; then
         # A valid ledger alone does not establish the seal or current selection.
-        result=$(db2 -x 'select trim(char(generation)) from chaddr.publication_status where (select count(*) from chaddr.reader_manifest)=8 with RR') ||
+        result=$(db2 -x "select trim(char(generation)) from chaddr.publication_status where (select count(*) from chaddr.reader_manifest)=$i with RR") ||
             die "Cannot verify the directory generation and migration seal."
         [[ $result =~ ^[[:blank:]]*([0-9]+)[[:blank:]]*$ ]] || die "Invalid directory generation or migration seal."
         verified_generation=${BASH_REMATCH[1]}

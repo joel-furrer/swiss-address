@@ -231,6 +231,7 @@ in
           (bind "${run}/reader" "/run/postdata-reader" true)
           (bind (hook "identities") "/var/custom/10-identities" true)
           (bind (hook "statistics-owner") "/usr/local/sbin/postdata-owner-statistics" true)
+          (bind runtime.verifier "/usr/local/sbin/postdata-verifier" true)
           (bind (hook "statistics-writer") "/usr/local/sbin/postdata-writer-statistics" true)
           (bind ini "/etc/odbc.ini" true)
           (bind runtime.store "/nix/store" true)
