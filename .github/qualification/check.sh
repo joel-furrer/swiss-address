@@ -5,8 +5,8 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 work=${1:?private scratch directory}
 revision=$(git rev-parse HEAD)
 tree=$(git rev-parse 'HEAD^{tree}')
-[[ $revision = 77b369eb4e4cb3c268c106371a99a1c5bb1dc483 ]]
-[[ $tree = 8e44e38f4c12ee120a9fe44a18a74c9db8d59777 ]]
+[[ $revision = cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d ]]
+[[ $tree = cbaa00edb9946dc69d813897b9aebda6ffde5d4f ]]
 [[ $(git rev-parse --is-shallow-repository) = false && -z $(git status --porcelain) ]]
 echo "Candidate $revision, tree $tree"
 sha256sum -c "$here/locks.sha256"

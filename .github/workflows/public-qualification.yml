@@ -1,5 +1,5 @@
 name: Public qualification
-run-name: "Integrity 77b369e / ${{ inputs.profile }}"
+run-name: "Integrity cf583f3 / ${{ inputs.profile }}"
 
 on:
     workflow_dispatch:
@@ -14,7 +14,7 @@ on:
 permissions: {}
 
 concurrency:
-    group: public-qualification-77b369e
+    group: public-qualification-cf583f3
     cancel-in-progress: false
 
 jobs:
@@ -61,7 +61,7 @@ jobs:
             - name: Check out the independent, immutable application input
               uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
               with:
-                  ref: 77b369eb4e4cb3c268c106371a99a1c5bb1dc483
+                  ref: cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d
                   path: candidate
                   fetch-depth: 0
                   persist-credentials: false

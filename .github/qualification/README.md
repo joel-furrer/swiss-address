@@ -1,6 +1,6 @@
 # Public Phase 8 qualification
 
-The [manual workflow](../workflows/public-qualification.yml) tests Git commit `77b369eb4e4cb3c268c106371a99a1c5bb1dc483`, tree `8e44e38f4c12ee120a9fe44a18a74c9db8d59777`. Its separate control checkout contains the workflow helpers at the dispatched SHA. No branch selector, path or arbitrary command can replace the application input. The job checks both lockfiles, the complete clean checkout and the immutable source before invoking candidate code. Only run reviewed control revisions.
+The [manual workflow](../workflows/public-qualification.yml) tests Git commit `cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d`, tree `cbaa00edb9946dc69d813897b9aebda6ffde5d4f`. Its separate control checkout contains the workflow helpers at the dispatched SHA. No branch selector, path or arbitrary command can replace the application input. The job checks both lockfiles, the complete clean checkout and the immutable source before invoking candidate code. Only run reviewed control revisions.
 
 ## Choose a profile
 
@@ -34,7 +34,7 @@ Budget roughly 2–10 minutes for the probe, 45–120 minutes elapsed for `stand
 
 ### The isolated job stays on the native desktop
 
-The full restricted launcher uses a 6144 MiB guest with a 16384 MiB virtual disk, two CPUs, dedicated transport and relay, no host mounts, a seeded private guest store and a 4 GiB worker limit, zero worker swap, 200% CPU and 30 minutes. The public seed alone spans 646 store paths and 5,087,178,296 NAR bytes. A sparse disk might fit initially. Its capacity exceeds the nominal hosted disk before accounting for the runner store, and the protected launcher and transport prerequisites cannot be transferred. Preserve the exact isolated job on the desktop. The 2048 MiB TCG smoke uses no job seed or NIC. An ordinary GitHub workflow cannot attest that full job.
+The full restricted launcher uses a 6144 MiB guest with a 16384 MiB virtual disk, two CPUs, dedicated transport and relay, no host mounts, a seeded private guest store and a 4 GiB worker limit, zero worker swap, 200% CPU and 30 minutes. The public seed alone spans 648 store paths and 5,087,735,664 NAR bytes. A sparse disk might fit initially. Its capacity exceeds the nominal hosted disk before accounting for the runner store, and the protected launcher and transport prerequisites cannot be transferred. Preserve the exact isolated job on the desktop. The 2048 MiB TCG smoke uses no job seed or NIC. An ordinary GitHub workflow cannot attest that full job.
 
 ## Trust and evidence
 
@@ -42,9 +42,9 @@ Only manual dispatch in a public repository is allowed. The plan has no reposito
 
 [hosted.sh](hosted.sh) refuses an existing Nix store or a non-hosted environment. It verifies the official x86_64-linux release archive against the [Nix 2.35.6 installer digest](https://releases.nixos.org/nix/nix-2.35.6/install) before installing a multi-user daemon on the disposable runner only. This avoids putting the GitHub token in Nix configuration or changing KVM access. The daemon requires signed substitutes from the standard Nix cache, strict sandboxing and no remote builders. The probe checks that the builder cannot see a unique host canary and sees only loopback. Never run the bootstrap on an operator host.
 
-[reproduce.sh](reproduce.sh) compares the five Git-derived path pairs with [the public WSL table](identities.tsv) before builds. The roots are the full CLI/API, headless package, Rocky service, Rocky loader check and public installer tooling. It removes all five derivations from substitutable dependencies, checks the dependency graph for indirect inclusion, then builds those dependencies. Both the initial candidate build and forced `--rebuild` use `--offline --no-substitute --builders ''`. Each exact recipe must appear in a Nix checking event. [measure.sh](measure.sh) rehashes the store contents and sorts path/NAR pairs under the C locale. The table, all five individual manifests and the combined manifest must match [the pinned checksums](manifests.sha256). The successful job summary contains the five validated events, paths, derivations, NAR hashes and combined 102-path manifest. Its expected SHA-256 is `916179cd0bd1224de926912b8df89231c756483a36314609c9be1910be8dffd5`. Stop on differences and compare privately before changing a reference.
+[reproduce.sh](reproduce.sh) compares the five Git-derived path pairs with [the public desktop table](identities.tsv) before builds. The roots are the full CLI/API, headless package, Rocky service, Rocky loader check and public installer tooling. It removes all five derivations from substitutable dependencies, checks the dependency graph for indirect inclusion, then builds those dependencies. Both the initial candidate build and forced `--rebuild` use `--offline --no-substitute --builders ''`. Each exact recipe must appear in a Nix checking event. [measure.sh](measure.sh) rehashes the store contents and sorts path/NAR pairs under the C locale. The table, all five individual manifests and the combined manifest must match [the pinned checksums](manifests.sha256). The successful job summary contains the five validated events, paths, derivations, NAR hashes and combined 102-path manifest. Its expected SHA-256 is `66307c5049d47dc28945f9371507fdcd0edf28d9d6fed3248831a5afb8ff19e6`. Stop on differences and compare privately before changing a reference.
 
-A successful hosted job supplies an additional clean build environment. GitHub provides no verified physical-host comparison with WSL. Keep the desktop reproduction gate. Keep the WSL handoff bundle, proprietary media, installations, customer data, credentials, backups and protected evidence entirely outside GitHub. The native 006 evidence review, real 007→008 compilation and execution, concurrency, IMPORT, recovery and isolated restore still require the separate target authorization.
+Matching forced desktop and standard hosted builds satisfy the amended public reproduction criterion. GitHub does not attest physical machine identity. WSL is optional. Keep handoff bundles, proprietary media, installations, customer data, credentials, backups and protected evidence outside GitHub. Native schema 009 publication, recovery and isolated restore controls remain separate.
 
 ## Dispatch after registration
 
@@ -53,7 +53,7 @@ The [manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow
 ```bash
 set -euo pipefail
 repo=joel-furrer/swiss-address
-pin=77b369eb4e4cb3c268c106371a99a1c5bb1dc483
+pin=cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d
 test "$(gh repo view "$repo" --json visibility,defaultBranchRef --jq '.visibility + "/" + .defaultBranchRef.name')" = PUBLIC/main
 test "$(gh api "repos/$repo/commits/$pin" --jq .sha)" = "$pin"
 workflow=public-qualification.yml
