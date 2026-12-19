@@ -146,6 +146,8 @@ async function exercise() {
         await page.locator('label.md-header__button[for="__drawer"]').click();
         assert(await page.locator("#__drawer").isChecked());
         const sidebar = page.locator(".md-sidebar--primary");
+        // The drawer opens at the current section. Return to its parent menu first.
+        await sidebar.locator("li.md-nav__item--active.md-nav__item--nested > nav > label.md-nav__title").last().click();
         await sidebar.getByText("Tutorials", { exact: true }).first().click();
         await sidebar.getByRole("link", { name: "First installation and first address" }).click();
         await page.waitForURL(new URL("docs/guide/first-address/", base).href);
