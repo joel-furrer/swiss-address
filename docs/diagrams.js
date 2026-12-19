@@ -14,7 +14,7 @@ mermaid.initialize({
         nodeSpacing: 16,
         rankSpacing: 28,
     },
-    er: { diagramPadding: 6, minEntityWidth: 85 },
+    er: { diagramPadding: 6, minEntityWidth: 85, rankSpacing: 112 },
 });
 
 document.addEventListener("DOMContentLoaded", async () => {
