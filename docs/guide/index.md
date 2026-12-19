@@ -1,5 +1,7 @@
 # Choose an installation
 
+**[Install 0.3.0-rc.1 with an existing Rocky VM](rocky-vm.md)** · [What has passed and what remains open](../reviews/rc1-results.md)
+
 SwissAddress validates Swiss postal addresses and serves search and autocomplete from a local or remote IBM Db2 database. The CLI can also inspect a Swiss Post sorting archive offline. This manual covers the **0.3.0 candidate**, HTTP API **v1** and [migrations through 010](database-administration.md#check-the-010-cutover). The published 0.2.1 examples stay pinned to schema 006. [Software releases](https://github.com/joel-furrer/swiss-address/releases)
 
 | You have | Install | What you need |

@@ -1,5 +1,7 @@
 # Release acceptance and maintainer handoff
 
+**Historical planning register.** Apply the [RC1 results and remaining actions](rc1-results.md) to the following pre-qualification assessment. The 010 candidate supersedes 009.
+
 **Hold release.** The published version remains 0.2.1 on schema 006. The last accepted public build is [cf583f3](https://github.com/joel-furrer/swiss-address/commit/cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d) on 009. It fails a required rollback scenario. The owner approved the 010 correction as the replacement candidate. Results on the 0.2.1 development binaries remain scoped to the recorded inputs. No product merge, release or production deployment is approved.
 
 ## Evidence boundary

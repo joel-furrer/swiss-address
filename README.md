@@ -1,5 +1,9 @@
 # SwissAddress
 
+**[Install 0.3.0-rc.1 on Rocky and NixOS](docs/guide/rocky-vm.md)** · [Downloads](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) · [Qualification and open gates](docs/reviews/rc1-results.md)
+
+This manual branch covers the schema 010 prerelease. The Pages site and the 0.2.1 commands below refer to the stable version.
+
 [Operator documentation](https://joel-furrer.github.io/swiss-address/) · [Standalone NixOS installation](https://joel-furrer.github.io/swiss-address/examples/greenfield/)
 
 SwissAddress imports the Swiss Post *Street directory with sorting data* into IBM Db2 and serves the published edition through a read-only HTTP API. Use it to add postcode and street suggestions to a form, find a postal entrance, or validate an address against a specific delivery. Validation distinguishes a unique match, several matching entrances and no match.
@@ -36,7 +40,7 @@ The published **0.2.1** release uses schema **006**. The unreleased [009 develop
 
 For the released CLI add `inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.1";` and install `inputs.swiss-address.packages.x86_64-linux.default` through `environment.systemPackages`. The [released reader](examples/nixos.nix) uses an external DSN.
 
-For the **unreleased candidate**, [pin a reviewed checkout](docs/guide/install.md#configure-a-declarative-host). Import `inputs.swiss-address.nixosModules.default`, enable `services.swiss-address` and supply an entitled IBM adapter and runtime reader credential. The headless reader binds to loopback. [Remote reader](examples/nixos/remote.nix) · [TLS reader](examples/nixos/remote-tls.nix) · [Local Db2 and administration](docs/guide/examples.md)
+For the **0.3.0-rc.1 prerelease**, [pin a reviewed checkout](docs/guide/install.md#configure-a-declarative-host). Import `inputs.swiss-address.nixosModules.default`, enable `services.swiss-address` and supply an entitled IBM adapter and runtime reader credential. The headless reader binds to loopback. [Remote reader](examples/nixos/remote.nix) · [TLS reader](examples/nixos/remote-tls.nix) · [Local Db2 and administration](docs/guide/examples.md)
 
 The independent `nixosModules.db2` profile is for non-production Community Docker installations. It requires explicit acceptance, image preparation and initialization. [Standalone guest](examples/greenfield/README.md#prepare-the-independent-guest) · [Open IBM qualification gates](docs/guide/security-and-recovery.md#authorization-for-the-private-rehearsal)
 

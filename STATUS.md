@@ -1,6 +1,6 @@
 # Project checkpoint
 
-Phase 8 remains open on `refactor/idiomatic-nixos`. The 0.3.0 candidate incorporates reviewed schema 010 tree `07e2316` at `79c2d97` plus version metadata and release instructions. [Public and native evidence](docs/proposals/nixos-refactoring-progress.md#frozen-public-qualification-for-cf583f3) includes accepted hosted reproduction. A native rollback exposed SQLSTATE 75022 on verified edition reactivation. Keep the [forward correction and release gates](docs/reviews/release-acceptance.md) separate from the frozen build. Qualify the exact versioned commit and retain the earlier results under their original inputs. DB-05 remains partial. Forgejo is inactive. No product integration or release approval.
+Phase 8 remains open on `refactor/idiomatic-nixos` at `769b0193bc36a5f51fe8a4023eadea10e8d12c89`. The [0.3.0-rc.1 installation manual](docs/guide/rocky-vm.md) is maintained on `docs/0.3.0-rc.1`. [Public and native evidence, review and open gates](docs/reviews/rc1-results.md) supersede the prospective assessment. Next obtain the outstanding DB-05 evidence before stable acceptance. Earlier milestones below concern 0.2.1.
 
 SwissAddress [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1) is the current software release at `26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec`. [Release verification](http://localhost:3000/joel/swiss-address/issues/69)
 

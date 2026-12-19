@@ -51,6 +51,7 @@ validation:
 nav:
     - Getting started: index.md
     - Installation:
+          - Rocky VM and NixOS (RC1): docs/guide/rocky-vm.md
           - CLI and API hosts: docs/guide/install.md
           - Standalone NixOS with Db2: examples/greenfield/README.md
     - Configuration:
@@ -70,6 +71,7 @@ nav:
           - Executable help: reference/commands.md
           - HTTP API and OpenAPI: docs/api.md
           - Flake and platforms: docs/guide/platforms.md
+    - RC1 qualification: docs/reviews/rc1-results.md
     - Troubleshooting: docs/guide/troubleshooting.md
     - Development:
           - Architecture and development: docs/guide/development.md

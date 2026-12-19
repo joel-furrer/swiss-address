@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.3.0 — Unreleased
+## 0.3.0-rc.1 — 2026-12-19
 
-Release candidate pending database and operational acceptance.
+[Install the prerelease](docs/guide/rocky-vm.md) for evaluation. The binary reports 0.3.0. Stable acceptance remains [open](docs/reviews/rc1-results.md). HTTP v1 is retained. Upgrade the database through 010 before starting the new reader.
 
 - Expose separate NixOS reader, Community server and manual administration configurations, managed ODBC, external DSN compatibility and service-scoped credentials.
 - Provide public tooling for hash-checked installation of the operator-supplied full unmodified IBM client outside the Nix store.

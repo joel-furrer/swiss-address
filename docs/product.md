@@ -1,5 +1,7 @@
 # Installation and operations
 
+For 0.3.0-rc.1 use the [Rocky and NixOS walkthrough](guide/rocky-vm.md). Use helpers from the same commit as the software.
+
 Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and seven SQL migrations in this candidate and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
 
 ## Configure a reader
@@ -90,7 +92,7 @@ On a new installation with Nix available, run the following in the instance owne
 . "$HOME/sqllib/db2profile"
 export SWISS_ADDRESS_ADMIN_DATABASE=POSTDATA
 db2 'CREATE DATABASE POSTDATA USING CODESET UTF-8 TERRITORY CH RESTRICTIVE'
-package=$(nix build --no-link --print-out-paths github:joel-furrer/swiss-address/v0.2.1)
+package=$(nix build --no-link --print-out-paths github:joel-furrer/swiss-address/769b0193bc36a5f51fe8a4023eadea10e8d12c89)
 bash "$package/share/swiss-address/db/authorize.sh" POSTDATA
 ```
 

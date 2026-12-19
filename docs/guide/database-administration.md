@@ -1,5 +1,7 @@
 # Database administration
 
+For an existing native Db2 installation use the [Rocky VM procedure](rocky-vm.md). It uses the same 010 ledger and does not require the Community container.
+
 These units are available from the candidate flake's default NixOS module. Pin the reviewed revision on each host. The API can run against a separately administered Db2 LUW server on another operating system. Its reader credential never supplies OS authentication for maintenance. The database host can select the units with the API disabled.
 
 | Selection under services.swiss-address | Manual unit or policy |
@@ -53,7 +55,7 @@ For an initialized local development instance, this database-only configuration 
 | Candidate reader on 007 | Exact 001–007 via CHADDR.READER_MANIFEST. Use matching writer and edition tools only on their final schema. Finish 007 recovery with matching tools before upgrading. |
 | Candidate reader on 008 | Require eight exact hashes, a valid seal and one directory status row. Finish outstanding work with compatible tools before upgrading. |
 | Candidate on 009 | Require all nine hashes and the full seal for admission, verification, publication and edition changes. The reader needs the manifest and publication status projections. The frozen checkpoint cannot reselect a verified 009 edition after a rollback. Keep management fenced. |
-| Candidate on 010 | The proposed fix requires ten exact pairs for writes. The reader also accepts exact 009 with its directory projections. Keep all earlier binaries fenced after cutover. No downgrade in place. |
+| Candidate on 010 | RC1 requires ten exact pairs for writes. The reader also accepts exact 009 with its directory projections. Keep all earlier binaries fenced after cutover. No downgrade in place. |
 | Earlier 007 binaries on 008 | Unsupported. Verify refusals on a copy, including direct older CLI paths. Fence old identities and binaries during the entire cutover. |
 | Partial, older or future manifest | Fail closed. /live remains independent. /ready can succeed on a compatible empty database with published=false. |
 | Released writer/migrator or released reader on 007 | Outside the supported downgrade path. Keep compatible software with the upgraded database. A generation rollback changes binaries and units. To return to 006, route to a separately verified compatible restored database and reconcile writes since the backup. |
