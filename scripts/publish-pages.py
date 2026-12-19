@@ -1,0 +1,98 @@
+"""Assemble GitHub Pages from the Nix manuals at reviewed Git revisions."""
+import gzip
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+BASE = "https://joel-furrer.github.io/swiss-address/"
+PREFIX = "/swiss-address/"
+ASSETS = Path(__file__).resolve().parents[1] / "docs/pages"
+
+
+def build_manual(revision, repo):
+    subprocess.run(["git", "cat-file", "-e", revision + "^{commit}"], cwd=repo, check=True)
+    ref = f"git+{repo.as_uri()}?rev={revision}#manual"
+    output = subprocess.check_output([
+        "nix", "build", "--no-update-lock-file", "--no-link", "--print-out-paths", ref,
+    ], text=True).strip()
+    manual = Path(output)
+    if revision not in (manual / "index.html").read_text():
+        raise ValueError(f"Manual footer does not identify {revision}")
+    return manual
+
+
+def sitemap(directory, xml):
+    data = xml.encode()
+    (directory / "sitemap.xml").write_bytes(data)
+    (directory / "sitemap.xml.gz").write_bytes(gzip.compress(data, mtime=0))
+
+
+def publish(destination):
+    config = json.loads((ASSETS / "versions.json").read_text())
+    stable, versions = config["stable"], config["versions"]
+    if stable not in versions or "-" in stable:
+        raise ValueError("Select one listed stable version")
+    manuals = {}
+    for version, revision in versions.items():
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?", version) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError("Invalid documentation version or Git revision")
+        manuals[version] = build_manual(revision, ASSETS.parents[1])
+
+    def label(version):
+        status = "Current stable" if version == stable else "Prerelease" if "-" in version else "Previous stable"
+        return f"{version} · {status}"
+
+    destination.mkdir(parents=True)  # Require a new directory.
+    shutil.copyfile(ASSETS / "versions.css", destination / "versions.css")
+    style = f'<link rel="stylesheet" href="{PREFIX}versions.css">'
+    for version, source in manuals.items():
+        target = destination / version
+        target.mkdir()
+        for file in source.rglob("*"):
+            if not file.is_file():
+                continue
+            relative = file.relative_to(source)
+            out = target / relative
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if file.suffix != ".html":
+                if relative.as_posix() not in {"sitemap.xml", "sitemap.xml.gz"}:
+                    shutil.copyfile(file, out)
+                continue
+            html = file.read_text()
+            # Normal Material routes and search are relative. Its 404 page uses absolute paths.
+            if relative.as_posix() == "404.html":
+                html = html.replace('"' + PREFIX, '"' + PREFIX + version + '/')
+            html = html.replace(f'rel="canonical" href="{BASE}', f'rel="canonical" href="{BASE}{version}/')
+            options = []
+            for other, manual in manuals.items():
+                route = relative.as_posix() if (manual / relative).is_file() and relative.name != "404.html" else "index.html"
+                href = f"{PREFIX}{other}/" + route.removesuffix("index.html")
+                current = ' aria-current="true"' if other == version else ""
+                options.append(f'<a href="{href}"{current}>{label(other)}</a>')
+            nav = '<nav class="version-nav" aria-label="Documentation versions"><span>Documentation version</span>' + "".join(options) + "</nav>"
+            if "</header>" not in html or "</head>" not in html:
+                raise ValueError(f"Missing MkDocs Material navigation in {relative}")
+            header, body = html.split("</header>", 1)
+            # The package version in operator examples and command output stays literal.
+            if "-" in version:
+                header = re.sub(r"SwissAddress " + re.escape(version.split("-")[0]) + r"(?![-.0-9])", "SwissAddress " + version, header)
+            out.write_text(header.replace("</head>", style + "</head>") + "</header>" + nav + body)
+        sitemap(target, (source / "sitemap.xml").read_text().replace("<loc>" + BASE, "<loc>" + BASE + version + "/"))
+
+    # Serve the stable deep links and assets at their original addresses too.
+    shutil.copytree(destination / stable, destination, dirs_exist_ok=True)
+    choices = "".join(f'<li><a href="{PREFIX}{v}/">{label(v)}</a></li>' for v in versions)
+    (destination / "index.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwissAddress documentation</title><link rel="canonical" href="{BASE}">{style}</head>
+<body class="version-home"><main><h1>SwissAddress documentation</h1>
+<nav aria-label="Documentation versions"><ul>{choices}</ul></nav></main></body></html>""")
+    entries = "".join(f"<sitemap><loc>{BASE}{v}/sitemap.xml</loc></sitemap>" for v in versions)
+    sitemap(destination, f'<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{entries}</sitemapindex>')
+
+
+if __name__ == "__main__":
+    publish(Path(sys.argv[1]).resolve())

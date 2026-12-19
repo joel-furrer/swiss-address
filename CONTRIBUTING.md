@@ -27,3 +27,9 @@ The workspace package version identifies the application. Use Semantic Versionin
 Use the [acceptance matrix](docs/reviews/release-acceptance.md) and keep the product and workflow control commits separate. Historical results apply to their exact inputs. Compare migration bytes, lockfiles and all five evaluated paths before transferring any evidence. Rebuild changed outputs on the desktop and an independent standard hosted runner without substituting the compared candidates. Require the complete restricted event separately. Never put IBM files, private archives, credentials, guest disks or raw protected logs into public artifacts.
 
 Review the actual prospective integration tree. Keep the registered workflow, its immutable actions and its independent pin intact. Coordinate the Pages refresh on main separately from release approval. A version or lockfile edit changes the release inputs and requires renewed checks before publishing.
+
+## Publish a documentation version
+
+Add the release label and the full reviewed **documentation commit** to [the Pages version list](docs/pages/versions.json). Keep published entries and their pins. Set `stable` to the new version only after the software release is stable. Order entries as they should appear in the selector. The pinned checkout must provide the Nix `manual` output and identify its revision in the footer.
+
+Open a documentation PR against main. CI builds the pinned manuals and assembles their version-specific routes, search indexes and selector. After merge, Pages deploys the result. The [documentation landing page](https://joel-furrer.github.io/swiss-address/) lists every version. Existing unversioned deep links serve the current stable manual.

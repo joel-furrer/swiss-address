@@ -1,10 +1,8 @@
 # SwissAddress
 
-**[Install 0.3.0-rc.1 and validate your first address](docs/guide/first-address.md)** · [Downloads](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) · [Qualification and open gates](docs/reviews/rc1-results.md)
+**Development status.** `main` contains the schema 010 development candidate. The latest stable release is [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1). [v0.3.0-rc.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) is available for evaluation. DB-05 and the other [stable-release requirements](docs/reviews/rc1-results.md#release-and-site-decisions) remain open.
 
-This manual branch covers the schema 010 prerelease. The Pages site and the 0.2.1 commands below refer to the stable version.
-
-[Operator documentation](https://joel-furrer.github.io/swiss-address/) · [Standalone NixOS installation](https://joel-furrer.github.io/swiss-address/examples/greenfield/)
+[Documentation versions](https://joel-furrer.github.io/swiss-address/) · [0.2.1 stable manual](https://joel-furrer.github.io/swiss-address/0.2.1/) · [0.3.0-rc.1 prerelease manual](https://joel-furrer.github.io/swiss-address/0.3.0-rc.1/) · [Install RC1 and validate a first address](https://joel-furrer.github.io/swiss-address/0.3.0-rc.1/docs/guide/first-address/) · [Standalone NixOS installation](https://joel-furrer.github.io/swiss-address/0.2.1/examples/greenfield/)
 
 SwissAddress imports the Swiss Post *Street directory with sorting data* into IBM Db2 and serves the published edition through a read-only HTTP API. Use it to add postcode and street suggestions to a form, find a postal entrance, or validate an address against a specific delivery. Validation distinguishes a unique match, several matching entrances and no match.
 
@@ -38,7 +36,7 @@ The published **0.2.1** release uses schema **006**. The unreleased [009 develop
 
 ## Deploy on NixOS
 
-For the released CLI add `inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.1";` and install `inputs.swiss-address.packages.x86_64-linux.default` through `environment.systemPackages`. The [released reader](examples/nixos.nix) uses an external DSN.
+For the released CLI add `inputs.swiss-address.url = "github:joel-furrer/swiss-address/v0.2.1";` and install `inputs.swiss-address.packages.x86_64-linux.default` through `environment.systemPackages`. The [released reader](https://github.com/joel-furrer/swiss-address/blob/v0.2.1/examples/nixos.nix) uses an external DSN.
 
 For the **0.3.0-rc.1 prerelease**, [pin a reviewed checkout](docs/guide/install.md#configure-a-declarative-host). Import `inputs.swiss-address.nixosModules.default`, enable `services.swiss-address` and supply an entitled IBM adapter and runtime reader credential. The headless reader binds to loopback. [Remote reader](examples/nixos/remote.nix) · [TLS reader](examples/nixos/remote-tls.nix) · [Local Db2 and administration](docs/guide/examples.md)
 

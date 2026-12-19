@@ -1,0 +1,73 @@
+name: Public qualification
+run-name: "Integrity 769b019 / ${{ inputs.profile }}"
+
+on:
+    workflow_dispatch:
+        inputs:
+            profile:
+                description: Public checks for the pinned integrity candidate
+                type: choice
+                required: true
+                default: probe
+                options: [probe, standard, ci, consumers, browser, reproduce, tcg, kvm, smoke]
+
+permissions: {}
+
+concurrency:
+    group: public-qualification-769b019
+    cancel-in-progress: false
+
+jobs:
+    plan:
+        if: github.event.repository.private == false
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        outputs:
+            tasks: ${{ steps.plan.outputs.tasks }}
+        steps:
+            - id: plan
+              env:
+                  PROFILE: ${{ inputs.profile }}
+              run: |
+                  vms=(module-test remote-transport-test greenfield-test db2-lifecycle-test)
+                  case "$PROFILE" in
+                      standard) tasks=(ci consumers browser reproduce "${vms[@]}" smoke) ;;
+                      tcg) tasks=("${vms[@]}") ;;
+                      kvm) tasks=("${vms[@]/%/-kvm}") ;;
+                      probe|ci|consumers|browser|reproduce|smoke) tasks=("$PROFILE") ;;
+                      *) exit 1 ;;
+                  esac
+                  echo "tasks=$(jq -cn '$ARGS.positional' --args "${tasks[@]}")" >> "$GITHUB_OUTPUT"
+
+    qualify:
+        needs: plan
+        permissions:
+            contents: read
+        runs-on: ${{ matrix.task == 'browser' && 'ubuntu-22.04' || 'ubuntu-24.04' }}
+        timeout-minutes: 120
+        strategy:
+            fail-fast: false
+            max-parallel: 3
+            matrix:
+                task: ${{ fromJSON(needs.plan.outputs.tasks) }}
+        steps:
+            - name: Read the reviewed workflow helpers
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+              with:
+                  ref: ${{ github.sha }}
+                  path: control
+                  sparse-checkout: .github/qualification
+                  persist-credentials: false
+            - name: Check out the independent, immutable application input
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+              with:
+                  ref: 769b0193bc36a5f51fe8a4023eadea10e8d12c89
+                  path: candidate
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Measure and verify
+              working-directory: candidate
+              env:
+                  TASK: ${{ matrix.task }}
+                  GC_FREE_SPACE_DIVISOR: "40"
+              run: bash ../control/.github/qualification/hosted.sh
