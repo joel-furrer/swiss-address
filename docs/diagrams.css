@@ -1,0 +1,76 @@
+.diagram-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: .7rem;
+    margin: 1em 0 1.35em;
+    container-type: inline-size;
+}
+
+.md-typeset figure.diagram {
+    --diagram-paper: var(--md-default-bg-color);
+    --diagram-ink: var(--md-typeset-color);
+    --diagram-line: color-mix(in srgb, var(--diagram-ink) 72%, var(--diagram-paper));
+    --diagram-tint: color-mix(in srgb, var(--md-typeset-a-color) 9%, var(--diagram-paper));
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    gap: .85rem;
+    margin: 0;
+    min-width: 0;
+    padding: .8rem;
+    border: 1px solid var(--md-default-fg-color--lightest);
+    border-radius: .35rem;
+    background: var(--diagram-paper);
+}
+
+.md-typeset .diagram figcaption {
+    margin: 0;
+    max-width: none;
+    text-align: start;
+    font-size: .78rem;
+    font-style: normal;
+    line-height: 1.5;
+}
+.diagram figcaption strong { display: block; margin-bottom: .25rem; font-size: .88rem; }
+.diagram svg { display: block; width: 100%; height: auto; margin: auto; align-self: center; }
+@container (min-width: 30rem) {
+    .md-typeset .diagram:only-child {
+        display: grid;
+        grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 1.2rem;
+    }
+}
+
+/* Mermaid embeds ID-scoped paint rules in each SVG. Override paint only;
+   retain its edge dashes, marker geometry, layout and accessible titles. */
+.diagram svg .node :is(rect, polygon, circle, ellipse, path) {
+    fill: var(--diagram-tint) !important;
+    stroke: var(--diagram-line) !important;
+    stroke-width: 1.35px !important;
+}
+.diagram svg .node rect { rx: 4px; }
+.diagram svg :is(.flowchart-link, .relationshipLine) { stroke: var(--diagram-line) !important; stroke-width: 1.5px !important; }
+.diagram svg marker path { fill: var(--diagram-line) !important; stroke: var(--diagram-line) !important; }
+.diagram svg marker.er :is(path, circle) { fill: var(--diagram-paper) !important; stroke: var(--diagram-line) !important; }
+.diagram svg :is(text, tspan, .nodeLabel, .edgeLabel, .label) {
+    color: var(--diagram-ink) !important;
+    fill: var(--diagram-ink) !important;
+    font-family: system-ui, sans-serif !important;
+}
+.diagram svg :is(.labelBkg, foreignObject .edgeLabel) { background: var(--diagram-paper) !important; }
+.diagram svg .edgeLabel rect { fill: var(--diagram-paper) !important; opacity: 1 !important; }
+
+.md-typeset :is(td, th) code { overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 36rem) {
+    .md-typeset table:not([class]) :is(th, td) { min-width: 0; padding: .45rem; overflow-wrap: anywhere; }
+    .md-typeset :not(pre) > code { overflow-wrap: anywhere; }
+}
+
+/* The version selector is supplied by Pages outside the offline manual. */
+body[data-md-color-scheme] .version-nav {
+    background: var(--md-default-bg-color);
+    color: var(--md-typeset-color);
+    border-color: var(--md-default-fg-color--lightest);
+}
+body[data-md-color-scheme] .version-nav a { color: var(--md-typeset-a-color); }

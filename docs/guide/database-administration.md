@@ -45,13 +45,20 @@ For an initialized local development instance, this database-only configuration 
 
 ```mermaid
 flowchart TD
-    Inventory[Record manifest, selection and grants] --> Backup[Verify physical backup]
-    Backup --> Restore[Restore into unused rehearsal storage]
-    Restore --> Check[Check ordered ledger against packaged SQL]
-    Check --> Owner[CHADDRM applies missing migrations]
-    Owner --> Seal[Compare all ten pairs and schema seal]
-    Seal --> Read[Verify selection, grants and reader queries]
-    Read --> Cutover[Schedule the reviewed site cutover]
+    accTitle: Rehearse on a copy
+    accDescr: Capture the manifest, active edition and grants before taking a verified backup. Restore into unused rehearsal storage.
+    Record[Record current state] --> Backup[Verify physical backup]
+    Backup --> Restore[Restore to empty target]
+    Restore --> Check[Check ordered ledger]
+```
+
+```mermaid
+flowchart TD
+    accTitle: Admit the upgrade
+    accDescr: CHADDRM applies missing migrations. Compare all ten ledger pairs and the schema seal, then check grants, selection and reader queries before scheduling cutover.
+    Owner[Apply missing migrations] --> Seal[Verify ledger and seal]
+    Seal --> Read[Test reader and privileges]
+    Read --> Cutover[Schedule site cutover]
 ```
 
 The migrator appends missing versions and checks earlier checksums. Upgrade participants must agree on schema and helper versions. Migration 010 admits verified 009 and 010 editions for guarded management. Existing historical rows retain their original evidence. [Compatibility and cutover queries](database-administration.md#check-the-010-cutover)

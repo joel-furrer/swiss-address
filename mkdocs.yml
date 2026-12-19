@@ -17,6 +17,10 @@ theme:
         - navigation.sections
         - search.highlight
     palette:
+        - media: "(prefers-color-scheme)"
+          toggle:
+              icon: material/brightness-auto
+              name: Use light theme
         - media: "(prefers-color-scheme: light)"
           scheme: default
           primary: white
@@ -30,7 +34,7 @@ theme:
           accent: deep orange
           toggle:
               icon: material/weather-sunny
-              name: Switch to light theme
+              name: Use system theme
 plugins:
     - search
 markdown_extensions:
@@ -48,6 +52,8 @@ validation:
     links:
         not_found: warn
         anchors: warn
+extra_css:
+    - assets/diagrams/diagrams.css
 extra_javascript:
     - assets/diagrams/mermaid.min.js
     - assets/diagrams/init.js

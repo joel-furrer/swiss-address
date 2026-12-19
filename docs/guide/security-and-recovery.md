@@ -4,13 +4,18 @@
 
 ```mermaid
 flowchart TD
-    API[API reader] -->|SELECT| Read[Published views]
-    Writer[CHADDRW] -->|native IMPORT| Raw[Attempt rows]
-    Writer -->|fixed launcher| Verify[CHADDRV]
-    Verify -->|compare and submit evidence| Publish[Verified publication routine]
-    Owner[CHADDRM] -->|migrations and guarded activation| Schema[Project schema]
-    DBA[Instance owner] -->|authorization and backup| Database[Dedicated database]
+    accTitle: Writer to independent verifier
+    accDescr: CHADDRW stages rows. Its fixed launcher passes verification inputs to CHADDRV. Only the verifier can request first publication.
+    Writer[CHADDRW] -->|IMPORT| Rows[(Rows)]
+    Writer -->|launcher| Verify[CHADDRV]
+    Verify -->|compare fields| Publish[Publish]
 ```
+
+| Identity | Separate authority |
+| --- | --- |
+| Reader | Select published views. |
+| CHADDRM | Apply migrations and perform guarded edition activation. |
+| Db2 instance owner | Administer authorizations and physical backups. |
 
 Readers have no writer credential. The writer passes bytes to the verifier through a fixed launcher. Statistics run under the table owner. Keep these accounts, sudo rules and configuration files under separate administrative control. A successful query establishes access for that operation; the DBA must also inspect effective group and PUBLIC grants. [Grants](../../db/authorize.sh) · [Verifier installation](../../db/README.md#verifier-installation)
 
@@ -18,19 +23,19 @@ Readers have no writer credential. The writer passes bytes to the verifier throu
 
 The reader runs as the stable swiss-address system account. It needs the immutable Rust and IBM libraries, service-private DSN, a readable trust anchor for TLS, systemd's credential snapshot and bounded writable space. Remote readers require no Docker socket, CLP, writer identity or instance credentials. In managed mode the unit disables unixODBC tracing. Review externally supplied INI files for trace settings. Keep private IBM diagnostic files and journals on the host under the site's retention and access policy. Use SQLSTATE, invocation ID, target alias and time for support. Avoid exporting connection strings, packet traces, core images, address queries or raw driver diagnostics.
 
-| Reader control | Previous setting → candidate setting | Purpose, verification and remaining qualification |
-| --- | --- | --- |
-| DynamicUser, service identity | Stable account retained | Existing IBM profiles and operator-managed paths have assigned owners. Test real profile access before changing identities. |
-| NoNewPrivileges, CapabilityBoundingSet, AmbientCapabilities | NoNewPrivileges and empty capability bounding set retained. No ambient capabilities requested. | Reader needs ordinary sockets and files. The public VM inspects the live process's privilege flag and effective capabilities. |
-| ProtectSystem, ProtectHome, PrivateTmp, UMask | strict, hidden homes, private tmp and 0077 retained | Store and host configuration stay read-only. Avoid sharing the reader's temporary files. Validate driver discovery with the effective mount namespace. |
-| RuntimeDirectory, StateDirectory, ReadWritePaths | Same dedicated directories, explicitly 0700. Greenfield retains its two declared IBM write exceptions. | Reader owns its working state. Other service identities must not traverse it. VM checks both modes and a writer's access. Greenfield makes cfgcache and db2dump private to the reader. Measure actual writes during login, TLS, failure and reconnect. |
-| PrivateDevices, ProtectClock, ProtectKernelLogs | Enabled | Reader needs standard pseudo-devices. Hide physical devices and restrict clock changes and kernel-log access. Public VM exercises an unconfigured reader. Verify entropy, TLS, PAM and IBM plugins using the actual media. |
-| ProtectKernelTunables, ProtectKernelModules, ProtectControlGroups | Enabled and retained | No reader operation administers kernel parameters, modules or cgroups. Exercise the signed runtime and authentication stack under these settings. |
-| RestrictRealtime, RestrictSUIDSGID, LockPersonality | Enabled | Reader requires no real-time scheduler changes, new set-ID files or alternate execution personality. Confirm with private clean-environment queries. |
-| RestrictAddressFamilies | AF_UNIX, AF_INET and AF_INET6 retained | Local resolver, unixODBC and TCP/TLS connectivity. Verify DNS and both permitted network families at the site. |
-| InaccessiblePaths | Hide engine sockets and instance bootstrap/state directories when present | Prevent accidental access on a combined host. Unix permissions and separate identities still apply. |
-| LimitCORE | Zero for the service and the generic Linux unit | Limits ordinary core files. Check the host's piped core handler separately. IBM can write its own diagnostic dumps. Keep those directories private. |
-| ProtectHostname, SystemCallArchitectures, SystemCallFilter, MemoryDenyWriteExecute | Deferred | UTS namespaces, architecture transitions, syscall whitelisting and executable mappings need tests with IBM's actual authentication and crypto plugins. No profile for these controls has passed IBM qualification. |
+| Reader control and setting | Purpose and verification |
+| --- | --- |
+| `DynamicUser`. Stable account retained. | Existing IBM profiles and operator-managed paths have assigned owners. Test real profile access before changing identities. |
+| `NoNewPrivileges`, `CapabilityBoundingSet`, `AmbientCapabilities`. NoNewPrivileges and empty capability bounding set retained. No ambient capabilities requested. | Reader needs ordinary sockets and files. The public VM inspects the live process's privilege flag and effective capabilities. |
+| `ProtectSystem`, `ProtectHome`, `PrivateTmp`, `UMask`. strict, hidden homes, private tmp and 0077 retained. | Store and host configuration stay read-only. Avoid sharing the reader's temporary files. Validate driver discovery with the effective mount namespace. |
+| `RuntimeDirectory`, `StateDirectory`, `ReadWritePaths`. Same dedicated directories, explicitly 0700. Greenfield retains its two declared IBM write exceptions. | Reader owns its working state. Other service identities must not traverse it. VM checks both modes and a writer's access. Greenfield makes cfgcache and db2dump private to the reader. Measure actual writes during login, TLS, failure and reconnect. |
+| `PrivateDevices`, `ProtectClock`, `ProtectKernelLogs`. Enabled. | Reader needs standard pseudo-devices. Hide physical devices and restrict clock changes and kernel-log access. Public VM exercises an unconfigured reader. Verify entropy, TLS, PAM and IBM plugins using the actual media. |
+| `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectControlGroups`. Enabled and retained. | No reader operation administers kernel parameters, modules or cgroups. Exercise the signed runtime and authentication stack under these settings. |
+| `RestrictRealtime`, `RestrictSUIDSGID`, `LockPersonality`. Enabled. | Reader requires no real-time scheduler changes, new set-ID files or alternate execution personality. Confirm with private clean-environment queries. |
+| `RestrictAddressFamilies`. AF_UNIX, AF_INET and AF_INET6 retained. | Local resolver, unixODBC and TCP/TLS connectivity. Verify DNS and both permitted network families at the site. |
+| `InaccessiblePaths`. Hide engine sockets and instance bootstrap/state directories when present. | Prevent accidental access on a combined host. Unix permissions and separate identities still apply. |
+| `LimitCORE`. Zero for the service and the generic Linux unit. | Limits ordinary core files. Check the host's piped core handler separately. IBM can write its own diagnostic dumps. Keep those directories private. |
+| `ProtectHostname`, `SystemCallArchitectures`, `SystemCallFilter`, `MemoryDenyWriteExecute`. Deferred. | UTS namespaces, architecture transitions, syscall whitelisting and executable mappings need tests with IBM's actual authentication and crypto plugins. No profile for these controls has passed IBM qualification. |
 
 The generic Linux unit retains its existing deployment identity, local instance access and shutdown contract. It sets LimitCORE=0 and RestrictRealtime=yes. A 130-second stop deadline accommodates the maximum 120-second request plus bounded teardown. Its operator controls service-local IBM configuration and profile permissions. The candidate NixOS profiles use native systemd facilities. An effective service inspection and an authenticated run on each supported platform remain necessary. [systemd execution controls](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html)
 
