@@ -96,7 +96,9 @@ swiss_local chaddrw import CHADDRT --archive "$zip" --expected-sha256 "$digest" 
 swiss_local chaddrm dataset list CHADDRT
 ```
 
-Match the active digest, date, counts and generation. Native IMPORT stages nine families. A separate verifier compares the original fields with Db2 before first publication. A failed command or lost reply requires a fresh catalogue and lease check before another import. [Reconciliation and recovery](database-administration.md#import-and-publish)
+Match the active digest, date, counts and generation. Native IMPORT stages nine families. A separate verifier compares the original fields with Db2 before first publication. Successful IMPORT removes the DEL files. For a later independent audit, stage the unchanged ZIP into a new protected directory and compare its manifest with the original run. [Post-publication field checks](../../ingest/README.md)
+
+A failed command or lost reply requires a fresh catalogue and lease check before another import. [Reconciliation and recovery](database-administration.md#import-and-publish)
 
 ## Validate the first address
 

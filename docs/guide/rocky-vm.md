@@ -237,6 +237,25 @@ db2 "RESTORE DATABASE CHADDRT FROM $directory TAKEN AT $stamp INTO CHADDRT"
 
 Never replace an existing target. Require normal database state, matching ledger, edition, generation, field checks, grants and authenticated positive and negative address queries. Discard stale administration plans after restore. Divergent histories can share a digest and generation.
 
+### Restore to separate storage on a shared instance
+
+For a same-version recovery rehearsal, the DBA can reserve a new alias and unused automatic-storage and log paths on the existing instance. Check the system and local database directories for collisions. Verify the image and mount first. Work in a new private directory as the instance owner and keep the source online after backup.
+
+The following example assumes the verified single-part image came from CHADDRT. The DBA has reserved CHADRDR and the new directory below. Use the actual paths approved for the site.
+
+```bash
+umask 077
+target=/data/dbstorage/swiss-address/restore-rehearsal
+test ! -e "$target" && test ! -L "$target" || exit 1
+mkdir -m 0700 "$target" "$target/logs"
+db2 "RESTORE DATABASE CHADDRT FROM '$directory' TAKEN AT $stamp ON '$target' DBPATH ON '$target' INTO CHADRDR NEWLOGPATH '$target/logs' REDIRECT GENERATE SCRIPT restore.clp"
+awk '!/^[[:space:]]*(--|$)/' restore.clp
+```
+
+Review every active statement. Confirm the source image, distinct target alias, new data and log paths, and final CONTINUE. For manual tablespaces also require an approved container map. Execute the reviewed script with `db2 -stf restore.clp`. The redirected phase can emit SQL1277W. Inspect the final CONTINUE result and confirm the restored database accepts connections before any queries. Grant only the required traversal on new storage. Compare the ordered ledger, publication history, attestations, effective reader grants and counts for every edition, then perform [an independent field check](../../ingest/README.md). A new alias on shared storage cannot establish off-host recoverability or an engine version transition.
+
+### Update or return to a retained edition
+
 To roll back **data** inspect `swiss_local chaddrm dataset list CHADDRT` again, select a retained eligible edition and use `swiss_local chaddrm dataset activate CHADDRT "$retained_sha" --expect-active "$active_sha" --expect-generation "$generation"` with freshly reviewed values. Verify the new generation. A **software** rollback needs compatible readers, helpers and schema. For an incompatible downgrade recover the pre-upgrade database separately. Never down-migrate by editing the ledger. For a later release pin the new revision, verify its bundle and compatibility notes, rehearse on a restored copy, then repeat the coordinated upgrade above.
 
 ## Read the generated manual locally

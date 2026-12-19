@@ -66,3 +66,17 @@ swiss-address edition
 ```
 
 Expect two loopback listeners and the intended database. [Validate a known entrance](first-address.md#validate-the-first-address). For a planned restart use `sudo systemctl restart swiss-address-tunnel swiss-address` and repeat the checks. Inspect `journalctl -u swiss-address-tunnel -b` for the tunnel lifecycle. If a host key changes, verify the new fingerprint with the operator before replacing the binding and restarting the tunnel. Coordinate credential rotation and restart only the unit consuming the changed file.
+
+## Verify reconnection
+
+During a reader maintenance window, record the restart counter and disconnect the dedicated tunnel process. systemd should reconnect after the configured ten-second delay. Inspect the unit and repeat readiness before validating a known address.
+
+```bash
+systemctl show swiss-address-tunnel -p NRestarts
+sudo systemctl kill --kill-whom=main --signal=TERM swiss-address-tunnel
+sleep 12
+systemctl show swiss-address-tunnel -p NRestarts -p ActiveState
+curl --fail --retry 6 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:8786/api/v1/ready
+```
+
+Expect a higher restart count, an active tunnel and the original database name. Confirm a TCP connection under the dedicated Db2 reader authorization on Rocky. The SSH host authenticates the remote endpoint. Direct Db2 TLS requires a separate approved TLS listener, CA and server-side session check.
