@@ -10,6 +10,7 @@ import sys
 import tempfile
 import tomllib
 from html.parser import HTMLParser
+from importlib.metadata import distribution
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
@@ -106,6 +107,16 @@ def build(root, options, site, work):
     diagram_assets.mkdir(parents=True)
     shutil.copyfile(os.environ["mermaidBundle"], diagram_assets / "mermaid.min.js")
     shutil.copyfile(root / "docs/diagrams.js", diagram_assets / "init.js")
+    theme = distribution("mkdocs-material")
+    notices = pages / "assets" / "notices"
+    notices.mkdir()
+    for asset in theme.files:
+        if asset.parts[-2:] == ("licenses", "LICENSE") and asset.parts[0].endswith(".dist-info"):
+            shutil.copyfile(theme.locate_file(asset), notices / "mkdocs-material.txt")
+            break
+    else:
+        raise ValueError("Missing Material for MkDocs license")
+    shutil.copyfile(theme.locate_file("material/templates/.icons/material/LICENSE"), notices / "material-icons.txt")
     for asset in assets:
         dst = pages / asset
         dst.parent.mkdir(parents=True, exist_ok=True)

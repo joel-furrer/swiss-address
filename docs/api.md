@@ -53,6 +53,12 @@ An unpinned request resolves the active edition. The server reads the edition an
 
 API handler errors include an `error` string. Route and method errors are handled by the HTTP framework. The service defaults to 32 accepted connections and a 30-second HTTP deadline. A timed-out connection can close before a JSON response is sent. [Service limits](product.md#server-configuration)
 
+### Search during publication
+
+The reader resolves the edition and its rows in a single transaction. A search can return HTTP 503 while a new edition is being published. Treat it as a temporary service failure. Check readiness, then retry the read with the same edition pin if it is still available. A 404 on that pin in active-only mode means the client should obtain the current edition and restart its selection. An empty result is meaningful only after a successful response.
+
+During one licensed delivery cutover, 252 of 254 sampled postcode searches succeeded. The two 503 responses arrived after 12.0 and 13.1 seconds with a 12-second statement timeout. A site that needs continuous search availability should measure its own cutover window. [Qualification and availability decision](reviews/rc1-results.md#release-and-site-decisions)
+
 ## Integration examples
 
 The [Python example](../examples/validate.py) validates a supplied address and distinguishes ambiguity from transport failure. The [JavaScript module](../examples/cascade.mjs) accepts an asynchronous choice function for each step of a guided lookup. The [Rust client example](../crates/client/examples/validate.rs) decodes typed responses and handles all three outcomes. [Run the Rust example](product.md#native-rust-integration)

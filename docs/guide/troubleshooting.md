@@ -26,9 +26,9 @@ Start in Bash on the affected host. Run systemd, Docker and private-storage chec
 | Remote client cannot connect | Compare `ss -lnt`, destination, private interface, source ACL and NAT configuration | Test loopback first. Correct only the chosen access mode. Verify Db2 stays on loopback. |
 | HTTPS or certificate verification fails | Check DNS, certificate SAN, dates, full chain and key file permissions | Install the correct chain and trusted CA, reload Nginx and retest by hostname. For the CLI with a private CA use verified SSH forwarding. |
 
-## Candidate release hold
+## Recovery by symptom
 
-On `cf583f3` a verified 009 edition could be published and replayed. After switching back to a historical 008 edition, selecting the verified edition returned SQLSTATE 75022. The 008 management procedure limits targets to import versions through 8. The same predicate affects retirement. Stop administration and keep the current selection, catalogue, lease, protected receipts and backup. Reimporting an existing digest does not reactivate it. Do not edit the ledger, import version or selection by hand. Require a reviewed forward migration before relying on rollback to verified editions.
+**A verified edition cannot be reactivated on schema 009.** SQLSTATE 75022 can occur on the historical 009 build after selecting a different edition. Preserve the selection, receipt and verification record. Back up the database and follow the [010 cutover](database-administration.md#check-the-010-cutover). Migration 010 corrects eligibility for guarded activation. Replaying an existing digest preserves the selection.
 
 If publication is uncertain, read the current selection and generation, the attempt state and verification record on a new connection. Confirm all participating writers, native utilities and verifiers have stopped. Follow [import recovery](database-administration.md#import-and-publish). A successful service exit alone cannot prove which edition is active.
 
