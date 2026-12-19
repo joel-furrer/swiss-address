@@ -19,8 +19,8 @@ in
     listen.address = "127.0.0.1";
     openFirewall = false;
     database = {
-      name = "SARC1Q";
-      user = "SARCREAD";
+      name = "CHADDRT";
+      user = "CHADDRR";
       host = "127.0.0.1";
       port = localPort;
       # Longer than a Db2 catalogue alias, so a local catalogue entry cannot win.
