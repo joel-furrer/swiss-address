@@ -2,7 +2,7 @@
 
 Use this [prerelease](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) for an approved rehearsal. The program reports `swiss-address 0.3.0`. Identify RC1 by commit `769b0193bc36a5f51fe8a4023eadea10e8d12c89` and schema **010**. HTTP stays at v1. Read the [acceptance record](../reviews/rc1-results.md) before entrusting it with data. The older 0.2.1 examples use 006.
 
-**Recommended for a NixOS laptop with VirtualBox** — run the API and administration tools inside Rocky beside the existing Db2 installation. This uses local OS authentication and the server's own IBM client libraries. Only SSH crosses the VM boundary. The laptop needs a browser and SSH. A NixOS CLI is optional. Choose the [remote reader](#run-the-api-on-nixos-instead) if the DBA already provides Db2 TLS and you have a separately entitled client on NixOS.
+**For a Rocky-local reader**, run the API and administration tools inside Rocky beside the existing Db2 installation. This uses local OS authentication and the server's own IBM client libraries. Only SSH crosses the VM boundary. The laptop needs a browser and SSH. A NixOS CLI is optional. Choose the [remote reader](#run-the-api-on-nixos-instead) if the DBA already provides Db2 TLS and you have a separately entitled client on NixOS.
 
 ## Check the environment first
 
@@ -148,7 +148,8 @@ set -euo pipefail
 read -r -p 'Absolute path to the authorized original ZIP: ' source_zip
 read -r -p 'Approved SHA-256: ' digest
 [[ $digest =~ ^[a-f0-9]{64}$ ]] || exit 1
-zip="/var/lib/swiss-address/inbox/$digest.zip"
+[[ $source_zip == /* && -f $source_zip && ! -L $source_zip && $source_zip == *.zip ]] || exit 1
+zip="/var/lib/swiss-address/inbox/${source_zip##*/}"
 sudo test ! -e "$zip"
 sudo test ! -L "$zip"
 sudo install -o root -g chaddrw -m 0440 -- "$source_zip" "$zip"
@@ -192,7 +193,7 @@ Use `nix profile install "$ref"` for a persistent CLI. Liveness only checks the 
 
 Keep migration, import and verification on Rocky. Skip the Rocky API and SSH tunnel. This route needs a private route to the VM, an approved Db2 TLS listener, a trusted CA and matching DNS name. The DBA must provision an authenticated CHADDRR login. No writer, verifier or DBA secret goes on the laptop. Arrange an authorized [full unmodified client and instance](db2-client.md#full-unmodified-installation) first. The tested setup uses the external 12.1.5 client at `/opt/ibm/db2/V12.1` and a dedicated db2cli instance. Do not put the archive, installed tree or passwords in a flake or Nix store.
 
-Copy the complete [rocky-reader.nix](../../examples/nixos/rocky-reader.nix) beside the laptop flake, adjust the host and TLS port, and add the following to the existing flake, merging existing modules and special arguments. Replace `laptop` with the existing configuration name. Preserve all hardware, boot, disk and other host modules.
+Copy [rocky-reader.nix](../../examples/nixos/rocky-reader.nix) and its [IBM client runtime module](../../examples/nixos/ibm-client-runtime.nix) beside the laptop flake, adjust the host and TLS port, and add the following to the existing flake, merging existing modules and special arguments. Replace `laptop` with the existing configuration name. Preserve all hardware, boot, disk and other host modules.
 
 ```nix
 {

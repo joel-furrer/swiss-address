@@ -1,6 +1,6 @@
 # SwissAddress
 
-**[Install 0.3.0-rc.1 on Rocky and NixOS](docs/guide/rocky-vm.md)** · [Downloads](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) · [Qualification and open gates](docs/reviews/rc1-results.md)
+**[Install 0.3.0-rc.1 and validate your first address](docs/guide/first-address.md)** · [Downloads](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) · [Qualification and open gates](docs/reviews/rc1-results.md)
 
 This manual branch covers the schema 010 prerelease. The Pages site and the 0.2.1 commands below refer to the stable version.
 

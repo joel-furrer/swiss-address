@@ -2,7 +2,7 @@
 
 ## Product components
 
-External applications and the optional static demonstration client share the versioned HTTP API. The CLI queries that API over HTTP. Only the service, importer and migration tools connect to Db2. The reader has access to published edition views. The writer stages and validates complete archives, then switches the selected edition under a database lock. The migration owner manages the schema, retained editions and rollback. The Nix package installs the components together and each runs independently. API-only NixOS installations can omit the demonstration assets entirely. [Product configuration](product.md) · [HTTP contract](openapi.json)
+External applications and the optional static demonstration client share the versioned HTTP API. The CLI queries that API over HTTP. Only the service, importer and migration tools connect to Db2. The reader has access to published edition views. The writer stages complete archives. The independent verifier compares each field and requests first publication in the same Db2 transaction. The migration owner manages the schema, retained editions and rollback. The Nix package installs the components together and each runs independently. API-only NixOS installations can omit the demonstration assets entirely. [Product configuration](product.md) · [HTTP contract](openapi.json)
 
 ## Reference deployment
 
@@ -32,16 +32,17 @@ flowchart LR
     Coordinator --> Stats[Fixed RUNSTATS helper]
     Utility --> Tables[(Attempt-scoped tables)]
     Stats --> Tables
-    Control --> Routines[Db2 begin / register / publish / fail]
-    Routines --> Tables
-    Routines --> Pointer[(Publication slot)]
+    Control --> Lease[Attempt and bulk lease]
+    Coordinator -->|bounded archive and receipt| Verifier[Independent verifier]
+    Verifier -->|compare nine ordered streams| Tables
+    Verifier -->|verified publication| Pointer[(Publication slot)]
     Tables --> Views[Historical and current views]
     Pointer --> Views
     Browser -->|HTTP GET| HTTP[Rust directory service]
-    HTTP -->|ODBC bound parameters| Views
+    HTTP -->|bound parameters| Views
 ```
 
-The CLI runs commands under separate OS identities according to their database privileges. The HTTP reader has SELECT access to published views. The writer can stage and invoke publication procedures. Table ownership and schema migration belong to a third user. The reference Rocky sudo policy permits two fixed database targets. Independent installations scope the statistics launcher to their own database. Source identifiers and values travel through bound parameters in the service. SQL identifiers in maintenance commands come from project-defined lists. See [permissions and migrations](../db/README.md) and [import orchestration](../ingest/README.md).
+The HTTP reader selects published views. The writer holds a bulk lease during loading. A fixed launcher passes bounded bytes to CHADDRV, which reads the independent projections and requests verified publication. The schema owner manages retained editions. An archive digest identifies bytes; the operator establishes publisher provenance and entitlement. [Database identities](../db/README.md) · [Import orchestration](../ingest/README.md)
 
 ## Rust packages and ownership
 
@@ -50,10 +51,13 @@ flowchart TD
     CLI[swiss-address] --> Source[Archive, records and domain types]
     CLI --> Import[swiss-address-import]
     CLI --> Client[swiss-address-client]
-    CLI --> API[HTTP server]
+    CLI --> DB
+    CLI --> API[swiss-address-service]
     Import --> Source
     Import --> DB[swiss-address-db2]
     API --> DB
+    API --> Config[swiss-address-config]
+    DB --> Config
     API --> Protocol[swiss-address-protocol]
     Client --> Protocol
     DB --> Protocol
@@ -74,6 +78,9 @@ Eight production packages share the root Cargo workspace and lockfile. The sourc
 erDiagram
     ATTEMPT o|--o{ ATTEMPT : predecessor
     ATTEMPT o|--o| PUBLICATION : current
+    ATTEMPT ||--o| VERIFICATION : attestation
+    ATTEMPT ||--o| BULK_LEASE : loading
+    ATTEMPT ||--o{ EDITION_CHANGE : selected_history
     ATTEMPT ||--o| INPUT_SOURCE : provenance
     ATTEMPT ||--o{ AUDIT : observations
     ATTEMPT ||--o| R00 : header
@@ -104,6 +111,7 @@ sequenceDiagram
     participant I as Import coordinator
     participant S as Rust stage
     participant D as Db2
+    participant V as Independent verifier
     Op->>I: Supply original ZIP and target
     I->>S: Inspect archive and stream validated rows
     S-->>I: DEL files, counts and digest manifest
@@ -117,8 +125,11 @@ sequenceDiagram
             D-->>I: Utility counts and diagnostics
         end
         I->>D: Refresh nine tables' statistics
-        I->>D: PUBLISH after validation and predecessor check
-        D-->>I: Committed attempt state
+        I->>V: Original archive bytes, manifest and receipt
+        V->>V: Parse source and compute ordered field digests
+        V->>D: Lock and compare attempt projections
+        V->>D: Record evidence and publish in one transaction
+        I->>D: Confirm committed attempt state
     end
 ```
 
@@ -127,13 +138,13 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> STAGING : begin a fresh attempt
-    STAGING --> PUBLISHED : validate and commit pointer
+    STAGING --> PUBLISHED : verification and publication commit
     STAGING --> FAILED : reject or recover interrupted import
-    PUBLISHED --> PUBLISHED : replay same archive
+    PUBLISHED --> PUBLISHED : replay keeps generation
     FAILED --> [*] : retain diagnostic
 ```
 
-States describe an individual attempt. A retry after failure gets a fresh attempt. A later successful edition replaces the pointer in one transaction and leaves its predecessor available by digest. Staging commits can survive a crash before publication. The recovery command takes the run lock, checks the receipt and asks Db2 for the committed state before acting. A run interrupted before its receipt requires operator reconciliation. [Publication procedures](../db/migrations/002_publication.sql) · [Recovery command](../ingest/README.md)
+States describe an individual attempt. A retry after failure gets a fresh attempt. A later successful edition replaces the pointer in one transaction and leaves its predecessor available by digest. Staging commits can survive a crash before publication. The recovery command takes the run lock, checks the receipt and asks Db2 for the committed state before acting. A run interrupted before its receipt requires operator reconciliation. [Verified publication contract](../db/migrations/009_verified_publication.sql) · [Recovery command](../ingest/README.md)
 
 ## Guided address selection
 
@@ -189,3 +200,40 @@ flowchart LR
 ```
 
 The CI guest runs repository checks without workstation secrets, Rocky access or the source delivery. Live database and browser acceptance run through separate authenticated operator access. The installer verifies a release manifest before switching the service symlink. The database persists independently of that link. [Release installer](../deploy/install.sh) · [Guest isolation](../infra/runner/README.md)
+
+## NixOS reader with remote Db2
+
+```mermaid
+flowchart TD
+    Client[CLI or browser] -->|loopback HTTP| Unit[NixOS API service]
+    Secret[systemd reader credential] --> Unit
+    Unit --> Child[Reader worker]
+    Child --> ODBC[unixODBC and external IBM client]
+    ODBC -->|private TLS connection| Server[Rocky Db2 listener]
+    Server --> Views[Published views]
+    Flake[Host flake and module options] --> Unit
+```
+
+The host flake generates the unit, TOML and managed ODBC definitions. systemd loads the reader credential from a protected file. The full IBM installation and its instance remain outside the Nix store. The DBA owns the listener and issuing CA. Check negotiated transport on the server as well as readiness on the client. [Client integration](guide/db2-client.md#configure-the-reader)
+
+## Worker lifetime and read consistency
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant H as HTTP process
+    participant W as Worker process
+    participant D as Db2
+    C->>H: Request with optional edition digest
+    H->>W: Bounded request over local socket
+    W->>D: Begin transaction and check schema and identity
+    W->>D: Resolve edition and query its rows
+    D-->>W: Rows for that edition
+    W->>D: Commit
+    W-->>H: Complete response
+    H-->>C: JSON
+```
+
+One worker owns one private session. A bounded pool isolates blocking ODBC work from the HTTP loop. The read transaction holds the schema check and edition lookup together. On a deadline the parent terminates and reaps the child before reusing its slot. Driver and OS behavior still govern how quickly a child can exit. A new request can open a fresh session. A lost acknowledgement on a write requires reconciliation against committed state. [Worker deadlines](guide/db2-client.md#boot-outages-and-credential-rotation)
+
+See the [migration flow](guide/database-administration.md#schema-upgrade), [backup and restore flow](guide/operations.md#backup-and-restore), [reproducibility diagram](guide/development.md#reproducibility-and-qualification) and [credential boundaries](guide/security-and-recovery.md#credential-and-privilege-boundaries).

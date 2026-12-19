@@ -1,4 +1,5 @@
 """Build a curated operator manual from the repository and installed interfaces."""
+import html
 import json
 import os
 import posixpath
@@ -101,6 +102,10 @@ def build(root, options, site, work):
             f'Documentation revision <a href="{config["repo_url"]}/tree/{revision}">{revision[:12]}</a>'
             f' · SwissAddress {version}'
         )
+    diagram_assets = pages / "assets" / "diagrams"
+    diagram_assets.mkdir(parents=True)
+    shutil.copyfile(os.environ["mermaidBundle"], diagram_assets / "mermaid.min.js")
+    shutil.copyfile(root / "docs/diagrams.js", diagram_assets / "init.js")
     for asset in assets:
         dst = pages / asset
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -133,6 +138,11 @@ def build(root, options, site, work):
                 target = f'{config["repo_url"]}/{kind}/{source_ref}/{path}'
             return "](" + target + ("#" + url.fragment if url.fragment else "") + ")"
         content = re.sub(r"\]\(([^\s)]+)\)", link, (root / source).read_text())
+        content = re.sub(
+            r"^```mermaid\n(.*?)^```$",
+            lambda diagram: '<pre class="swiss-diagram">' + html.escape(diagram[1]) + '</pre>',
+            content, flags=re.M | re.S,
+        )
         dst.write_text(content)
     (work / "mkdocs.yml").write_text(yaml.safe_dump(config, sort_keys=False))
     subprocess.run(["mkdocs", "build", "--strict", "--site-dir", str(site)], cwd=work, check=True)

@@ -1,5 +1,7 @@
 # SwissAddress documentation
 
+For the schema 010 release candidate, start with the [operator manual](guide/index.md), [first installation](guide/first-address.md) or [architecture and data lifecycle](architecture.md). The historical release links below identify their own versions.
+
 [Public operator manual](https://joel-furrer.github.io/swiss-address/) · [Independent installation qualification](qualification.md) · [Build and preview the site](guide/development.md#build-and-preview-the-manual)
 
 | Task | Start here |

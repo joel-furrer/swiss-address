@@ -14,6 +14,20 @@ Run these checks in guest Bash. Service inspection is read-only. Use a root shel
 
 The candidate also provides explicit maintenance units, digest-pinned import scheduling and an optional offline backup timer. [Database administration](database-administration.md)
 
+## Backup and restore
+
+```mermaid
+flowchart TD
+    Fence[Pause project readers and writers] --> Backup[Offline Db2 backup]
+    Backup --> Check[db2ckbkp and image checksums]
+    Check --> Protect[Protected off-host copy]
+    Protect --> Restore[Restore into a separate empty target]
+    Restore --> Verify[Compare ledger, grants, selection and fields]
+    Verify --> Test[Authenticated lookup and recovery timing]
+```
+
+A physical backup preserves history, generations and verification records. Reimporting an archive can reconstruct addresses but creates different administrative history. Discard old activation plans after restoration. A site establishes its recovery time and recovery point with its own storage and operators. [Restore checks](operations.md#verify-a-restored-database-through-an-isolated-reader)
+
 ## Restart and maintenance
 
 Record the active digest. In guest root Bash, restart the API with `systemctl restart swiss-address`. To restart Db2, first wait for writers to finish, then restart `docker-postdata`. Readiness can fail during database startup. Repeat the table checks until they pass and compare the digest. An ordinary rebuild or guest reboot uses the same persistent database volume and private credentials. Follow [startup troubleshooting](troubleshooting.md) if readiness fails to recover.

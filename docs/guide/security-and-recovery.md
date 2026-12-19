@@ -1,5 +1,19 @@
 # Service isolation and failure recovery
 
+## Credential and privilege boundaries
+
+```mermaid
+flowchart TD
+    API[API reader] -->|SELECT| Read[Published views]
+    Writer[CHADDRW] -->|native IMPORT| Raw[Attempt rows]
+    Writer -->|fixed launcher| Verify[CHADDRV]
+    Verify -->|compare and submit evidence| Publish[Verified publication routine]
+    Owner[CHADDRM] -->|migrations and guarded activation| Schema[Project schema]
+    DBA[Instance owner] -->|authorization and backup| Database[Dedicated database]
+```
+
+Readers have no writer credential. The writer passes bytes to the verifier through a fixed launcher. Statistics run under the table owner. Keep these accounts, sudo rules and configuration files under separate administrative control. A successful query establishes access for that operation; the DBA must also inspect effective group and PUBLIC grants. [Grants](../../db/authorize.sh) · [Verifier installation](../../db/README.md#verifier-installation)
+
 ## API host
 
 The reader runs as the stable swiss-address system account. It needs the immutable Rust and IBM libraries, service-private DSN, a readable trust anchor for TLS, systemd's credential snapshot and bounded writable space. Remote readers require no Docker socket, CLP, writer identity or instance credentials. In managed mode the unit disables unixODBC tracing. Review externally supplied INI files for trace settings. Keep private IBM diagnostic files and journals on the host under the site's retention and access policy. Use SQLSTATE, invocation ID, target alias and time for support. Avoid exporting connection strings, packet traces, core images, address queries or raw driver diagnostics.

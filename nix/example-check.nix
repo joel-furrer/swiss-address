@@ -51,6 +51,7 @@ let
     in
     host.${namespace}.secrets.swiss-address-db.mode == "0400"
     && host.systemd.services.swiss-address.serviceConfig.LoadCredential == "db-password:${path}";
+  sshReader = evaluate [ ../examples/nixos/rocky-ssh-reader.nix ];
   tls = evaluate [ ../examples/nixos/remote-tls.nix ];
   tlsDir = tls.systemd.services.swiss-address.environment.ODBCSYSINI;
   authorized = {
@@ -112,6 +113,12 @@ assert
   && builtins.elem "network-online.target" customUnit.after;
 assert !(builtins.elem "network-online.target" remote.systemd.services.swiss-address.wants);
 assert builtins.elem "multi-user.target" customUnit.wantedBy;
+assert sshReader.services.swiss-address.database.host == "127.0.0.1";
+assert sshReader.services.swiss-address.database.dsn == "SwissAddressTunnel";
+assert sshReader.networking.firewall.allowedTCPPorts == [ ];
+assert builtins.elem "swiss-address-tunnel.service" sshReader.systemd.services.swiss-address.wants;
+assert lib.hasInfix "-o StrictHostKeyChecking=yes"
+  sshReader.systemd.services.swiss-address-tunnel.serviceConfig.ExecStart;
 assert builtins.elem product.default cli.environment.systemPackages;
 assert product.default == product.swiss-address;
 assert self.apps.${system}.default.program == "${product.default}/bin/swiss-address";

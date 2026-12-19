@@ -1,16 +1,31 @@
 # Architecture and development
 
-One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer stages an original ZIP privately and validates the database attempt before selecting it for readers. The released schema ends at 006. The candidate adds the reader projection in 007, directory integrity and generation tracking in 008 and mandatory independent reconciliation before first publication in 009. On the frozen checkpoint, the rule is “Mutations require schema 009” with nine exact pairs. The forward correction restores management of verified editions. Mutations require schema 010 with that build and its ten exact pairs. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
+One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer loads nine families of rows. The independent verifier compares each field before requesting first publication. Mutations require schema 010 and its exact ordered checksums. Historical reader compatibility is described in the cutover guide. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
+
+## Reproducibility and qualification
+
+```mermaid
+flowchart TD
+    Source[Reviewed commit and lockfiles] --> Nix[Public Nix derivations]
+    Nix --> Desktop[Reference local builds]
+    Nix --> Hosted[Independent hosted builds]
+    Desktop --> Compare[Compare outputs, NAR hashes and closure manifests]
+    Hosted --> Compare
+    Source --> Native[Installed candidate on real Db2]
+    Native --> CompareData[Private import, reconciliation and recovery tests]
+```
+
+Public reproduction checks five build outputs. The offline restricted job and sandboxed browser test have separate inputs and acceptance criteria. Real-driver behavior, licensed data and physical recovery require native evidence. The public installer can reproduce its own tooling while the operator retains the vendor installation privately. [Frozen RC1 evidence](../reviews/rc1-results.md)
 
 ## Data and service boundaries
 
 ```text
-Swiss Post ZIP → writer → private staging → Db2 validation → selected edition
+Swiss Post ZIP → writer → private staging → Db2 IMPORT → independent verifier → selected edition
                                                                    │
 Browser or API client → HTTP service → read-only ODBC session ──────┘
 ```
 
-The HTTP service uses the restricted reader identity. An administrator runs provisioning and migration explicitly. The writer imports and validates deliveries before they become available to readers.
+The HTTP service uses the restricted reader identity. An administrator runs provisioning and migration explicitly. The verifier checks staged data against the original delivery before a new attempt can become available to readers.
 
 ## Reproduce the Greenfield startup check
 
@@ -37,7 +52,7 @@ nix build -L --offline --impure --no-link --max-jobs 1 --expr '
 
 ## Build and preview the manual
 
-From a full clone of the public repository's main branch, use Bash on x86_64 Linux with Nix flakes. No IBM client, database credentials or address dataset is needed.
+From a full clone at the documentation revision you want to preview, use Bash on x86_64 Linux with Nix flakes. No IBM client, database credentials or address dataset is needed.
 
 ```bash
 nix build --no-update-lock-file .#manual

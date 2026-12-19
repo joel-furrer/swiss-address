@@ -21,3 +21,16 @@ Use `nix flake show --no-update-lock-file` in the reviewed candidate checkout. T
 | `devShells.x86_64-linux.default`, `formatter.x86_64-linux`, `checks.x86_64-linux` | Locked development, formatting and CI |
 
 The standalone guest uses NixOS 26.05, amd64 Db2 Community 12.1.5.0 and the driver files from that exact IBM image. The existing-server configuration uses full 64-bit Db2 LUW client software with unixODBC. The x86_64 Rocky 9 package requires separately installed unixODBC and an entitled IBM client for database operations. There is no published RPM. Consult the [platform qualification record](../acceptance.md) for tested combinations and dates.
+
+## Rocky release contents
+
+| Path inside the bundle | Consumer |
+| --- | --- |
+| `bin/swiss-address` | Native Rocky CLI, HTTP service and database administration commands |
+| `db/migrations/`, `db/authorize.sh`, `db/provision.sh` | Immutable SQL and database setup. The provisioner has reference-host guards. |
+| `deploy/` | Unit, ODBC configuration, environment and fixed verifier launcher |
+| `ingest/` | Independent verification and historical qualification tools |
+| `share/dictionary.tsv`, `share/doc/swiss-address/` | Field definitions, project license and dependency notices |
+| `SHA256SUMS` | Manifest of the other 23 packaged files |
+
+For the native Rocky path, install unixODBC and use the separately entitled IBM client for Db2 access. The writer and statistics helper require the matching CLP. The NixOS HTTP client can query a remote API without IBM software. [Verify the bundle](rocky-vm.md#verify-and-install-the-rocky-bundle) · [Service and maintenance unit reference](database-administration.md)

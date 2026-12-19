@@ -41,6 +41,21 @@ For an initialized local development instance, this database-only configuration 
 }
 ```
 
+## Schema upgrade
+
+```mermaid
+flowchart TD
+    Inventory[Record manifest, selection and grants] --> Backup[Verify physical backup]
+    Backup --> Restore[Restore into unused rehearsal storage]
+    Restore --> Check[Check ordered ledger against packaged SQL]
+    Check --> Owner[CHADDRM applies missing migrations]
+    Owner --> Seal[Compare all ten pairs and schema seal]
+    Seal --> Read[Verify selection, grants and reader queries]
+    Read --> Cutover[Schedule the reviewed site cutover]
+```
+
+The migrator appends missing versions and checks earlier checksums. Upgrade participants must agree on schema and helper versions. Migration 010 admits verified 009 and 010 editions for guarded management. Existing historical rows retain their original evidence. [Compatibility and cutover queries](database-administration.md#check-the-010-cutover)
+
 ## Create and upgrade
 
 1. Verify the database host, instance, exact pinned image or native installation, mounted storage, capacity and distinct CHADDRM, CHADDRW, CHADDRV and CHADDRR identities. On a fresh dedicated instance explicitly start the provisioning unit. Creation precedes authorization. A pending receipt, an earlier creation receipt, an occupied catalog or occupied target storage requires manual investigation. Keep the original receipts. When a project creation receipt exists, a read-only probe distinguishes an uninstalled ledger, a wrong owner, an incompatible ledger and a complete compatible manifest. After incomplete setup, inspect the server, schema owner, local storage and grants with the DBA. Reconcile the exact failed step on an isolated recovery copy before continuing. Use the migration unit on an already initialized project database.

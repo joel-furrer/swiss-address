@@ -42,6 +42,7 @@ pkgs.runCommand "swiss-address-manual-${product.version}"
       pkgs.fakeroot
       pkgs.jq
     ];
+    mermaidBundle = "${pkgs.mdbook-mermaid.src}/src/bin/assets/mermaid.min.js";
     optionData = pkgs.writeText "swiss-address-options.json" (builtins.toJSON (map describe options));
   }
   ''

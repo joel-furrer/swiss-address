@@ -2,7 +2,7 @@
 
 For 0.3.0-rc.1 use the [Rocky and NixOS walkthrough](guide/rocky-vm.md). Use helpers from the same commit as the software.
 
-Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and seven SQL migrations in this candidate and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
+Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and ten SQL migrations in this candidate and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
 
 ## Configure a reader
 

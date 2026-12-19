@@ -1,28 +1,21 @@
-# Choose an installation
+# Install and use SwissAddress
 
-**[Install 0.3.0-rc.1 with an existing Rocky VM](rocky-vm.md)** · [What has passed and what remains open](../reviews/rc1-results.md)
+SwissAddress searches and validates postal addresses against a complete edition of the Swiss Post street directory. This manual accompanies **0.3.0-rc.1**, HTTP API v1 and Db2 schema 010. The executable prints `0.3.0`. [Prerelease downloads and checksums](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) · [Release acceptance](../reviews/rc1-results.md)
 
-SwissAddress validates Swiss postal addresses and serves search and autocomplete from a local or remote IBM Db2 database. The CLI can also inspect a Swiss Post sorting archive offline. This manual covers the **0.3.0 candidate**, HTTP API **v1** and [migrations through 010](database-administration.md#check-the-010-cutover). The published 0.2.1 examples stay pinned to schema 006. [Software releases](https://github.com/joel-furrer/swiss-address/releases)
+| What you want to do | Where to start |
+| --- | --- |
+| Install on a NixOS laptop with an existing Db2 server | [First NixOS installation](first-address.md#install-on-nixos), then [direct Db2 TLS](first-address.md#connect-the-remote-reader) or [restricted SSH](ssh-reader.md) |
+| Install where Db2 already runs on Rocky 9 | [First Rocky installation](first-address.md#install-on-rocky-linux) |
+| Set up a database and load the directory | [Prepare the database](first-address.md#prepare-a-dedicated-database), then [import the first delivery](first-address.md#import-the-first-delivery) |
+| Try an existing service | [Validate an address](first-address.md#validate-the-first-address) or [open the browser](first-address.md#use-the-browser) |
+| Recover an installation | [Troubleshoot by symptom](troubleshooting.md) or [restore a backup](operations.md#back-up-transfer-and-restore) |
+| Develop a client or change the code | [HTTP contract](../api.md), [workspace map](../architecture.md#rust-packages-and-ownership), [contributor setup](../../CONTRIBUTING.md) |
+| Assess a deployment | [Architecture](../architecture.md), [platforms and packages](platforms.md), [release gates](../reviews/rc1-results.md#remaining-actions-on-769b019) |
 
-| You have | Install | What you need |
-| --- | --- | --- |
-| An API URL or a sorting ZIP | [CLI](install.md#install-the-cli) | x86_64 Linux with Nix and flakes |
-| A managed Db2 LUW instance | [API reader](install.md#serve-an-existing-database) | Dedicated database, IBM client, reader identity and managed endpoint or external DSN |
-| A fresh NixOS server and an authorized sorting ZIP | [Standalone installation](../../examples/greenfield/README.md#prepare-the-independent-guest) | Dedicated x86_64 NixOS guest, administrator access, IBM terms and persistent storage |
-| A separate writer on a Db2 host | [Dedicated importer](examples.md#dedicated-importer) | Full CLP, writer and table-owner identities, private staging space |
+## What to obtain
 
-## Plan the standalone host
+1. **For a CLI or browser**, obtain the URL of an authorized SwissAddress service. Local archive inspection needs only the CLI and the original ZIP.
+2. **For a reader**, obtain an x86-64 Linux host, the full entitled IBM client, a compatible database with reader grants, and the approved connection and trust settings. [Client installation](db2-client.md#full-unmodified-installation)
+3. **For imports**, obtain an authorized original **Street directory with sorting data**, its independently recorded digest, and protected space for spools, Db2 logs, retained editions and backups. Keep the ZIP, backups and IBM installation in private custody. [Swiss Post download service](https://www.post.ch/en/customer-center/online-services/zopa/adress-und-geodaten/info) · [Database administration](database-administration.md)
 
-Use a dedicated, non-production x86_64 guest for the privileged Community container. The independent installation used four vCPUs, 8 GiB RAM and a 52 GiB virtual disk. With one 4.09-million-record edition, guest root usage reached 17.291 GiB during import and 18.192 GiB during a restore into a second database. These readings cover the measured intervals. Plan extra capacity for retained editions, Docker layers, database logs and backup copies. [Independent installation measurements](../qualification.md#isolated-installation-replay) · [Earlier qualification](../acceptance.md#independent-nixos-installation)
-
-Arrange outbound HTTPS for GitHub, the Nix binary cache and IBM Container Registry. Provide console recovery and a non-root administrator with key-based SSH and sudo. Record the management interface and restrict incoming traffic before starting services. Decide where a separate system will retain encrypted backups.
-
-## Licensing and access
-
-SwissAddress ships under the [MIT license](../../LICENSE). Obtain the **Street directory with sorting data** from Swiss Post using your authorized account. Retain its original ZIP and distribution terms. Obtain the Db2 server and matching client from IBM under the terms applicable to your installation. The standalone workflow requires the administrator to record explicit acceptance. Keep datasets, credentials, private keys and backups outside Git and the Nix store. IBM media and binaries require a separate authorized distribution boundary. Use the [full unmodified client](db2-client.md#full-unmodified-installation) outside the Nix store. [Swiss Post download service](https://www.post.ch/en/customer-center/online-services/zopa/adress-und-geodaten/info) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
-
-After installation, use [day-to-day operations](operations.md) for readiness, service recovery and backups. The [troubleshooting table](troubleshooting.md) starts from an observed symptom.
-
-## Before evaluating the candidate
-
-Use only an explicitly pinned, reviewed revision. The public build comparison covers application and installer outputs. Native evidence uses a synthetic directory. An independent operator still needs to rehearse the complete deployment, restore and rollback. Read the [known limitations](troubleshooting.md#candidate-release-hold) before a trial.
+A new standalone database host has different licensing, storage and network prerequisites. Its measured guest configuration and capacity planning are in the [standalone guide](../../examples/greenfield/README.md). The 0.2.1 host examples explicitly pin the earlier schema 006 release.
