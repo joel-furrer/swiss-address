@@ -6,24 +6,19 @@ One Cargo workspace contains the source parser, configuration, HTTP protocol, cl
 
 ```mermaid
 flowchart TD
-    Source[Reviewed commit and lockfiles] --> Nix[Public Nix derivations]
-    Nix --> Desktop[Reference local builds]
-    Nix --> Hosted[Independent hosted builds]
-    Desktop --> Compare[Compare outputs, NAR hashes and closure manifests]
+    accTitle: Compare independent builds
+    accDescr: The same reviewed commit and lockfiles feed both Nix builds. Compare all five outputs using NAR hashes and closure manifests.
+    Nix[Locked Nix derivations] --> Local[Reference]
+    Nix --> Hosted[Hosted]
+    Local --> Compare[Compare outputs]
     Hosted --> Compare
-    Source --> Native[Installed candidate on real Db2]
-    Native --> CompareData[Private import, reconciliation and recovery tests]
 ```
 
 Public reproduction checks five build outputs. The offline restricted job and sandboxed browser test have separate inputs and acceptance criteria. Real-driver behavior, licensed data and physical recovery require native evidence. The public installer can reproduce its own tooling while the operator retains the vendor installation privately. [Frozen RC1 evidence](../reviews/rc1-results.md)
 
 ## Data and service boundaries
 
-```text
-Swiss Post ZIP → writer → private staging → Db2 IMPORT → independent verifier → selected edition
-                                                                   │
-Browser or API client → HTTP service → read-only ODBC session ──────┘
-```
+The writer stages the ZIP privately and loads it through Db2 IMPORT. Independent verification precedes selection. Browser and CLI lookups go through the HTTP service to the selected edition.
 
 The HTTP service uses the restricted reader identity. An administrator runs provisioning and migration explicitly. The verifier checks staged data against the original delivery before a new attempt can become available to readers.
 
@@ -32,8 +27,10 @@ The HTTP service uses the restricted reader identity. An administrator runs prov
 On a Linux builder with the pinned public dependencies already available, run the disconnected fixture under each accelerator separately. The KVM variant requires usable hardware acceleration in the build sandbox. The `-kvm` outputs select one hardware-accelerated vCPU per guest. The unsuffixed outputs explicitly select TCG with two vCPUs per guest. Both use the same functional assertions. Greenfield keeps the empty image store, disconnected NIC, Docker startup policy and 300-second deadline. Run one target at a time, including `module-test`, `remote-transport-test` and `db2-lifecycle-test` with each suffix. Keep the restricted worker's two-boot test separate.
 
 ```bash
-nix build -L --offline --no-update-lock-file --no-link --max-jobs 1 .#greenfield-test
-nix build -L --offline --no-update-lock-file --no-link --max-jobs 1 .#greenfield-test-kvm
+nix build -L --offline --no-update-lock-file --no-link \
+    --max-jobs 1 .#greenfield-test
+nix build -L --offline --no-update-lock-file --no-link \
+    --max-jobs 1 .#greenfield-test-kvm
 ```
 
 Use `--rebuild` to re-execute a previously successful fixture on the same builder. Compare guest boot time, CPU and I/O pressure, managed-containerd samples and the first successful Docker socket activation. Run the same inputs on a second builder to investigate host-specific effects.
@@ -63,6 +60,12 @@ nix shell --no-update-lock-file --inputs-from . nixpkgs#python3 -c \
 ```
 
 Open <http://127.0.0.1:8000/swiss-address/>. Rebuild after editing, update the preview symlink to the new output and refresh the browser. The build runs strict MkDocs, repository link checks, rendered link and fragment checks, and compares CLI coverage with the packaged executable. The module reference comes from evaluated options. `nix flake check --no-update-lock-file` includes the manual and application checks. [Contributor workflow](../../CONTRIBUTING.md)
+
+To check diagram typography, contrast, live palette changes and page width, use the [browser environment](../acceptance.md#reproduce) and the preview URL. The optional final argument saves screenshots from all six viewport widths.
+
+```bash
+node acceptance/manual-diagrams.cjs http://127.0.0.1:8000/swiss-address/
+```
 
 Pull requests targeting main build the prospective manual in a read-only GitHub Actions job. A successful main-branch build can deploy to the Pages environment. [Pages workflow](../../.github/workflows/pages.yml) · [Release history](https://github.com/joel-furrer/swiss-address/releases)
 

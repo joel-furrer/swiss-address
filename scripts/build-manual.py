@@ -26,6 +26,20 @@ def navigation(items):
                 yield value
 
 
+def diagram_figure(match):
+    source = match[1]
+    title = re.search(r"^ +accTitle: (.+)$", source, re.M)
+    description = re.search(r"^ +accDescr: (.+)$", source, re.M)
+    if not title or not description:
+        raise ValueError("Manual diagrams require a Mermaid accTitle and accDescr")
+    return (
+        '<div class="diagram-grid"><figure class="diagram"><figcaption><strong>'
+        + html.escape(title[1]) + "</strong>" + html.escape(description[1])
+        + '</figcaption><pre class="swiss-diagram">' + html.escape(source)
+        + "</pre></figure></div>"
+    )
+
+
 def command_reference(cli_guide):
     sections = []
     pending = [()]
@@ -107,6 +121,7 @@ def build(root, options, site, work):
     diagram_assets.mkdir(parents=True)
     shutil.copyfile(os.environ["mermaidBundle"], diagram_assets / "mermaid.min.js")
     shutil.copyfile(root / "docs/diagrams.js", diagram_assets / "init.js")
+    shutil.copyfile(root / "docs/diagrams.css", diagram_assets / "diagrams.css")
     theme = distribution("mkdocs-material")
     notices = pages / "assets" / "notices"
     notices.mkdir()
@@ -151,9 +166,11 @@ def build(root, options, site, work):
         content = re.sub(r"\]\(([^\s)]+)\)", link, (root / source).read_text())
         content = re.sub(
             r"^```mermaid\n(.*?)^```$",
-            lambda diagram: '<pre class="swiss-diagram">' + html.escape(diagram[1]) + '</pre>',
+            diagram_figure,
             content, flags=re.M | re.S,
         )
+        # Adjacent diagrams share a row when the article has room for both.
+        content = content.replace('</figure></div>\n\n<div class="diagram-grid"><figure', '</figure><figure')
         dst.write_text(content)
     (work / "mkdocs.yml").write_text(yaml.safe_dump(config, sort_keys=False))
     subprocess.run(["mkdocs", "build", "--strict", "--site-dir", str(site)], cwd=work, check=True)

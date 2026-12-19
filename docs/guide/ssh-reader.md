@@ -4,11 +4,11 @@ Use this profile when the DBA approves SSH as the encrypted transport to an exis
 
 ```mermaid
 flowchart TD
-    Browser[Browser or CLI] -->|loopback HTTP 8786| API[NixOS reader]
-    API --> IBM[IBM client authenticated as database reader]
-    IBM -->|loopback TCP 25110| SSH[systemd SSH client]
-    SSH -->|pinned SSH host key and forwarding identity| Rocky[Rocky sshd]
-    Rocky -->|loopback TCP 25010| DB[(Dedicated Db2 database)]
+    accTitle: The SSH transport boundary
+    accDescr: The API and IBM client run on NixOS. Only the SSH connection crosses to Rocky. The Db2 connection on each side uses loopback.
+    API[NixOS API and IBM client] -->|127.0.0.1 · 25110| Client[SSH forwarding identity]
+    Client -->|pinned host key| Host[Rocky sshd]
+    Host -->|127.0.0.1 · 25010| DB[(Dedicated Db2 database)]
 ```
 
 ## Prepare the Rocky endpoint
@@ -41,7 +41,8 @@ Match User sarcfwd
 ```
 
 ```bash
-sudo sshd -t && sudo systemctl reload sshd
+sudo sshd -t &&
+    sudo systemctl reload sshd
 ```
 
 ## Configure the NixOS host
@@ -59,7 +60,8 @@ sudo sshd -t && sudo systemctl reload sshd
 4. Build, review, then activate the [existing host flake](first-address.md#connect-the-remote-reader). Both units start at boot. The reader wants the tunnel and starts after the SSH process. Readiness exercises the complete connection. The tunnel reconnects after SSH exits, with keepalives to detect a lost peer.
 
 ```bash
-systemctl is-active swiss-address-tunnel swiss-address
+systemctl is-active \
+    swiss-address-tunnel swiss-address
 ss -lnt '( sport = :25110 or sport = :8786 )'
 curl -fsS http://127.0.0.1:8786/api/v1/ready
 swiss-address edition
@@ -73,10 +75,14 @@ During a reader maintenance window, record the restart counter and disconnect th
 
 ```bash
 systemctl show swiss-address-tunnel -p NRestarts
-sudo systemctl kill --kill-whom=main --signal=TERM swiss-address-tunnel
+sudo systemctl kill --kill-whom=main \
+    --signal=TERM swiss-address-tunnel
 sleep 12
-systemctl show swiss-address-tunnel -p NRestarts -p ActiveState
-curl --fail --retry 6 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:8786/api/v1/ready
+systemctl show swiss-address-tunnel \
+    -p NRestarts -p ActiveState
+curl --fail --retry 6 --retry-all-errors \
+    --retry-delay 2 --max-time 10 \
+    http://127.0.0.1:8786/api/v1/ready
 ```
 
 Expect a higher restart count, an active tunnel and the original database name. Confirm a TCP connection under the dedicated Db2 reader authorization on Rocky. The SSH host authenticates the remote endpoint. Direct Db2 TLS requires a separate approved TLS listener, CA and server-side session check.

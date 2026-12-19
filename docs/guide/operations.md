@@ -18,12 +18,20 @@ The candidate also provides explicit maintenance units, digest-pinned import sch
 
 ```mermaid
 flowchart TD
-    Fence[Pause project readers and writers] --> Backup[Offline Db2 backup]
-    Backup --> Check[db2ckbkp and image checksums]
-    Check --> Protect[Protected off-host copy]
-    Protect --> Restore[Restore into a separate empty target]
-    Restore --> Verify[Compare ledger, grants, selection and fields]
-    Verify --> Test[Authenticated lookup and recovery timing]
+    accTitle: Protect the backup
+    accDescr: Pause project readers and writers. Check the offline backup with db2ckbkp and checksums before protecting a copy off host.
+    Fence[Pause project access] --> Backup[Offline Db2 backup]
+    Backup --> Check[Check backup image]
+    Check --> Protect[Protect off-host copy]
+```
+
+```mermaid
+flowchart TD
+    accTitle: Prove the restore
+    accDescr: Use an empty, isolated target. Compare the ledger, privileges, selection and fields, then run an authenticated lookup and measure recovery time.
+    Restore[Restore to empty target] --> Compare[Compare restored state]
+    Compare --> Lookup[Test reader lookup]
+    Lookup --> Time[Record recovery time]
 ```
 
 A physical backup preserves history, generations and verification records. Reimporting an archive can reconstruct addresses but creates different administrative history. Discard old activation plans after restoration. A site establishes its recovery time and recovery point with its own storage and operators. [Restore checks](operations.md#verify-a-restored-database-through-an-isolated-reader)
