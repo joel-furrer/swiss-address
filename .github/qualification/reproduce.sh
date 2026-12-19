@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 out=${1:?provide a new directory outside the Git checkout}
 [[ $out = /* && $out != "$PWD"/* ]]
 mkdir -m 700 "$out"
-[[ $(git rev-parse HEAD) = cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d ]]
+[[ $(git rev-parse HEAD) = 769b0193bc36a5f51fe8a4023eadea10e8d12c89 ]]
 [[ -z $(git status --porcelain) && -z $(nix config show builders) ]]
 sha256sum -c "$here/locks.sha256"
 PIN="git+file://$PWD?rev=$(git rev-parse HEAD)"
