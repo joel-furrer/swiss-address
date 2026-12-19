@@ -1,6 +1,6 @@
 # Choose an installation
 
-SwissAddress validates Swiss postal addresses and serves search and autocomplete from a local or remote IBM Db2 database. The CLI can also inspect a Swiss Post sorting archive offline. This manual covers SwissAddress **0.2.1**, HTTP API **v1** and released schema **006**. The unreleased development checkpoint adds [migrations 007–009 and administrative units](database-administration.md). [Software releases](https://github.com/joel-furrer/swiss-address/releases)
+SwissAddress validates Swiss postal addresses and serves search and autocomplete from a local or remote IBM Db2 database. The CLI can also inspect a Swiss Post sorting archive offline. This manual covers the **0.3.0 candidate**, HTTP API **v1** and [migrations through 010](database-administration.md#check-the-010-cutover). The published 0.2.1 examples stay pinned to schema 006. [Software releases](https://github.com/joel-furrer/swiss-address/releases)
 
 | You have | Install | What you need |
 | --- | --- | --- |

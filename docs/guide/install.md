@@ -1,6 +1,8 @@
 # Install a CLI or API host
 
-**Unreleased 009 candidate.** Keep the released 006 walkthrough and this candidate separate. Pin the reviewed input and record its revision, binary paths and lockfile before installation. The printed version alone still says 0.2.1. For an existing server install the [unmodified reader client](db2-client.md#full-unmodified-installation), supply its service environment and a protected reader credential, then follow the reader steps below. For a database host follow [first local installation](examples.md#first-local-installation) and the [009 cutover checks](database-administration.md#check-the-009-cutover) before importing. For the proposed forward correction use the [010 cutover](database-administration.md#check-the-010-cutover) instead. Rehearse on a copy while qualification is open.
+**Unreleased 0.3.0 candidate, schema 010.** Keep the released 006 walkthrough and this candidate separate. Pin the reviewed input and record its revision, binary paths and lockfile before installation. For an existing server install the [unmodified reader client](db2-client.md#full-unmodified-installation), supply its service environment and a protected reader credential, then follow the reader steps below. For a database host follow [first local installation](examples.md#first-local-installation) and the [010 cutover](database-administration.md#check-the-010-cutover) before importing. Rehearse on a copy while qualification is open.
+
+From a clean checkout of the approved revision run `git rev-parse HEAD`, `nix run --no-update-lock-file .#default -- --version` and `nix run --no-update-lock-file .#default -- config check`. Expect `swiss-address 0.3.0` and `Configuration valid`. The tagged example below installs the published release.
 
 ## Install the CLI
 

@@ -1,6 +1,6 @@
 # Release acceptance and maintainer handoff
 
-**Hold release.** The published version remains 0.2.1 on schema 006. The last accepted public build is [cf583f3](https://github.com/joel-furrer/swiss-address/commit/cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d) on 009. It fails a required rollback scenario. The separate forward correction on 010 is under review. No product merge, release or production deployment is approved.
+**Hold release.** The published version remains 0.2.1 on schema 006. The last accepted public build is [cf583f3](https://github.com/joel-furrer/swiss-address/commit/cf583f377e4aaeacc0f15d5b1c6f13f06d87bd1d) on 009. It fails a required rollback scenario. The owner approved the 010 correction as the replacement candidate. Results on the 0.2.1 development binaries remain scoped to the recorded inputs. No product merge, release or production deployment is approved.
 
 ## Evidence boundary
 
@@ -59,7 +59,19 @@ The [additional review](phase8-public-review.md) is chronological. REV-81 was su
 
 ## Release decision
 
-**Mandatory before approval**
+**Action checklist for the 0.3.0 candidate**
+
+| Gate | Existing evidence | Remaining evidence and owner action |
+| --- | --- | --- |
+| Release · DB-05 | Installed verification, normal publication, replay, one corrected race and synthetic measurements | Supply independent approved results for failed comparisons, mismatched evidence, concurrency, interrupted verification and uncertain outcomes. Require unchanged previous selection on failure and safe recovery. Restricted cases remain open. |
+| Release · schema and roles | Fresh, 008 to 009, 009 to 010, rollback, retirement and normal restore | Provide an isolated authorized DBA environment and reviewed results for the complete historical matrix, exact refusal cases, final effective grants, migration recovery, REV-87–89 and full restored fidelity. |
+| Release · representative data | Two larger synthetic rehearsals | Arrange authorized private access to two eligible deliveries. Verify all families, field fidelity, widths, routing, import, reader and storage measurements against site requirements. |
+| Release · restored image | Prior source overlay upgrade and separate physical restores | Confirm rights and an independent restored target for the exact image pair. Require matching contents and authenticated checks across upgrade. |
+| Release · operator and accessibility | Automated native NixOS walkthrough, Rocky packaging and live browser | Nominate an independent operator with clean NixOS and Rocky 9 systems and real devices. Return a redacted walkthrough and keyboard, touch and layout results. |
+| Release · final build and review | Hosted and isolated passes for cf583f3, local 010 draft checks | Review the exact new pin, desktop and hosted forced comparisons, complete isolated result, manual and licensing record. Give separate integration and release approval only after all release gates pass. |
+| Production · site owner | Lab recovery and earlier TLS controls | Approve local rights, accounts, certificate persistence, endpoint policies, monitoring, capacity and off-host custody. Demonstrate local recovery and switchover against site objectives before rollout. |
+
+**Detailed acceptance criteria**
 
 1. Review and pin the correction. Rehearse exact upgrades from supported histories, incompatible manifests, effective roles, guarded selection, retirement, concurrency and recovery. Complete the outstanding DB-05 evidence. Previously restricted or interrupted operations remain unexecuted here. Do not substitute synthetic success for these controls.
 2. Obtain authorized representative deliveries, including a newer edition, and complete the licensed end-to-end comparison, address, width, throughput, capacity and interruption requirements. Record reconciliation time, peak storage, contention and reader latency. Keep data private.
@@ -73,7 +85,7 @@ The [additional review](phase8-public-review.md) is chronological. REV-81 was su
 
 ## Proposed release notes
 
-Recommend **0.3.0** after acceptance. This is a pre-1.0 release with incompatible writer prerequisites, a new trusted verifier identity and forward-only migration requirements. A patch version would obscure the maintenance window and deployment changes. The version printed by development builds still says 0.2.1. Identify builds by commit and manifest.
+The approved candidate version is **0.3.0**. This is a pre-1.0 release with incompatible writer prerequisites, a new trusted verifier identity and forward-only migration requirements. A patch version would obscure the maintenance window and deployment changes. The release candidate prints 0.3.0. The earlier rehearsal build printed 0.2.1. Identify builds by commit and manifest.
 
 The proposed release adds independent NixOS reader and Community database configurations, a public installer for operator-supplied unmodified IBM media, scoped ODBC, explicit administrative operations, generation-aware edition changes and independent field comparison before first publication. It retains native IMPORT, HTTP v1, external DSNs, generic Linux and Rocky deployment paths. Existing command names remain. Dataset listing includes generation. Specify both expected generation and active digest for guarded changes. An unguarded history comparison cannot detect every intervening change. No IBM software, postal data or new IBM rights are included.
 

@@ -1,15 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — Unreleased
 
-Proposed for 0.3.0, pending database and release acceptance.
+Release candidate pending database and operational acceptance.
 
 - Expose separate NixOS reader, Community server and manual administration configurations, managed ODBC, external DSN compatibility and service-scoped credentials.
 - Provide public tooling for hash-checked installation of the operator-supplied full unmodified IBM client outside the Nix store.
 - Verify the migration manifest on the reader connection, preserve publication locks across reads and bound diagnostic worker cleanup.
 - Add publication generations, guarded edition management and native IMPORT with independent verification before first publication. A separate verifier identity and new database grants are mandatory.
 - Preserve the HTTP v1 contract. Upgrade only in an offline maintenance window with compatible tools, a protected backup and an isolated restore rehearsal.
-- Hold release pending verified-edition management, all outstanding native controls and independent operational review.
+- Restore guarded activation and retirement of verified editions with forward migration 010. Keep 001–009 unchanged and use matching 010 administrative tools.
 
 ## 0.2.1 — 2026-12-14
 

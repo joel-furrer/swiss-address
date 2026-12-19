@@ -30,7 +30,7 @@ To try the process before configuring a database, run `swiss-address serve` and 
 
 ## Release and candidate
 
-The published **0.2.1** release uses schema **006**. The unreleased [009 development checkpoint](docs/reviews/release-acceptance.md) passed public reproduction but cannot reactivate a verified 009 edition after rollback. Keep it off production databases. Review the [cutover procedure](docs/guide/database-administration.md#check-the-009-cutover) and use a dedicated disposable instance for rehearsals. Check the source revision and migration list because candidate binaries still print 0.2.1.
+The published **0.2.1** release uses schema **006**. The unreleased [009 development checkpoint](docs/reviews/release-acceptance.md) passed public reproduction but cannot reactivate a verified 009 edition after rollback. Keep it off production databases. The **0.3.0 release candidate** includes the [010 correction](docs/guide/database-administration.md#check-the-010-cutover). Verify the exact commit and migration hashes before rehearsing on a dedicated disposable instance.
 
 ## Deploy on NixOS
 
