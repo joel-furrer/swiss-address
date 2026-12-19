@@ -1,6 +1,6 @@
 # SwissAddress
 
-[Operator documentation](https://joel-furrer.github.io/swiss-address/) · [Standalone NixOS installation](https://joel-furrer.github.io/swiss-address/examples/greenfield/)
+[Documentation versions](https://joel-furrer.github.io/swiss-address/) · [0.3.0-rc.1 prerelease manual](https://joel-furrer.github.io/swiss-address/0.3.0-rc.1/) · [0.2.1 stable manual](https://joel-furrer.github.io/swiss-address/0.2.1/) · [Standalone NixOS installation](https://joel-furrer.github.io/swiss-address/examples/greenfield/)
 
 SwissAddress imports the Swiss Post *Street directory with sorting data* into IBM Db2 and serves the published edition through a read-only HTTP API. Use it to add postcode and street suggestions to a form, find a postal entrance, or validate an address against a specific delivery. Validation distinguishes a unique match, several matching entrances and no match.
 
