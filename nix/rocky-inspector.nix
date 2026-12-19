@@ -1,10 +1,6 @@
 { pkgs, rocky }:
 let
-  image = pkgs.fetchurl {
-    url = "https://dl.rockylinux.org/pub/rocky/9.9/images/x86_64/Rocky-9-Container-Minimal-9.9-20261112.0.x86_64.oci.tar.xz";
-    hash = "sha256-4hLHL0R+3bWf3kHUusb+ZjwAyMEFfN/b0yPkWeBnuNs=";
-  };
-  layer = "blobs/sha256/04a01148be4bd0bee640cac87973c41139f3afe02d36279855989bb071e0324a";
+  inherit (pkgs.callPackage ./rocky-image.nix { }) image layer;
   odbc = pkgs.fetchurl {
     url = "https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/Packages/u/unixODBC-2.3.12-2.el9_8.x86_64.rpm";
     hash = "sha256-IelUIAmPbtoLYjN9e46Vlkd1zW3xfUvlb7yE9wISoc0=";

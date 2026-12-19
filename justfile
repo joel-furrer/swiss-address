@@ -30,7 +30,7 @@ check: lint
     nix flake check --no-update-lock-file
 
 # Run the checks and audit all commits reachable from HEAD.
-ci: check
+ci: check consumer
     repository-check history
 
 # Measure the application with LLVM tools matched to the pinned Rust compiler.
@@ -44,3 +44,52 @@ coverage:
         cargo llvm-cov --workspace --locked --all-targets --lcov --output-path "$1"
         cargo llvm-cov report --summary-only
         python3 "$SWISS_COVERAGE_SCRIPT" < "$1"' _ "$out"
+
+# Evaluate a separate flake with the working tree as its sole application input.
+consumer:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    consumer=path:./nix/tests/consumer#checks.x86_64-linux
+    args=(--offline --no-write-lock-file --override-input swiss-address "$PWD" --raw)
+    hosts=$(nix eval "${args[@]}" "$consumer" --apply 'checks: builtins.concatStringsSep " " (builtins.attrNames checks)')
+    test -n "$hosts"
+    for host in $hosts; do
+        printf '%s ' "$host"
+        nix eval "${args[@]}" "$consumer.$host.drvPath"
+        echo
+    done
+
+# Evaluate independent host templates with the pinned release available locally.
+host-templates:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fixture=$(mktemp -d)
+    trap 'rm -rf -- "$fixture"' EXIT
+    mkdir -p "$fixture/host" "$fixture/guest/modules"
+    cp examples/host/{cli.nix,flake.nix,flake.lock} "$fixture/host/"
+    cp examples/greenfield/modules/foundation.nix "$fixture/guest/modules/"
+    cat > "$fixture/host/configuration.nix" <<'NIX'
+    {
+      fileSystems."/" = { device = "/dev/disk/by-label/fixture"; fsType = "ext4"; };
+      boot.loader.grub.devices = [ "nodev" ];
+      system.stateVersion = "26.05";
+    }
+    NIX
+    # Only evaluate this disposable configuration. No IBM inputs or host activation.
+    cp "$fixture/host/configuration.nix" "$fixture/guest/base.nix"
+    cat > "$fixture/guest/configuration.nix" <<'NIX'
+    {
+      imports = [ ./base.nix ];
+      services.swiss-address-db2.acceptLicense = true;
+    }
+    NIX
+    nix eval --offline --no-update-lock-file --raw "path:$fixture/host#nixosConfigurations.address.config.system.build.toplevel.drvPath"
+    echo
+    # Replace the checkout-relative URL as on a standalone host, then pin the snapshot.
+    candidate=$(nix eval --offline --impure --raw --expr '(builtins.getFlake ("git+file://" + toString ./.)).outPath')
+    sed "s|path:\.\./\.\.|path:$candidate|" examples/greenfield/flake.nix > "$fixture/guest/flake.nix"
+    nix flake lock --offline "path:$fixture/guest"
+    for host in postdata-bootstrap postdata; do
+        nix eval --offline --no-update-lock-file --raw "path:$fixture/guest#nixosConfigurations.$host.config.system.build.toplevel.drvPath"
+        echo
+    done

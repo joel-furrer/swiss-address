@@ -79,6 +79,8 @@ def run_payload(tools, ca_bundle, payload, identity, bundle, head, base):
         "--symlink", f"{tools}/sh", "/bin/sh", "--symlink", f"{tools}/env", "/usr/bin/env",
         "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--chdir", "/tmp",
         "--setenv", "PATH", tools, "--setenv", "NIX_REMOTE", "daemon",
+        # Collect more frequently during flake evaluation within the 4 GiB worker limit.
+        "--setenv", "GC_FREE_SPACE_DIVISOR", "40",
         "--setenv", "NIX_CONFIG", "experimental-features = nix-command flakes\nsubstitute = false\nsubstituters =",
         "--setenv", "NIX_SSL_CERT_FILE", ca_bundle, "--setenv", "SSL_CERT_FILE", ca_bundle,
         "--setenv", "GIT_CONFIG_NOSYSTEM", "1", "--setenv", "GIT_TERMINAL_PROMPT", "0",

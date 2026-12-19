@@ -30,6 +30,20 @@ def check(root):
                     links.append((path, token.map[0] + 1, target))
         headings[path] = anchors
 
+    # Link validation cannot detect a runbook that stops one migration early.
+    migrations = sorted((root / "db/migrations").glob("*.sql"))
+    latest = migrations[-1].name.split("_", 1)[0]
+    guide = root / "docs/guide"
+    required = {
+        "examples.md": f"001–{latest}",
+        "database-administration.md": f"Candidate on {latest}",
+        "development.md": f"Mutations require schema {latest}",
+    }
+    for filename, marker in required.items():
+        if marker not in (guide / filename).read_text(encoding="utf-8"):
+            print(f"Review {filename} for migration {latest}, missing {marker}", file=sys.stderr)
+            return True
+
     errors = []
     for source, line, target in links:
         url = urlsplit(target)

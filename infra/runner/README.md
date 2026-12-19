@@ -24,3 +24,18 @@ Use the [operator commands](../../docs/operator-setup.md#forgejo-runner) to regi
 
 
 The software-emulated guest has a 30-minute job budget. During the first delivery PR build, compiling the service's frozen third-party dependencies consumed that budget. The workspace build seeds third-party compiler outputs from its locked manifests and synthetic entry points. The archive excludes both project target names, their Cargo fingerprints and their test harnesses. The guest builds, lints and tests the real checkout. Changing a real service test to fail also failed the warmed build. The resulting Rocky release binaries matched the deployed hashes. The normal seed command includes this dependency. [Workspace package](../../nix/product.nix)
+
+## Offline closure and accelerator checks
+
+The pilot smoke boots a complete guest, including rootless Podman, container runtimes, storage and network helpers. Its host-side build inputs differ from the public Rust/flake job seed. Inspect the missing paths on the authorized builder using the locked checkout.
+
+```bash
+nix build --offline --impure --no-link --dry-run --option substitute false \
+    --file infra/runner/pilot-check.nix smoke
+nix build --impure --no-link --dry-run --option substituters https://cache.nixos.org \
+    --file infra/runner/pilot-check.nix smoke
+```
+
+Pre-stage the identified signed public paths on the **builder**, then run the first command without --dry-run. The guest boots disconnected with its own disk and no runner registration. The cold plan of 1,478 derivations in the Phase 5 snapshot shared the same smoke and launcher derivations as Phase 4. The count includes recursive build dependencies. It does not measure a job's runtime or establish that a deployed seed has become stale. After a reviewed commit, the seed generator enumerates the current public checks and shell automatically. Rebuild the seed from both reviewed revisions on the provisioning workstation before offline jobs that need them. Phase 7 adds public Nginx, its two generated configurations, OpenSSL and the example ODBC settings to the check inputs. The TLS syntax test generates its throwaway key inside the sandbox. Regenerate the seed from the reviewed commits and compare its recursive paths using `nix-store -qR` before transfer. Keep private IBM packages, datasets and real credentials outside the seed. [Seed procedure](../../docs/operator-setup.md#forgejo-runner)
+
+For routine NixOS integration on a KVM-capable Linux builder use .#module-test-kvm, .#remote-transport-test-kvm, .#db2-lifecycle-test-kvm and .#greenfield-test-kvm. These targets use one vCPU per guest. Their corresponding unsuffixed packages use two vCPUs per TCG guest and the same assertions. Keep the [one-vCPU Greenfield diagnostic](../../docs/guide/development.md#reproduce-the-greenfield-startup-check) separate. The Greenfield deadline remains 300 seconds. The runner smoke explicitly exercises the TCG environment. These VM builds are separate from ordinary flake check. Keep the runner's 30-minute job budget until a seeded workload has been measured. Compare accelerators on the same disk inputs, one guest at a time, and retain engine startup timestamps and pressure samples on failure.

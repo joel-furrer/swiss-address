@@ -54,6 +54,49 @@ pub fn verify_server(
     Ok(())
 }
 
+/// Request RR for the ordered ledger. Qualify range-lock retention on Db2 through
+/// the dependent edition read and commit on this connection.
+pub(super) fn verify_manifest(db: &super::ReadSession<'_>) -> Result<(), ReadError> {
+    use crate::migrations::{VERSION, missing_ledger, verified_prefix};
+    match verified_prefix(db.connection, true, db.query_seconds) {
+        Ok(count) if (8..=VERSION as usize).contains(&count) => {
+            verify_publication(|| {
+                let status = query::<1>(
+                    db,
+                    "SELECT TRIM(CHAR(generation)) FROM chaddr.publication_status WITH RS USE AND KEEP SHARE LOCKS",
+                    &[],
+                    1,
+                )?;
+                Ok(!status.is_empty())
+            })?;
+        }
+        // The sealed projection returns no rows on any divergence, including a
+        // removed eighth row. A genuine 007 still has the old projection.
+        Ok(7) => (),
+        Err(crate::DbError::Diagnostic { state, native, .. }) if missing_ledger(&state, native) => {
+            // Legacy 006 only when its DBA explicitly granted ledger SELECT.
+            if verified_prefix(db.connection, false, db.query_seconds).ok() != Some(6) {
+                return Err(ReadError::Schema);
+            }
+        }
+        _ => return Err(ReadError::Schema),
+    }
+    Ok(())
+}
+
+// Db2 can evaluate the maximum event generation before waiting for a concurrent
+// activation on the pointer. Recheck only an empty result, once, in the same
+// ledger-locked transaction. A persistent inconsistency still fails closed.
+fn verify_publication(
+    mut present: impl FnMut() -> Result<bool, ReadError>,
+) -> Result<(), ReadError> {
+    if present()? || present()? {
+        Ok(())
+    } else {
+        Err(ReadError::Schema)
+    }
+}
+
 #[derive(Serialize)]
 pub struct Edition {
     #[serde(flatten)]
@@ -270,5 +313,36 @@ mod tests {
         let sql = name_match(&["s.STRBEZL"], false, "d'École", &mut args);
         assert_eq!(args, ["d'École%"]);
         assert!(!sql.contains("École"));
+    }
+}
+
+#[cfg(test)]
+mod publication_tests {
+    use super::{ReadError, verify_publication};
+
+    #[test]
+    fn only_recheck_an_empty_publication_status_once() {
+        for (statuses, expected) in [
+            (&[true][..], true),
+            (&[false, true], true),
+            (&[false, false], false),
+        ] {
+            let mut answers = statuses.iter();
+            let result = verify_publication(|| answers.next().copied().ok_or(ReadError::Result));
+            if expected {
+                assert!(result.is_ok());
+            } else {
+                assert!(matches!(result, Err(ReadError::Schema)));
+            }
+            assert_eq!(answers.len(), 0);
+        }
+
+        let mut calls = 0;
+        let result = verify_publication(|| {
+            calls += 1;
+            Err(ReadError::TextLength)
+        });
+        assert!(matches!(result, Err(ReadError::TextLength)));
+        assert_eq!(calls, 1);
     }
 }

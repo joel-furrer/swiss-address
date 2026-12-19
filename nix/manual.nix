@@ -6,14 +6,26 @@
 let
   lib = pkgs.lib;
   host = pkgs.nixos {
-    imports = [ self.nixosModules.default ];
+    imports = [
+      self.nixosModules.default
+      self.nixosModules.db2
+    ];
   };
-  options = lib.collect lib.isOption host.options.services.swiss-address;
+  options = builtins.filter (opt: opt.visible or true) (
+    (lib.collect lib.isOption host.options.services.swiss-address)
+    ++ (lib.collect lib.isOption host.options.services.swiss-address-db2)
+  );
   describe = opt: {
     name = lib.concatStringsSep "." opt.loc;
     inherit (opt) description;
     type = opt.type.description;
-    default = if lib.isDerivation opt.default then opt.default.name else opt.default;
+    default =
+      if opt ? defaultText then
+        opt.defaultText.text
+      else if lib.isDerivation opt.default then
+        opt.default.name
+      else
+        opt.default;
   };
   tools = pkgs.python3.withPackages (p: [
     p.mkdocs-material
@@ -30,6 +42,7 @@ pkgs.runCommand "swiss-address-manual-${product.version}"
       pkgs.fakeroot
       pkgs.jq
     ];
+    mermaidBundle = "${pkgs.mdbook-mermaid.src}/src/bin/assets/mermaid.min.js";
     optionData = pkgs.writeText "swiss-address-options.json" (builtins.toJSON (map describe options));
   }
   ''

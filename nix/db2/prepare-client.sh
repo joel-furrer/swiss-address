@@ -1,4 +1,6 @@
 # Install the same VM's private client runtime from its verified IBM image.
+export DOCKER_HOST=unix:///run/docker.sock
+unset DOCKER_CONTEXT
 ibm=/opt/ibm/db2/V12.1
 instance=/var/lib/db2cli/sqllib
 test "$(id -u)" = 0
@@ -15,7 +17,7 @@ if [[ -e "$ibm" || -e "$instance/db2systm" ]]; then
         test "$(readlink -e "$instance/$sub")" = "$ibm/$sub"
     done
     files=("$ibm/lib64/libdb2o.so" "$ibm/bin/db2greg_exe")
-    expected=$(docker run --rm --pull=missing --network none --entrypoint sha256sum "$POSTDATA_IMAGE" "${files[@]}")
+    expected=$(docker run --rm --pull=never --network none --entrypoint sha256sum "$POSTDATA_IMAGE" "${files[@]}")
     actual=$(sha256sum "${files[@]}")
     [[ "$actual" == "$expected" ]] || { echo 'Installed client differs from the selected image.' >&2; exit 1; }
     echo 'Existing IBM client and profile retained.'
@@ -28,7 +30,7 @@ destination=$(mktemp -d "$(dirname "$ibm")/.client.XXXXXXXX")
 trap 'rm -rf -- "$staging" "$destination"' EXIT
 # Expose only the IBM client files needed on this guest. Keep the instance
 # creation utility in the vendor userland and omit vendor set-id permissions.
-docker run --rm --pull=missing --network none --hostname postclient --volume "$staging:/out" \
+docker run --rm --pull=never --network none --hostname postclient --volume "$staging:/out" \
     --entrypoint /bin/bash "$POSTDATA_IMAGE" -ec '
     ibm=/opt/ibm/db2/V12.1
     useradd -m -d /var/lib/db2cli -s /bin/bash db2cli

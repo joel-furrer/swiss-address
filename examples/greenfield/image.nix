@@ -1,1 +1,2 @@
-"icr.io/db2_community/db2@sha256:e48ca934c29ab72d9e8b602929e6a52b64841cb7f8ef9426ee8cf5e1bc3e5fb3"
+# Compatibility for repository consumers of the original pinned image reference.
+import ../../nix/db2/image.nix

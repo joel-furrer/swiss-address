@@ -38,14 +38,14 @@ Run these commands with the appropriate local identity and Db2 environment. For 
 | Command | Identity and effect |
 | --- | --- |
 | `migrate DATABASE` | Schema owner CHADDRM. Apply embedded migrations or verify their recorded checksums. |
-| `import DATABASE --archive ZIP [--work-parent DIR] [--batch-size N] [--config FILE]` | Writer CHADDRW. Stage, load, validate and publish. Supply a private work parent by flag, environment or TOML. The report includes the run directory. |
+| `import DATABASE --archive ZIP [--expected-sha256 HEX] [--work-parent DIR] [--batch-size N] [--config FILE]` | Writer CHADDRW. Stage, load, validate and publish. Supply a private work parent by flag, environment or TOML. The optional approved SHA-256 is checked against the staged archive snapshot before opening a writer connection. The report includes the run directory. |
 | `import DATABASE --recover DIR` | Writer. Reconcile the interrupted run using its existing private receipt before retrying the ZIP. |
 | `refresh-stats DATABASE` | Table owner. Run the fixed Db2 statistics operations using the IBM CLP. |
 | `dataset list DATABASE [--after ATTEMPT]` | Owner. JSON catalogue of up to 100 attempts after a nonnegative ID (default 0). |
-| `dataset activate DATABASE SHA256 --expect-active CURRENT` | Owner. Switch to a retained edition if CURRENT is still active. Returns JSON. |
-| `dataset prune DATABASE SHA256 [--apply --expect-active CURRENT]` | Owner. Returns a JSON dry-run status by default. Applying permanently retires the edition and reclaims its rows in batches. |
+| `dataset activate DATABASE SHA256 --expect-active CURRENT [--expect-generation NUMBER]` | Owner. Switch to a retained edition if CURRENT is still active. Returns JSON. |
+| `dataset prune DATABASE SHA256 [--apply --expect-active CURRENT [--expect-generation NUMBER]]` | Owner. Returns a JSON dry-run status by default. Applying permanently retires the edition and reclaims its rows in batches. |
 
-Use lowercase 64-character digests for edition administration. The database protects the current and previous selections from retirement. Import uses `--config` or `SWISS_ADDRESS_CONFIG` and the file's `[import]` section. `--work-parent` and `--batch-size` override `SWISS_ADDRESS_WORK_PARENT` and `SWISS_ADDRESS_BATCH_SIZE`, then file values. The batch range is 1–65535 with default 5000. Set `SWISS_ADDRESS_STATS_HELPER` to the absolute path of your restricted owner launcher. See the [writer configuration and rollback procedure](product.md#edition-management).
+The schema 010 tools support the generation guard. Pass both the digest and generation from a stable selection. See the [cutover limitations](guide/database-administration.md#check-the-010-cutover) before activation or retirement. Use lowercase 64-character digests for edition administration. The database protects the current and previous selections from retirement. Import uses `--config` or `SWISS_ADDRESS_CONFIG` and the file's `[import]` section. `--work-parent` and `--batch-size` override `SWISS_ADDRESS_WORK_PARENT` and `SWISS_ADDRESS_BATCH_SIZE`, then file values. The batch range is 1–65535 with default 5000. Set `SWISS_ADDRESS_STATS_HELPER` to the absolute path of your restricted owner launcher. See the [writer configuration and rollback procedure](product.md#edition-management).
 
 ## Diagnostics and exit status
 

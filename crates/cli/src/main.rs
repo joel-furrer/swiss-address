@@ -27,6 +27,9 @@ enum Command {
         database: String,
         #[arg(long, required_unless_present = "recover", conflicts_with = "recover")]
         archive: Option<PathBuf>,
+        /// Require this digest on the validated archive before opening a writer session.
+        #[arg(long, requires = "archive")]
+        expected_sha256: Option<String>,
         #[arg(long, env = "SWISS_ADDRESS_CONFIG")]
         config: Option<PathBuf>,
         /// Logged Db2 IMPORT commit group size.
@@ -39,6 +42,8 @@ enum Command {
     },
     /// Refresh optimizer statistics as the project table owner.
     RefreshStats { database: String },
+    #[command(hide = true)]
+    VerifyPublish { database: String },
     /// Inspect and manage validated retained editions.
     Dataset {
         #[command(subcommand)]
@@ -93,6 +98,9 @@ enum Dataset {
         sha256: String,
         #[arg(long)]
         expect_active: String,
+        /// Also reject intervening selections, including a return to the same digest.
+        #[arg(long, value_parser=clap::value_parser!(i64).range(0..))]
+        expect_generation: Option<i64>,
     },
     /// Inspect an edition for pruning. Applying requires the current active digest.
     Prune {
@@ -102,6 +110,9 @@ enum Dataset {
         apply: bool,
         #[arg(long, requires = "apply")]
         expect_active: Option<String>,
+        /// Generation inspected with dataset list.
+        #[arg(long, requires = "apply", value_parser=clap::value_parser!(i64).range(0..))]
+        expect_generation: Option<i64>,
     },
 }
 
@@ -204,12 +215,14 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
         Command::Migrate { database } => {
             Ok(swiss_address_db2::Owner::connect(&database)?.migrate()?)
         }
+        Command::VerifyPublish { database } => Ok(swiss_address_import::verify_publish(&database)?),
         Command::RefreshStats { database } => {
             Ok(swiss_address_import::refresh_statistics(&database)?)
         }
         Command::Import {
             database,
             archive: Some(path),
+            expected_sha256,
             work_parent,
             config,
             batch_size,
@@ -222,8 +235,12 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
             let batch = batch_size
                 .or(defaults.batch_size)
                 .map_or(5000, std::num::NonZeroU16::get);
-            Ok(swiss_address_import::import(
-                &database, &path, &parent, batch,
+            Ok(swiss_address_import::import_verified(
+                &database,
+                &path,
+                &parent,
+                batch,
+                expected_sha256.as_deref(),
             )?)
         }
         Command::Import {
@@ -245,17 +262,21 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
                     database,
                     sha256,
                     expect_active,
+                    expect_generation,
                 } => Ok(Owner::connect(&database)?.edition(EditionAction::Activate {
                     target: &sha256,
+                    generation: expect_generation,
                     expected: &expect_active,
                 })?),
                 Dataset::Prune {
                     database,
                     sha256,
                     expect_active,
+                    expect_generation,
                     ..
                 } => Ok(Owner::connect(&database)?.edition(EditionAction::Prune {
                     target: &sha256,
+                    generation: expect_generation,
                     expected: expect_active.as_deref(),
                 })?),
             }

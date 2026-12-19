@@ -2,6 +2,8 @@
 mod editions;
 mod migrations;
 pub mod reader;
+mod verification;
+pub use verification::{Evidence, verify_and_publish};
 
 pub use editions::EditionAction;
 use odbc_api::{
@@ -12,6 +14,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum DbError {
+    #[error("could not persist import receipt: {0}")]
+    Receipt(#[source] std::io::Error),
     #[error("{function}: SQLSTATE {state} (native {native})")]
     Diagnostic {
         function: &'static str,
@@ -116,6 +120,37 @@ fn connect(target: &str, identity: &str) -> Result<Connection<'static>, DbError>
     Ok(db)
 }
 
+// Never switch a failed transaction back to autocommit. All callers discard
+// the connection on error and reconcile uncertain outcomes on a fresh one.
+fn mutate<T>(
+    db: &Connection<'_>,
+    writer: bool,
+    action: impl FnOnce() -> Result<T, DbError>,
+) -> Result<T, DbError> {
+    db.set_autocommit(false).map_err(diagnostic)?;
+    let result = (|| {
+        if migrations::verified_prefix(db, writer, 30)? != migrations::VERSION as usize {
+            return Err("mutation requires the complete current migration manifest".into());
+        }
+        action()
+    })();
+    match result {
+        Ok(value) => {
+            db.commit().map_err(|_| {
+                DbError::Invalid("commit outcome unknown; reconnect and verify before retrying")
+            })?;
+            db.set_autocommit(true).map_err(diagnostic)?;
+            Ok(value)
+        }
+        Err(error) => {
+            db.rollback().map_err(|_| {
+                DbError::Invalid("rollback unconfirmed; reconcile on a fresh connection")
+            })?;
+            Err(error)
+        }
+    }
+}
+
 pub struct Owner(Connection<'static>);
 impl Owner {
     pub fn connect(database: &str) -> Result<Self, DbError> {
@@ -128,7 +163,11 @@ impl Owner {
 
 pub struct Writer(Connection<'static>);
 
+#[derive(Clone, Copy)]
 pub struct Source<'a> {
+    pub name: &'a str,
+    pub archive_bytes: i64,
+    pub member_bytes: i64,
     pub archive: &'a str,
     pub member: &'a str,
     pub member_name: &'a str,
@@ -152,7 +191,32 @@ impl Writer {
         Ok(Self(connect(database, "CHADDRW")?))
     }
 
-    pub fn begin(&self, source: Source<'_>) -> Result<(i64, Disposition), DbError> {
+    /// Never expose a staging row before its recovery identity is durable.
+    /// Consume the session so an uncertain commit cannot return it to the caller.
+    pub fn begin_with_receipt(
+        self,
+        source: Source<'_>,
+        persist: impl FnOnce(i64) -> std::io::Result<()>,
+    ) -> Result<(Self, i64, Disposition), DbError> {
+        let (id, disposition) = mutate(&self.0, true, || {
+            let (id, disposition) = self.begin(source)?;
+            if matches!(disposition, Disposition::New) {
+                self.record_source(
+                    id,
+                    source.archive,
+                    source.member,
+                    source.name,
+                    source.archive_bytes,
+                    source.member_bytes,
+                )?;
+            }
+            persist(id).map_err(DbError::Receipt)?;
+            Ok((id, disposition))
+        })?;
+        Ok((self, id, disposition))
+    }
+
+    fn begin(&self, source: Source<'_>) -> Result<(i64, Disposition), DbError> {
         let mut id = 0;
         let mut disposition = VarCharArray::<32>::default();
         let mut stmt = self
@@ -186,7 +250,7 @@ impl Writer {
         Ok((id, value))
     }
 
-    pub fn record_source(
+    fn record_source(
         &self,
         id: i64,
         archive: &str,
@@ -230,29 +294,28 @@ impl Writer {
         {
             return Err("invalid failure diagnostic".into());
         }
-        self.0
-            .execute(
-                "CALL CHADDR.FAIL_IMPORT(?,?)",
-                (&id, &reason.into_parameter()),
-                Some(30),
-            )
-            .map_err(diagnostic)?;
-        Ok(())
+        mutate(&self.0, true, || {
+            self.0
+                .execute(
+                    "CALL CHADDR.FAIL_IMPORT(?,?)",
+                    (&id, &reason.into_parameter()),
+                    Some(30),
+                )
+                .map_err(diagnostic)?;
+            Ok(())
+        })
     }
 
-    pub fn publish(&self, id: i64) -> Result<(), DbError> {
-        self.0
-            .execute("CALL CHADDR.PUBLISH(?)", &id, Some(1800))
-            .map_err(diagnostic)?;
-        Ok(())
-    }
-
-    pub fn state(&self, id: i64) -> Result<State, DbError> {
+    pub fn state(&self, id: i64, digest: &str) -> Result<State, DbError> {
         match scalar(
             self.0
                 .execute(
-                    "SELECT STATE FROM CHADDR.ATTEMPT WHERE ATTEMPT_ID=?",
-                    &id,
+                    "SELECT CASE WHEN a.state='STAGING' AND NOT EXISTS \
+                    (SELECT 1 FROM chaddr.admitted_import i WHERE i.attempt_id=a.attempt_id) THEN 'INCONSISTENT' \
+                    WHEN a.state='PUBLISHED' AND a.admitted_generation IS NOT NULL AND NOT EXISTS \
+                    (SELECT 1 FROM chaddr.completed_import c WHERE c.attempt_id=a.attempt_id) THEN 'INCONSISTENT' ELSE a.state END \
+                    FROM chaddr.attempt a WHERE a.attempt_id=? AND a.archive_sha256=?",
+                    (&id, &digest.into_parameter()),
                     Some(15),
                 )
                 .map_err(diagnostic)?,
@@ -262,6 +325,7 @@ impl Writer {
             "STAGING" => Ok(State::Staging),
             "PUBLISHED" => Ok(State::Published),
             "FAILED" => Ok(State::Failed),
+            "INCONSISTENT" => Err("inspect the attempt, lease and publication evidence before recovery".into()),
             _ => Err("unknown import state".into()),
         }
     }

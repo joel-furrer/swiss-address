@@ -5,13 +5,8 @@ let
   workstation = "192.168.56.1/32";
 in
 {
-  services.swiss-address.settings.listen = "${address}:8786";
+  services.swiss-address.listen.address = address;
   environment.variables.SWISS_ADDRESS_API_URL = "http://${address}:8786/api/v1";
-
-  systemd.services.swiss-address = {
-    wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-  };
 
   # The greenfield guest uses the NixOS iptables firewall.
   networking.firewall.extraCommands = ''

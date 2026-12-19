@@ -35,6 +35,18 @@
       product = import ./nix/product.nix { inherit pkgs; };
       manual = import ./nix/manual.nix { inherit pkgs self product; };
       contract = import ./nix/api-contract.nix { inherit pkgs; };
+      vmTests = useKvm: {
+        greenfield-test = import ./nix/greenfield-test.nix { inherit pkgs self useKvm; };
+        db2-lifecycle-test = import ./nix/tests/db2-lifecycle.nix { inherit self pkgs useKvm; };
+        remote-transport-test = import ./nix/tests/remote-transport.nix {
+          inherit pkgs useKvm;
+          module = self.nixosModules.default;
+        };
+        module-test = import ./nix/module-test.nix {
+          inherit pkgs useKvm;
+          module = self.nixosModules.default;
+        };
+      };
       rustTools = with pkgs; [
         rustc
         cargo
@@ -43,7 +55,15 @@
       ];
     in
     {
+      # A callPackage function keeps the unfree derivation out of package enumeration.
+      lib.db2Client = import ./nix/packages/db2-client.nix;
+      nixosModules.postdata-client.imports = [
+        self.nixosModules.default
+        self.nixosModules.db2
+        ./nix/modules/postdata-client.nix
+      ];
       nixosModules.default = self.nixosModules.swiss-address;
+      nixosModules.db2 = import ./nix/modules/db2.nix { inherit self; };
       nixosModules.swiss-address = import ./nix/module.nix { inherit self; };
       overlays.default = final: _: {
         swiss-address = import ./nix/product.nix { pkgs = final; };
@@ -56,24 +76,24 @@
         ];
       };
 
-      packages.${system} = {
-        inherit manual;
-        default = product;
-        swiss-address = product;
-        swiss-address-headless = import ./nix/product.nix {
-          inherit pkgs;
-          withDemo = false;
-        };
-        greenfield-test = import ./nix/greenfield-test.nix { inherit pkgs self; };
-        module-test = import ./nix/module-test.nix {
-          inherit pkgs;
-          module = self.nixosModules.default;
-        };
-        rocky-service = import ./nix/rocky-service.nix { inherit pkgs product; };
+      packages.${system} =
+        vmTests false
+        // (pkgs.lib.mapAttrs' (name: value: pkgs.lib.nameValuePair (name + "-kvm") value) (vmTests true))
+        // {
+          inherit manual;
+          default = product;
+          swiss-address = product;
+          swiss-address-headless = import ./nix/product.nix {
+            inherit pkgs;
+            withDemo = false;
+          };
+          rocky-service = import ./nix/rocky-service.nix { inherit pkgs product; };
 
-        repository-hooks = quality.install;
-        repository-check = quality.gate;
-      };
+          db2-client-installer = pkgs.callPackage ./nix/packages/db2-client-installer.nix { };
+          postdata-tools = pkgs.callPackage ./nix/packages/postdata-tools.nix { };
+          repository-hooks = quality.install;
+          repository-check = quality.gate;
+        };
       apps.${system} = {
         default = {
           type = "app";
@@ -90,6 +110,34 @@
       checks.${system} = {
         inherit manual;
         examples = import ./nix/example-check.nix { inherit pkgs self; };
+        db2-module = import ./nix/tests/db2-module.nix { inherit pkgs self; };
+        client-layout =
+          assert !(builtins.tryEval (pkgs.callPackage self.lib.db2Client { }).drvPath).success;
+          pkgs.runCommand "swiss-address-client-layout-fixture" { } ''
+            ${pkgs.python3}/bin/python3 -I ${./nix/tests/client-layout.py} ${./nix/packages/db2-client-layout.py}
+            installer=${self.packages.${system}.db2-client-installer}/bin/swiss-address-install-client
+            if "$installer" install /missing 2>log; then exit 1; fi
+            grep -F 'Usage:' log
+            if "$installer" install --record-existing-acceptance "$installer" 2>log; then exit 1; fi
+            grep -F 'outside the Nix store' log
+            ${pkgs.shellcheck-minimal}/bin/shellcheck -s bash ${./nix/packages/db2-client-root.sh}
+            touch "$out"
+          '';
+        admin = import ./nix/tests/admin.nix { inherit pkgs self; };
+        listen = import ./nix/tests/listen.nix { inherit pkgs; };
+        odbc = import ./nix/tests/odbc.nix { inherit pkgs self; };
+        odbc-transport = pkgs.runCommand "swiss-address-odbc-transport" { } ''
+          ${pkgs.python3}/bin/python3 ${./acceptance/odbc_transport.py} \
+            ${self.packages.${system}.swiss-address-headless}/bin/swiss-address \
+            ${pkgs.psqlodbc}/${pkgs.psqlodbc.driver}
+          touch "$out"
+        '';
+        greenfield-image-list = pkgs.runCommand "swiss-address-image-list-regression" { } ''
+          bash ${./nix/tests/empty-image-list.sh} true
+          if bash ${./nix/tests/empty-image-list.sh} false; then exit 1; fi
+          if bash ${./nix/tests/empty-image-list.sh} echo; then exit 1; fi
+          touch "$out"
+        '';
         workspace = product;
         documentation = pkgs.runCommand "swiss-address-documentation" { } ''
           ${

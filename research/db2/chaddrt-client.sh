@@ -3,6 +3,10 @@
 set +x
 set -euo pipefail
 umask 077
+if [[ -v SWISSADDRESS_TEST_PASSWORD ]]; then
+    echo "Unset the password environment variable. Supply a protected password file or use the prompt." >&2
+    exit 2
+fi
 
 : "${CHADDR_CLI_ROOT:?absolute path to the approved 64-bit IBM clidriver directory}"
 : "${CHADDR_TLS_HOST:?certificate DNS name of the approved Db2 server}"
@@ -47,10 +51,16 @@ export ODBCSYSINI="$config_dir" ODBCINI="$config_dir/odbc.ini"
 export DB2_CLI_DRIVER_INSTALL_PATH="$CHADDR_CLI_ROOT" LD_LIBRARY_PATH="$CHADDR_CLI_ROOT/lib:/usr/lib64"
 export SWISSADDRESS_TEST_DSN=CHADDRT SWISSADDRESS_TEST_SERVER=CHADDRT
 "$CHADDR_CLI_ROOT/bin/db2cli" validate -dsn CHADDRT
-if [[ -z "${SWISSADDRESS_TEST_PASSWORD:-}" ]]; then
-    IFS= read -rs -p "CHADDRT test account password: " SWISSADDRESS_TEST_PASSWORD
+run_probe() {
+    /lib64/ld-linux-x86-64.so.2 --inhibit-cache --library-path "$LD_LIBRARY_PATH" "$probe"
+}
+if [[ -n ${SWISSADDRESS_TEST_PASSWORD_FILE:-} ]]; then
+    exec 3<"$SWISSADDRESS_TEST_PASSWORD_FILE"
+    [[ -f /proc/self/fd/3 ]] && (( (8#$(stat -Lc %a /proc/self/fd/3) & 077) == 0 )) ||
+        { echo "Supply a private, regular reader credential." >&2; exit 2; }
+    run_probe <&3 3<&-
+else
+    IFS= read -rs -p "CHADDRT test account password: " private_password
     echo >&2
-    export SWISSADDRESS_TEST_PASSWORD
+    printf '%s\n' "$private_password" | run_probe
 fi
-# Use the Rocky loader and libraries even for a probe built in the Nix development shell.
-/lib64/ld-linux-x86-64.so.2 --inhibit-cache --library-path "$LD_LIBRARY_PATH" "$probe"

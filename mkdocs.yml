@@ -17,6 +17,10 @@ theme:
         - navigation.sections
         - search.highlight
     palette:
+        - media: "(prefers-color-scheme)"
+          toggle:
+              icon: material/brightness-auto
+              name: Use light theme
         - media: "(prefers-color-scheme: light)"
           scheme: default
           primary: white
@@ -30,7 +34,7 @@ theme:
           accent: deep orange
           toggle:
               icon: material/weather-sunny
-              name: Switch to light theme
+              name: Use system theme
 plugins:
     - search
 markdown_extensions:
@@ -48,27 +52,43 @@ validation:
     links:
         not_found: warn
         anchors: warn
+extra_css:
+    - assets/diagrams/diagrams.css
+extra_javascript:
+    - assets/diagrams/mermaid.min.js
+    - assets/diagrams/init.js
 nav:
-    - Getting started: index.md
-    - Installation:
-          - CLI and API hosts: docs/guide/install.md
+    - Start here: index.md
+    - Tutorials:
+          - First installation and first address: docs/guide/first-address.md
+          - Rocky and NixOS installation commands: docs/guide/rocky-vm.md
           - Standalone NixOS with Db2: examples/greenfield/README.md
-    - Configuration:
-          - Service, database and environment: docs/product.md
-          - NixOS options: reference/options.md
-    - Deployment examples:
-          - Host configurations: docs/guide/examples.md
-          - Private HTTP, Nginx and TLS: examples/greenfield/web-access.md
-    - Dataset management: docs/guide/datasets.md
-    - Operations: docs/guide/operations.md
+    - How-to guides:
+          - Install and update the CLI or API: docs/guide/install.md
+          - Configure the IBM client, ODBC and TLS: docs/guide/db2-client.md
+          - Connect through restricted SSH: docs/guide/ssh-reader.md
+          - Run a local Db2 server: docs/guide/db2-server.md
+          - Select a deployment profile: docs/guide/examples.md
+          - Configure private HTTP and HTTPS: examples/greenfield/web-access.md
+          - Import and reconcile a delivery: docs/guide/datasets.md
+          - Provision, migrate or roll back: docs/guide/database-administration.md
+          - Monitor, back up and restore: docs/guide/operations.md
+          - Manage credentials and recover a service: docs/guide/security-and-recovery.md
+          - Troubleshoot a failure: docs/guide/troubleshooting.md
     - Reference:
-          - CLI: docs/cli.md
+          - Configuration files and environment: docs/product.md
+          - NixOS module options: reference/options.md
+          - CLI commands: docs/cli.md
           - Executable help: reference/commands.md
           - HTTP API and OpenAPI: docs/api.md
-          - Flake and platforms: docs/guide/platforms.md
-    - Troubleshooting: docs/guide/troubleshooting.md
-    - Development:
-          - Architecture and development: docs/guide/development.md
-          - Independent qualification: docs/qualification.md
+          - Flake outputs and runtime requirements: docs/guide/platforms.md
+          - Database objects and privileges: db/README.md
+    - Explanation:
+          - Architecture and data lifecycle: docs/architecture.md
+          - Deployment, migration and recovery decisions: docs/adr/0004-nixos-deployment.md
+    - Contributors and maintainers:
+          - Development and manual preview: docs/guide/development.md
           - Contributing and releases: CONTRIBUTING.md
+          - Release acceptance: docs/reviews/rc1-results.md
+          - Independent installation evidence: docs/qualification.md
           - Security reporting: SECURITY.md

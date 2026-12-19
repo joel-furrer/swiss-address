@@ -1,5 +1,9 @@
 # Install a CLI or API host
 
+**[Install 0.3.0-rc.1 on Rocky or NixOS](rocky-vm.md), schema 010.** Keep the released 006 walkthrough and this candidate separate. Pin the reviewed input and record its revision, binary paths and lockfile before installation. For an existing server install the [unmodified reader client](db2-client.md#full-unmodified-installation), supply its service environment and a protected reader credential, then follow the reader steps below. For a database host follow [first local installation](examples.md#first-local-installation) and the [010 cutover](database-administration.md#check-the-010-cutover) before importing. Rehearse on a copy while qualification is open.
+
+From a clean checkout of the approved revision run `git rev-parse HEAD`, `nix run --no-update-lock-file .#default -- --version` and `nix run --no-update-lock-file .#default -- config check`. Expect `swiss-address 0.3.0` and `Configuration valid`. The tagged example below installs the published release.
+
 ## Install the CLI
 
 1. On an x86_64 Linux workstation, open Bash as your ordinary user. Install Nix using your system administrator's supported method. Check `nix --version`. Enable the `nix-command` and `flakes` experimental features, or pass `--extra-experimental-features 'nix-command flakes'` to each Nix invocation.
@@ -9,6 +13,7 @@
     ref=github:joel-furrer/swiss-address/v0.2.1
     nix run "$ref" -- --version
     nix run "$ref" -- config check
+    nix shell "$ref#swiss-address-headless" -c swiss-address --version
     ```
 
     Expect `swiss-address 0.2.1` and `Configuration valid`. For a persistent user installation run `nix profile install "$ref"`. Open a new login shell and run `swiss-address --version`. On newer Nix, `nix profile add` is the preferred spelling.
@@ -37,31 +42,46 @@ nix profile list
 
 ## Configure a declarative host
 
-In a root Bash shell on the NixOS host, retain its existing boot and hardware configuration. For a host already managed by a flake, merge the input and module into its current configuration. On a fresh host with `/etc/nixos/configuration.nix` and no host flake, the following installs the complete template. The template selects the CLI and names the configuration `address`.
+Use an x86_64 Linux host flake with its existing hardware and boot configuration. The following example assumes a clean local Git checkout containing the **reviewed candidate commit** at `/srv/src/swiss-address`. The new modules and examples are absent from v0.2.1. Use a reviewed Git source available to the host, pin its revision in `flake.lock` and keep the source available for future evaluations.
 
-```bash
-set -euo pipefail
-cd /etc/nixos
-test -f configuration.nix
-for file in flake.nix flake.lock cli.nix; do
-    test ! -e "$file"
-done
-base=https://joel-furrer.github.io/swiss-address/examples/host
-for file in flake.nix flake.lock cli.nix; do
-    curl --fail --show-error --location "$base/$file" --output "$file" || exit 1
-done
-nixos-rebuild build --flake path:/etc/nixos#address
-nixos-rebuild switch --flake path:/etc/nixos#address
-swiss-address --version
+```nix
+{
+    inputs.swiss-address.url = "git+file:///srv/src/swiss-address";
+    inputs.nixpkgs.follows = "swiss-address/nixpkgs";
+    outputs = inputs@{ nixpkgs, swiss-address, ... }: {
+        nixosConfigurations.address = nixpkgs.lib.nixosSystem {
+            system = "x86_64-linux";
+            specialArgs = { inherit inputs; };
+            modules = [
+                ./configuration.nix
+                {
+                    environment.systemPackages = [
+                        swiss-address.packages.x86_64-linux.swiss-address
+                    ];
+                }
+                # For a reader, also include the following module.
+                # (swiss-address + "/examples/nixos/remote-tls.nix")
+            ];
+        };
+    };
+}
 ```
 
-Check for a successful generation switch and version 0.2.1. Keep the lock with the host configuration. [Host flake](../../examples/host/flake.nix) · [CLI module](../../examples/host/cli.nix)
+Only the CLI is installed above. Choose `swiss-address-headless` to omit demo assets. The [v0.2.1 host flake](../../examples/host/flake.nix) and [CLI module](../../examples/host/cli.nix) remain a pinned release example. No overlay, development shell, Pages download or copy of the application modules is required.
+
+From the host configuration directory, track any new host files in Git if using a Git flake. Run `nix flake lock`, compare the SwissAddress revision and source hash with the reviewed input, and keep the lock with the host. Build before activation.
+
+```bash
+nix build --no-update-lock-file --no-link .#nixosConfigurations.address.config.system.build.toplevel
+```
+
+During an approved change window run `nixos-rebuild switch --flake .#address` as the host administrator. Confirm `swiss-address --version`. For CLI-only work, `config check`, `--version` and offline archive inspection need no Db2 client. HTTP queries need the API. Direct database administration needs the appropriate local IBM tools, profile, credentials and authority.
 
 ## Serve an existing database
 
-1. Have the DBA prepare a dedicated UTF-8 Db2 database, the six migrations and restricted reader. Obtain the exact database name, DSN, reader identity, server address and TLS trust configuration. Install an entitled full IBM client and configure its instance, adapter and driver cache using the [reader procedure](../product.md#configure-a-reader).
-2. On the NixOS API host as root, save the [existing-server module](../../examples/nixos.nix) as `/etc/nixos/reader.nix`. Add `./reader.nix` to the host flake's modules beside `./cli.nix`. Set the existing database, DSN, IBM client paths and runtime credential file. Create that file with restrictive permissions using the host's secret manager.
-3. Build and switch the host as above. In guest Bash run `systemctl is-active swiss-address`, `swiss-address health` and `swiss-address edition`. A published installation returns its archive digest. Use the [configuration reference](../product.md#server-configuration) and [driver diagnostics](troubleshooting.md) if readiness fails.
+1. Ask the DBA for a dedicated UTF-8 database, compatible [manifest and privileges](database-administration.md), read-only identity, endpoint and trust settings. An existing server may run on any supported Db2 platform. Provisioning and backup stay with its operator.
+2. Add the [TLS module](../../examples/nixos/remote-tls.nix) shown above, or select another [deployment example](examples.md). Replace the example host and port using `services.swiss-address.database.host` and `.port`. Install a qualified [IBM client](db2-client.md), supply the public CA and install the runtime reader password before starting the service. Keep the host free of writer and instance credentials.
+3. Build and switch the named host. Check `systemctl is-active swiss-address`, then `/api/v1/live` and `/api/v1/ready` on loopback. `swiss-address health` checks readiness. Check `swiss-address edition` after publication. Investigate any 503 before routing traffic. [Driver diagnostics](troubleshooting.md)
 
 ## Rocky and other Linux hosts
 

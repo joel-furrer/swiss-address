@@ -1,4 +1,5 @@
 """Build a curated operator manual from the repository and installed interfaces."""
+import html
 import json
 import os
 import posixpath
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import tomllib
 from html.parser import HTMLParser
+from importlib.metadata import distribution
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
@@ -22,6 +24,20 @@ def navigation(items):
                 yield from navigation(value)
             else:
                 yield value
+
+
+def diagram_figure(match):
+    source = match[1]
+    title = re.search(r"^ +accTitle: (.+)$", source, re.M)
+    description = re.search(r"^ +accDescr: (.+)$", source, re.M)
+    if not title or not description:
+        raise ValueError("Manual diagrams require a Mermaid accTitle and accDescr")
+    return (
+        '<div class="diagram-grid"><figure class="diagram"><figcaption><strong>'
+        + html.escape(title[1]) + "</strong>" + html.escape(description[1])
+        + '</figcaption><pre class="swiss-diagram">' + html.escape(source)
+        + "</pre></figure></div>"
+    )
 
 
 def command_reference(cli_guide):
@@ -83,8 +99,9 @@ def build(root, options, site, work):
     sources = {name: name for name in navigation(config["nav"])}
     sources["docs/guide/index.md"] = "index.md"
     del sources["index.md"]
-    assets = ["docs/openapi.json", "examples/config.toml", "examples/nixos.nix", "examples/nixos-importer.nix"]
+    assets = ["LICENSE", "docs/mermaid-LICENSE.txt", "docs/openapi.json", "examples/config.toml", "examples/nixos.nix", "examples/nixos-importer.nix"]
     assets.extend("examples/host/" + name for name in ("flake.nix", "flake.lock", "cli.nix"))
+    assets.extend(str(path.relative_to(root)) for path in sorted((root / "examples/nixos").glob("*.nix")))
     release = json.loads((root / "examples/host/flake.lock").read_text())["nodes"]["swiss-address"]["locked"]
     guide = (root / "examples/greenfield/README.md").read_text()
     if f'/tar.gz/{release["rev"]}"' not in guide or f'sha256 = "{release["narHash"]}"' not in guide:
@@ -100,6 +117,21 @@ def build(root, options, site, work):
             f'Documentation revision <a href="{config["repo_url"]}/tree/{revision}">{revision[:12]}</a>'
             f' · SwissAddress {version}'
         )
+    diagram_assets = pages / "assets" / "diagrams"
+    diagram_assets.mkdir(parents=True)
+    shutil.copyfile(os.environ["mermaidBundle"], diagram_assets / "mermaid.min.js")
+    shutil.copyfile(root / "docs/diagrams.js", diagram_assets / "init.js")
+    shutil.copyfile(root / "docs/diagrams.css", diagram_assets / "diagrams.css")
+    theme = distribution("mkdocs-material")
+    notices = pages / "assets" / "notices"
+    notices.mkdir()
+    for asset in theme.files:
+        if asset.parts[-2:] == ("licenses", "LICENSE") and asset.parts[0].endswith(".dist-info"):
+            shutil.copyfile(theme.locate_file(asset), notices / "mkdocs-material.txt")
+            break
+    else:
+        raise ValueError("Missing Material for MkDocs license")
+    shutil.copyfile(theme.locate_file("material/templates/.icons/material/LICENSE"), notices / "material-icons.txt")
     for asset in assets:
         dst = pages / asset
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -111,9 +143,9 @@ def build(root, options, site, work):
             dst.write_text(command_reference((root / "docs/cli.md").read_text()))
             continue
         if dest == "reference/options.md":
-            lines = ["# NixOS module options", "Options under `services.swiss-address` in the released module. Enabling the demo selects the full package.", "| Option | Type | Default | Purpose |", "| --- | --- | --- | --- |"]
+            lines = ["# NixOS module options", "Options from the application and optional database modules in this checkout.", "| Option | Type | Default | Purpose |", "| --- | --- | --- | --- |"]
             for opt in sorted(json.loads(options.read_text()), key=lambda o: o["name"]):
-                name = opt["name"].removeprefix("services.swiss-address.")
+                name = opt["name"]
                 lines.append(f'| `{name}` | {opt["type"]} | `{json.dumps(opt["default"])}` | {opt["description"]} |')
             dst.write_text("\n\n".join(lines[:2]) + "\n\n" + "\n".join(lines[2:]) + "\n")
             continue
@@ -132,6 +164,13 @@ def build(root, options, site, work):
                 target = f'{config["repo_url"]}/{kind}/{source_ref}/{path}'
             return "](" + target + ("#" + url.fragment if url.fragment else "") + ")"
         content = re.sub(r"\]\(([^\s)]+)\)", link, (root / source).read_text())
+        content = re.sub(
+            r"^```mermaid\n(.*?)^```$",
+            diagram_figure,
+            content, flags=re.M | re.S,
+        )
+        # Adjacent diagrams share a row when the article has room for both.
+        content = content.replace('</figure></div>\n\n<div class="diagram-grid"><figure', '</figure><figure')
         dst.write_text(content)
     (work / "mkdocs.yml").write_text(yaml.safe_dump(config, sort_keys=False))
     subprocess.run(["mkdocs", "build", "--strict", "--site-dir", str(site)], cwd=work, check=True)

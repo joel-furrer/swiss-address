@@ -19,7 +19,7 @@ pkgs.testers.runNixOSTest {
         vlans = lib.mkForce [ ];
         # Exercise the actual stock storage settings with all network interfaces absent.
         qemu.networkingOptions = lib.mkOverride 40 [ "-nic none" ];
-        # The local builder advertises KVM but fails hardware VM entry.
+        # Keep the restricted guest reproducible on software-only builders.
         qemu.options = [ "-machine accel=tcg" ];
         memorySize = lib.mkForce 2048;
       };

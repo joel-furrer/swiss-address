@@ -29,7 +29,7 @@ nix flake lock
 sudo nixos-rebuild switch --flake ".#$host"
 ```
 
-The independent installation below uses one pinned amd64 IBM image, its matching client profile, fixed SQL migration and import roles, and a privileged container. These constraints travel together. The optional example uses the NixOS OCI container options directly. The public application module has no local server or Docker dependency.
+The independent installation below uses one pinned amd64 IBM image, its matching client profile, fixed SQL migration and import roles, and a privileged container. These constraints travel together. The candidate guest consumes `nixosModules.db2`, `nixosModules.default`, the opt-in `nixosModules.postdata-client` profile and `packages.x86_64-linux.postdata-tools`. The profile keeps the co-located POSTDATA external DSN, registry and instance cache layout for existing deployments. Its compatibility import remains at `modules/ibm-client.nix`. Never combine this profile with a managed driver. The example owns the guest's SSH, network, proxy, storage choices, swap, Nix policy, credentials paths and demo selection. The public application module has no local server or Docker dependency.
 
 ## Prepare the independent guest
 
@@ -54,24 +54,37 @@ From guest root Bash, run `findmnt -t vboxsf,9p,virtiofs` and `grep -w vboxsf /p
 
 Inspect `nproc`, `free -h`, `swapon --show`, `df -h /` and `ip -br address` on the guest. The qualified guest has four vCPUs, 8192 MiB RAM and an 80 GiB virtual disk. The Db2 12.1.5 Community certificate reports four cores and 8 GB. Check the VM allocation and applicable terms. The container also has four CPUs and 6 GiB. Its privileged mode and Docker socket grant guest-level administrative access. Reserve both for this dedicated deployment. [IBM edition limits](https://www.ibm.com/docs/en/db2/12.1.x?topic=editions-functionality-in-db2-product) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
 
-In a **root Bash shell on a fresh guest**, save the original configuration outside the flake and copy the reviewed example from the release tag. This procedure assumes a clean host with an existing configuration.nix and no host flake. The archive URL uses the release commit and Nix verifies its unpacked content hash, so the copy step also works when anonymous GitHub API requests are rate-limited. Its lockfile pins the 0.2.1 package source at `f51abd0f90e4f7c230fe2944ffa94b28b077bcd5`, a commit included in that release. Keep this and the following command blocks in order. Keep secrets and Swiss Post archives outside the flake directory.
+For the published v0.2.1 workflow, obtain its verified source and follow the guide inside that release. This command prints the immutable directory:
 
 ```bash
-set -euo pipefail
-cd /etc/nixos
-backup=$(mktemp -d /root/nixos-before-postdata.XXXXXXXX)
-test -f configuration.nix
-for file in flake.nix flake.lock image.nix modules ops; do
-    test ! -e "$file"
-done
-cp -a /etc/nixos "$backup/"
-source=$(nix --extra-experimental-features 'nix-command flakes' eval --raw --expr '
+nix --extra-experimental-features 'nix-command flakes' eval --raw --expr '
     builtins.fetchTarball {
         url = "https://codeload.github.com/joel-furrer/swiss-address/tar.gz/26918539c3fc2cd872cf8e9e2f7ebb5beb9e9fec";
         sha256 = "sha256-JkSSU/2qTegopb6zjM2UhMG7SZzNo1z8NofWsgmIm+s=";
-    }')
-cp -R --no-preserve=mode "$source/examples/greenfield/"{flake.nix,flake.lock,image.nix,modules,ops} .
+    }'
 ```
+
+To use the candidate, obtain the reviewed Git checkout on the guest. The template imports server, administration and client modules from that input. Copy only the host flake and host-specific policy. In root Bash on a fresh guest, set `source` to the absolute checkout path, then run:
+
+```bash
+set -euo pipefail
+test -f "$source/flake.nix"
+cd /etc/nixos
+test -f configuration.nix
+for path in flake.nix flake.lock modules; do
+    if [[ -e "$path" || -L "$path" ]]; then
+        printf 'Existing %s requires reconciliation before installation.\n' "$path" >&2
+        exit 1
+    fi
+done
+backup=$(mktemp -d /root/nixos-before-postdata.XXXXXXXX)
+cp -a /etc/nixos "$backup/"
+install -m0644 "$source/examples/greenfield/flake.nix" .
+mkdir modules
+cp "$source/examples/greenfield/modules/"{foundation,web-private,web-proxy}.nix modules/
+```
+
+Replace the template's relative swiss-address input URL with the reviewed revision that includes the public db2 and postdata-client modules and postdata-tools package. For an unpublished checkout use `git+file:///absolute/path/to/swiss-address` on this guest and keep the checkout available. Pin the reviewed commit for a repeatable deployment. Run `nix flake lock` in /etc/nixos. After reviewing the image terms, explicitly set `services.swiss-address-db2.acceptLicense = true;` in the host configuration. The example enables the instance only on its postdata host. The module's default requires the operator to make this decision. [Server administration and adoption](../../docs/guide/db2-server.md)
 
 Keep the guest's hardware, boot, user and network settings in its original configuration. For a non-root administrator, first verify a second key-based SSH session and run `sudo -i` to enter guest root Bash. Confirm `id -u` prints 0. Inspect `ip -br address` and `ip route` to identify the management interface. If the base host already defines SSH or firewall settings, reconcile overlapping values before switching. Match the SSH firewall interface in `modules/foundation.nix` to the trusted adapter before switching. The base listener is loopback. To enable direct access or Nginx, select the corresponding host module now. [Web access modes](web-access.md)
 
@@ -83,30 +96,32 @@ jq -r '.nodes["swiss-address"].locked.rev' /etc/nixos/flake.lock
 swiss-address --version
 ```
 
-The system generation installs four `postdata-*` administrative commands with their runtime dependencies. Tmpfiles creates the private directory, database, backup, incoming and work directories with the required ownership. Units check for their runtime prerequisite files. A fresh rebuild can finish before credentials or the client exist. The optional `postdata-bootstrap` output remains available for an engine-and-tools-only installation.
+The system generation installs the operator commands and creates protected controller state. A fresh generation waits for explicit instance initialization. The bootstrap output remains available for engine and client preparation. On that output, explicitly preload the documented image digest with Docker before running postdata-prepare-client.
 
 ## Initialize the server, client and empty database
 
-Run as **guest root**. Execute the license acceptance command only after reviewing and accepting IBM's terms for this guest. It creates random instance and reader credentials in root-only storage. The next command obtains the digest in [image.nix](image.nix) from IBM if missing and creates the client profile using IBM's own utility. The OCI service reuses that image from guest Docker storage. IBM binaries and passwords stay out of the Nix store.
+Run in guest root Bash after reviewing IBM's terms. Preload reaches the registry explicitly. Client preparation and ordinary server boots use the local image. Check `findmnt` against storage.mountPoints before preparing directories. On an **existing installation**, follow the checked adoption procedure in the server guide before starting the new unit.
 
 ```bash
 postdata-initialize-secrets --accept-ibm-license
+postdata-instance preload
+postdata-instance prepare-storage
 postdata-prepare-client
-systemctl start docker-postdata postdata-client-registry swiss-address
-timeout 10m bash -c 'until [[ $(docker inspect -f "{{.State.Health.Status}}" postdata) == healthy ]] && docker exec postdata id chaddrw >/dev/null; do sleep 5; done'
+postdata-instance initialize
+systemctl start postdata-client-registry swiss-address
 docker exec postdata su - db2inst1 -c 'db2level; db2licm -l; db2pd -osinfo'
-postdata-provision
-postdata-role chaddrm swiss-address migrate POSTDATA
-postdata-role chaddrm swiss-address migrate POSTDATA
+systemctl start swiss-address-provision
+systemctl start swiss-address-migrate
+systemctl start swiss-address-migrate
 docker exec postdata su - db2inst1 -c 'db2 connect to POSTDATA >/dev/null && db2 -x "select version,sha256,applied_at from chaddr.schema_migration order by version"'
 swiss-address health
 ```
 
-Credential initialization retains a complete pair. Client preparation checks the installed adapter, registry tool and instance profile on replay. Provisioning creates restrictive UTF-8 POSTDATA on an empty instance, records creation privately, then applies database grants and tuning. A replay with that receipt reapplies grants and configuration. Migration replay verifies all six checksums. If creation was interrupted before the receipt, the provisioner refuses to take over a populated catalog. Inspect the catalog, paths and backups before reconciling a partial installation. Keep `/var/lib/postdata-private` with the installation.
+Credential initialization retains a complete pair. Client preparation checks the installed adapter, registry tool and instance profile on replay. Provisioning creates restrictive UTF-8 POSTDATA on an empty instance, records creation privately, then applies database grants and tuning. The candidate refuses a provisioning replay with either a pending or completed receipt. Migration replay verifies the complete ledger. The released schema has six migrations and the candidate has seven. If creation was interrupted before the receipt, the provisioner refuses to take over a populated catalog. Inspect the catalog, paths and backups before reconciling a partial installation. Keep `/var/lib/postdata-private` with the installation. The candidate units serialize local maintenance. Older guests used `postdata-provision` and `postdata-role chaddrm swiss-address migrate POSTDATA`. Do not mix manual operations and unit starts. Follow the [candidate administration and recovery matrix](../../docs/guide/database-administration.md).
 
 ## Import or update a dataset
 
-Run in **guest root Bash** for each authorized Swiss Post archive. Use the [private archive transfer procedure](../../docs/guide/datasets.md) to place the intact ZIP in `/srv/postdata/incoming`. Preserve its original filename. Check its checksum against your source and inspect the effective date before running the separate publication command.
+For a fixed path or digest-pinned timer, compose the [public importer selection](../../docs/guide/examples.md#administrative-selections) with this guest. The following manual workflow retains arbitrary publisher filenames. Exclude scheduled and concurrent maintenance before starting. Run in **guest root Bash** for each authorized Swiss Post archive. Use the [private archive transfer procedure](../../docs/guide/datasets.md) to place the intact ZIP in `/srv/postdata/incoming`. Preserve its original filename. Check its checksum against your source and inspect the effective date before running the separate publication command.
 
 ```bash
 read -rp 'Original ZIP filename in /srv/postdata/incoming: ' name
@@ -128,19 +143,23 @@ postdata-role chaddrm swiss-address dataset list POSTDATA
 swiss-address edition
 ```
 
-Import validates, loads, computes statistics, verifies relationships and publishes. The same digest returns the existing published attempt. Keep future editions private until eligible. For a recorded interrupted run, enter its container work path in guest root Bash:
+On the 009 candidate the writer loads staging tables with native IMPORT and runs statistics. The separate verifier must reconcile the original ZIP and stored fields before first publication. Replay of a retained digest returns the existing attempt. Keep future editions private until eligible.
+
+Before recovery, fence writers and schedules on all hosts, ask the DBA to confirm utility and verifier quiescence, then [reconcile the exact database, receipt, stage digest, lease and outcome](../../docs/guide/database-administration.md#import-and-publish) on a fresh connection. For a confirmed publication perform no retry. Only for a confirmed unfinished attempt with a matching lease, enter the recorded container path in guest root Bash.
 
 ```bash
 read -rp 'Recorded /work/import-… directory: ' run_dir
 postdata-role chaddrw swiss-address import POSTDATA --recover "$run_dir"
 ```
 
-To activate a retained eligible edition, including a rollback, run in guest root Bash:
+Do not rehearse rollback of verified editions on the 009 checkpoint. Use the [010 correction](../../docs/guide/database-administration.md#check-the-010-cutover) on a disposable copy. For candidate activation or rollback, inspect the catalogue under a maintenance fence, including all pages if `more` is true. Take the active digest and generation from the same stable selection. Stop if either changes. Reinspect before resuming. After a restore discard old plans even if both match. Released 006 supports only the older digest check, which misses changes away and back. In guest root Bash on 009:
 
 ```bash
 read -rp 'Retained edition SHA-256: ' retained
-active=$(swiss-address edition | jq -er .id)
-postdata-role chaddrm swiss-address dataset activate POSTDATA "$retained" --expect-active "$active"
+postdata-role chaddrm swiss-address dataset list POSTDATA
+read -rp 'Reviewed active SHA-256: ' active
+read -rp 'Reviewed generation: ' generation
+postdata-role chaddrm swiss-address dataset activate POSTDATA "$retained" --expect-active "$active" --expect-generation "$generation"
 swiss-address edition
 ```
 
@@ -191,6 +210,8 @@ In rehearsal **guest root Bash**, verify the guest identity, confirm that POSTDA
 set -euo pipefail
 hostname
 test ! -e /var/lib/postdata-private/created
+test ! -e /var/lib/swiss-address-provision/created
+test ! -e /var/lib/swiss-address-provision/pending
 catalog=$(docker exec postdata su - db2inst1 -c 'db2 list db directory' 2>&1) || {
     [[ $catalog == *SQL1057W* || $catalog == *SQL1031N* ]] || { printf '%s\n' "$catalog" >&2; exit 1; }
 }
@@ -232,17 +253,19 @@ timeout 10m bash -c 'until [[ $(docker inspect -f "{{.State.Health.Status}}" pos
 native_hash=$(sha256sum "$(command -v swiss-address)" | cut -d' ' -f1)
 container_hash=$(docker exec postdata sha256sum /usr/local/bin/swiss-address | cut -d' ' -f1)
 test "$native_hash" = "$container_hash"
-postdata-role chaddrm swiss-address migrate POSTDATA
-postdata-role chaddrm swiss-address migrate POSTDATA
+systemctl start swiss-address-migrate
+systemctl start swiss-address-migrate
 swiss-address health
 swiss-address edition
 ```
 
 Compare the digest and migration ledger with the recorded source, then run a known search and validation. Keep the rehearsal result and backup before deciding whether to upgrade the serving host.
 
-**Database server.** The image digest, client adapter, registry version, license, and mounted data format must be compatible. Follow IBM's supported upgrade path for the chosen fix pack. Review the digest in `image.nix`, both client modules/scripts and the identity hook. Restore a verified backup into an isolated qualified instance and test the matched client, migrations and active edition before scheduling cutover. Client preparation deliberately stops on an incompatible existing install. Retain the earlier runtime and a recoverable database backup. A Nix generation rollback changes software only.
+**Database server.** The image digest, client adapter, registry version, license, and mounted data format must be compatible. Follow IBM's supported upgrade path for the chosen fix pack. Review the digest in the pinned server profile, both client modules/scripts and the identity hook. Restore a verified backup into an isolated qualified instance and test the matched client, migrations and active edition before scheduling cutover. Client preparation deliberately stops on an incompatible existing install. Retain the earlier runtime and a recoverable database backup. A Nix generation rollback changes software only.
 
 ## Back up, recover and uninstall
+
+The candidate provides [offline backup and isolated restore units](../../docs/guide/database-administration.md#offline-backup-and-isolated-restore). Use a dedicated empty restore guest. The following manual procedures preserve the previous qualification workflow for existing operators. Keep them separate from automated maintenance, quiesce every other client and confirm target isolation before a restore.
 
 In **guest root Bash**, during an idle maintenance window, stop the API for the offline backup. The subshell restarts it on exit. Record the timestamp printed by Db2, verify the image, and keep an independently secured copy with the configuration, credentials and recovery records.
 

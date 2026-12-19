@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0-rc.1 — 2026-12-19
+
+[Install the prerelease](docs/guide/rocky-vm.md) for evaluation. The binary reports 0.3.0. Stable acceptance remains [open](docs/reviews/rc1-results.md). HTTP v1 is retained. Upgrade the database through 010 before starting the new reader.
+
+- Expose separate NixOS reader, Community server and manual administration configurations, managed ODBC, external DSN compatibility and service-scoped credentials.
+- Provide public tooling for hash-checked installation of the operator-supplied full unmodified IBM client outside the Nix store.
+- Verify the migration manifest on the reader connection, preserve publication locks across reads and bound diagnostic worker cleanup.
+- Add publication generations, guarded edition management and native IMPORT with independent verification before first publication. A separate verifier identity and new database grants are mandatory.
+- Preserve the HTTP v1 contract. Upgrade only in an offline maintenance window with compatible tools, a protected backup and an isolated restore rehearsal.
+- Restore guarded activation and retirement of verified editions with forward migration 010. Keep 001–009 unchanged and use matching 010 administrative tools.
+
 ## 0.2.1 — 2026-12-14
 
 - Document release-pinned CLI and NixOS installation, reader configuration, CLI commands and HTTP integration examples. Separate site qualification results from the public API guide.

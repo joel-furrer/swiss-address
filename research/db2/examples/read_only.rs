@@ -1,6 +1,9 @@
 //! Operator-invoked compatibility probe for a dedicated SwissAddress test DSN.
-use std::env;
 use std::process::ExitCode;
+use std::{
+    env,
+    io::{self, Read},
+};
 
 use odbc_api::parameter::VarCharArray;
 use odbc_api::{ConnectionOptions, Cursor, Environment, Error, IntoParameter};
@@ -52,6 +55,24 @@ fn check_scalar(result: Option<impl Cursor>, expected: Option<&str>) -> Result<(
     Ok(())
 }
 
+fn password(input: impl Read) -> Result<String, String> {
+    let mut value = String::new();
+    input
+        .take(4099)
+        .read_to_string(&mut value)
+        .map_err(|_| "invalid reader credential")?;
+    if value.ends_with('\n') {
+        value.pop();
+        if value.ends_with('\r') {
+            value.pop();
+        }
+    }
+    if value.is_empty() || value.len() > 4096 || value.contains(['\0', '\n', '\r']) {
+        return Err("invalid reader credential".into());
+    }
+    Ok(value)
+}
+
 fn probe() -> Result<(), String> {
     let dsn = required("SWISSADDRESS_TEST_DSN")?;
     let server = required("SWISSADDRESS_TEST_SERVER")?;
@@ -63,7 +84,7 @@ fn probe() -> Result<(), String> {
     } else {
         (
             required("SWISSADDRESS_TEST_USER")?,
-            required("SWISSADDRESS_TEST_PASSWORD")?,
+            password(io::stdin().lock())?,
         )
     };
     let environment = Environment::new().map_err(diagnostic)?;
@@ -118,6 +139,21 @@ fn main() -> ExitCode {
         Err(error) => {
             eprintln!("Db2 compatibility probe: {error}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::password;
+
+    #[test]
+    fn accepts_only_one_bounded_utf8_line() {
+        for input in ["é", "é\n", "é\r\n"] {
+            assert_eq!(password(input.as_bytes()).as_deref(), Ok("é"));
+        }
+        for input in [&b""[..], b"two\nlines", b"a\0b", b"\xff", &vec![b'x'; 4097]] {
+            assert!(password(input).is_err());
         }
     }
 }

@@ -89,11 +89,12 @@ def verify(cli, base, work_parent, fixture, statistics_helper=None):
         return command("chaddrw", "import", "CHADDRT", "--archive", path, "--work-parent", work_parent, ok=ok, state=state)
 
     first, a = write_archive("first", 0, "51")
-    second, b = write_archive("second", 1, "52", route="567800")
-    conflict, _ = write_archive("conflict", 1, "61")
+    second, b = write_archive("second", 2, "52", route="567800")
+    conflict, _ = write_archive("conflict", 2, "61")
     older, _ = write_archive("older", -1, "71")
-    unresolved, _ = write_archive("unresolved", 2, "63", route="987600")
-    orphan, _ = write_archive("orphan", 2, "64", orphan=True)
+    unresolved, _ = write_archive("unresolved", 3, "63", route="987600")
+    orphan, _ = write_archive("orphan", 3, "64", orphan=True)
+    intermediate, _ = write_archive("intermediate", 1, "65")
     stop = threading.Event()
     saw_first = threading.Event()
     saw_second = threading.Event()
@@ -140,6 +141,21 @@ def verify(cli, base, work_parent, fixture, statistics_helper=None):
         dataset("prune", b, "--expect-active", b, "--apply", ok=False, state="75023")
         dataset("prune", a, "--expect-active", b, "--apply", ok=False, state="75023")
         dataset("activate", a, "--expect-active", original, ok=False, state="75016")
+        generation = json.loads(dataset("list"))["generation"]
+        dataset("activate", b, "--expect-active", b, "--expect-generation", str(generation))
+        if json.loads(dataset("list"))["generation"] != generation:
+            raise AssertionError("no-op activation advanced the selection generation")
+        dataset("activate", a, "--expect-active", b, "--expect-generation", str(generation))
+        publish(intermediate, ok=False, state="75020")
+        dataset("activate", b, "--expect-active", a)
+        if json.loads(dataset("list"))["generation"] != generation + 2:
+            raise AssertionError("reactivation did not advance the selection generation")
+        dataset("activate", a, "--expect-active", b, "--expect-generation", str(generation),
+                ok=False, state="75016")
+        # A correct stale-plan rejection precedes the previous-edition guard.
+        # Never target the original edition in a destructive negative probe.
+        dataset("prune", a, "--expect-active", b, "--expect-generation", str(generation),
+                "--apply", ok=False, state="75016")
         dataset("activate", a, "--expect-active", b)
         assert [r["id"] for r in api("search", postcode="1234")["addresses"]] == ["51"]
         dataset("activate", original, "--expect-active", a)
@@ -148,6 +164,7 @@ def verify(cli, base, work_parent, fixture, statistics_helper=None):
         dataset("prune", b, "--expect-active", original, "--apply")
         dataset("activate", b, "--expect-active", original, ok=False, state="75022")
         publish(second, ok=False, state="75025")
+        publish(intermediate, ok=False, state="75020")
     finally:
         active = api("edition")["id"]
         if active in {a, b}:

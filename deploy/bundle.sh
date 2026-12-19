@@ -9,6 +9,7 @@ mkdir -p "$bundle"/{bin,deploy,share,ingest,db/migrations}
 install -m755 "$product/bin/swiss-address" "$bundle/bin/"
 install -m644 deploy/{odbc.ini,runtime.env,swiss-address.service} "$bundle/deploy"
 install -m644 deploy/swiss-address-runstats.sudoers "$bundle/deploy"
+install -m755 deploy/verify-publish "$bundle/deploy"
 install -Dm644 "$product/share/doc/swiss-address/third-party-notices.tar.gz" "$bundle/share/doc/swiss-address/third-party-notices.tar.gz"
 install -Dm644 LICENSE "$bundle/share/doc/swiss-address/LICENSE"
 install -m644 research/discovery/dictionary.tsv "$bundle/share"

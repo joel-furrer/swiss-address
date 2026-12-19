@@ -1,0 +1,29 @@
+# Operator documentation correction register
+
+The original audit covered `77b369eb4e4cb3c268c106371a99a1c5bb1dc483`. All nine documentation corrections are applied in the 009 working tree based on `9ee67aa`. These are editorial dispositions. They do not certify the changed runtime or waive the [desktop acceptance controls](phase8-desktop-readiness.md). Historical 006 and 008 results retain their original scope.
+
+## Correction outcomes
+
+| Finding | Change and location | Outstanding qualification |
+| --- | --- | --- |
+| DOC-81 · P1 | [Combined walkthrough](../guide/examples.md#first-local-installation), overview and development distinguish released 006 from 009. [Cutover](../guide/database-administration.md#check-the-009-cutover) checks nine ordered ledger and seal rows, directory and roles. The public documentation check derives the final migration number from the repository. | Rehearse fresh installation, historical upgrades and the final packaged deployment. |
+| DOC-82 · P1 | [Edition management](../product.md#edition-management), [Greenfield](../../examples/greenfield/README.md#import-or-update-a-dataset) and the [December runbook](../operations.md#december-2026-edition-on-postdata) use generation and digest. Reinspect pages and resumed operations. [Discard plans after restore](../guide/database-administration.md#reconcile-plans-after-restoration). | Repeat guarded activation, retirement and restored-branch checks on 009. |
+| DOC-83 · P1 | [Outputs](../guide/platforms.md) and [client instructions](../guide/db2-client.md#full-unmodified-installation) select the full external installation and public installer. Removed subset build commands. Server and client decisions remain separate. | No modified proprietary package approval or qualification. Verify installed inventory at the deployment site. |
+| DOC-84 · P1 | [Recovery](../guide/database-administration.md#import-and-publish), dataset and troubleshooting instructions require fresh state, lease, receipt and cross-host utility and verifier quiescence. Marked the previous interruption script historical. | The old script cannot prove quiescence. Retain REV-89 and separately qualify 009 interruption. |
+| DOC-85 · P2 | [Examples](../guide/examples.md) distinguish earlier full-client TLS evidence from configuration evaluation. | Recheck the deployed endpoint and trust policy. |
+| DOC-86 · P2 | [Troubleshooting](../guide/troubleshooting.md) separates remote readers, combined hosts, connection timeouts and HTTP 503. The accepted REV-81 correction bounds the diagnostic. | Confirm service and transport behavior for the current build on the intended host. |
+| DOC-87 · P2 | [Installation](../guide/install.md) and [combined host](../guide/examples.md#first-local-installation) distinguish the CLI, native package, container executable and external dependencies. | Compare actual executable identities before activation. |
+| DOC-88 · P2 | [Qualification instructions](../guide/database-administration.md#private-qualification) separate pointer waits from raw-query locks and CLP timings from API latency. | Preserve previous REV-87 evidence. Recheck changed manifest handling on 009. |
+| DOC-89 · P2 | [Worker guidance](../guide/db2-client.md#boot-outages-and-credential-rotation) covers the Rocky task limit, process and thread sizing, and draining mutable installations. | Measure the target unit under representative load. |
+
+## Cross-checks that should be retained
+
+* The README and `examples/host` describe the released CLI. `docs/guide/install.md` separates candidate host composition with `specialArgs` and a reviewed input. The code still prints `0.2.1`. Use the Git and store identities for the candidate. Do not relabel the historical Rocky deployment in `docs/operations.md` or the 006 release report in `docs/qualification.md`.
+* The candidate manual derives help from the executable and option references from the modules. Do not hand-edit generated pages. `scripts/check-docs.py` validates links, and `scripts/build-manual.py` checks command coverage and builds with strict mode. Neither validates prose claims about IBM. Keep release, public configuration, prior private operation and pending 009 results visibly distinct.
+* The supplied remote examples match managed port 50000, explicit TLS port 50001, certificate path and service credentials. Local server guidance matches the loopback, preloaded, pinned non-production Community Docker profile. Initial storage, explicit license review, provisioning, migration, native IMPORT and optional timers remain separate. External ODBC, proxy policy and runtime secret providers stay optional.
+* `docs/guide/operations.md` describes the standalone host, including its image-derived client and transient restore reader. Preserve those prerequisites. The independent profile's `nix/admin/physical.sh` requires a verified set, empty instance and new POSTDR path. Ledger, generation, selected digest and counts alone cannot establish restored search, history, grants or source fidelity.
+* The contributor workflow maps to `justfile`, `scripts/check-repository.py` and the locked development shell. Security reporting in `SECURITY.md` calls for redacted, private evidence. Keep contributor release steps and the deployed runner separate from this local review. This register does not authorize a release, a license change or infrastructure operations.
+
+## Release preparation follow-up
+
+The [acceptance record](release-acceptance.md) carries DOC-81 through DOC-89 forward as source corrections. The live walkthrough also exposed a 009 management defect. The guide distinguishes the 009 failure, forward 010 rehearsal, historical reads, exact seals, generation guards, software rollback and database recovery. Automated checks cannot certify a new independent operator installation.

@@ -4,10 +4,14 @@
   environment.systemPackages = [ config.services.swiss-address.package ];
   services.swiss-address = {
     enable = true;
-    passwordFile = "/var/lib/postdata-private/reader";
-    settings = {
-      demo = true;
-      database = "POSTDATA";
+    admin.execution = "docker-exec";
+    provisioning.enable = true;
+    provisioning.dataDirectory = "/database/data";
+    migration.enable = true;
+    settings.demo = true;
+    database = {
+      passwordFile = config.services.swiss-address-db2.credentials.readerPasswordFile;
+      name = "POSTDATA";
       dsn = "POSTDATA";
     };
   };
