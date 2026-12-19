@@ -1,0 +1,23 @@
+.version-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .4rem 1rem;
+    padding: .55rem max(1rem, calc((100% - 59rem) / 2));
+    border-bottom: 1px solid #ced5da;
+    background: #f5f7f8;
+    color: #233543;
+    font: 500 .8rem/1.5 system-ui, sans-serif;
+}
+.version-nav a { color: #005676; text-decoration: underline; text-underline-offset: .2em; }
+.version-nav [aria-current] { font-weight: 750; }
+.version-home { margin: 0; color: #182a37; background: #f5f7f8; font: 1rem/1.6 system-ui, sans-serif; }
+.version-home main { max-width: 42rem; margin: 10vh auto; padding: 2rem 1.25rem; }
+.version-home h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; letter-spacing: -.045em; }
+.version-home ul { padding: 0; list-style: none; }
+.version-home li + li { margin-top: .75rem; }
+.version-home a {
+    display: block; padding: 1.2rem 1.5rem; border: 1px solid #bbcbd1; border-radius: .4rem;
+    color: #064f6a; background: white; font-weight: 650; text-decoration: none;
+}
+.version-home a:hover, .version-home a:focus-visible { text-decoration: underline; border-color: #005676; }

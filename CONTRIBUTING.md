@@ -21,3 +21,9 @@ The workspace package version identifies the application. Use Semantic Versionin
 3. Verify the driver and migrations on CHADDRT, import a real archive, exercise a newer edition, interruption, concurrency, rollback and cleanup, and compare API behavior across publication. Verify the documented external integration examples.
 4. Review the actual diff and hosted result, integrate through the protected branch, verify the integrated tree and repeat essential checks. Roll out the versioned application, confirm the active dataset and preserve the last working release.
 5. Obtain maintainer approval before publishing a release. Keep existing tags and assets immutable. Tag a release only after its acceptance criteria, software license and public-history audit are complete. Exclude proprietary binaries and data from artifacts. Record any limits in the release notes.
+
+## Publish a documentation version
+
+Add the release label and the full reviewed **documentation commit** to [the Pages version list](docs/pages/versions.json). Keep published entries and their pins. Set `stable` to the new version only after the software release is stable. Order entries as they should appear in the selector. The pinned checkout must provide the Nix `manual` output and identify its revision in the footer.
+
+Open a documentation PR against main. CI builds the pinned manuals and assembles their version-specific routes, search indexes and selector. After merge, Pages deploys the result. The [documentation landing page](https://joel-furrer.github.io/swiss-address/) lists every version. Existing unversioned deep links serve the current stable manual.
