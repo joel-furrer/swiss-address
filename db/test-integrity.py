@@ -16,9 +16,10 @@ pinned = [
     "35eae5e332619540c52ef9b7b3e1ea6f1214ab06f95b2d55d0f7937c807292aa",
     "6d7f0a987c9f647f6f5a7dddecbcfe99dde685b81bb9654458ebb65d66314376",
     "33185f41b0cea3abd47f03f755eefd10ef5a27942d692954f33deeab1101b524",
+    "78c7c51296b551e9ff9fc1a13ee2522fbb6f75acfa687f4206a5aa5528e47b44",
 ]
-assert [hashlib.sha256(p.read_bytes()).hexdigest() for p in files[:8]] == pinned
-assert len(files) == 9, "review the complete migration set"
+assert [hashlib.sha256(p.read_bytes()).hexdigest() for p in files[:9]] == pinned
+assert len(files) == 10, "review the complete migration set"
 embedded = re.findall(r'migration!\("([^"]+)"\)', (root / "crates/db2/src/migrations.rs").read_text())
 assert embedded == [p.stem for p in files]
 sql = files[7].read_text().lower()
@@ -95,3 +96,19 @@ for i in range(9):
     assert re.findall(r"coalesce\(hex\(r\.(\w+)\),'-'\)", view) == names
     assert f"from chaddr.r{tag} where attempt_id=p_id)" in guard
 print("009 attestation, source field order, post-insert gates and publication ordering checked")
+
+# 008 accepted historical editions but rejected every later verified target.
+management = files[9].read_text().lower()
+assert "having count(*)=10 and (select count(*) from chaddr.schema_migration)=10" in management
+assert "p_schema<>10" in management and "a.import_schema=10" in management
+assert "n.import_schema is distinct from 10" in management
+assert "a.import_schema in (9,10) and not exists" in management
+assert "a.import_schema in (9,10) and exists" in management
+body = management.split("procedure chaddr.manage_edition_at", 1)[1].split("end@")[0]
+assert "begin atomic" in body and "call chaddr.lock_directory()" in body
+assert "import_schema is null or import_schema between 1 and 8" in body
+assert "import_schema in (9,10) and exists" in body
+assert "from chaddr.completed_import c where c.attempt_id=a.attempt_id" in body
+assert "target_id=active_id or target_id=previous" in body
+assert "p_generation is not null" in body and "generation=generation+1" in body
+print("010 historical and verified edition management guards checked")

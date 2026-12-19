@@ -22,7 +22,7 @@ snapshot() {
     fi
     db2 -x "select count(*), coalesce(max(a.archive_sha256),'EMPTY') from chaddr.attempt a join chaddr.publication p on p.edition_id=a.attempt_id"
     db2 -x "select attempt_id,archive_sha256,state,coalesce(char(retired_at),'') from sysibm.sysdummy1 left join chaddr.attempt on state='PUBLISHED' order by attempt_id"
-    if [[ $verified_schema == 9 ]]; then
+    if [[ $verified_schema -ge 9 ]]; then
         db2 -x 'select attempt_id,contract,archive_sha256,member_sha256,manifest_sha256,receipt_sha256,fields_sha256,family_counts from chaddr.verification order by attempt_id'
     fi
     for table in 00 01 02 03 04 05 06 07 08; do

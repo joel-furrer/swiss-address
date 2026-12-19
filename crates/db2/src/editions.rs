@@ -18,7 +18,7 @@ fn digest(value: &str) -> Result<&str, DbError> {
 fn list(db: &Connection<'_>, after: i64) -> Result<(), DbError> {
     let generation = match migrations::verified_prefix(db,false,30)? {
         6 | 7 => None,
-        8 | 9 => Some(scalar(db.execute("SELECT TRIM(CHAR(generation)) FROM chaddr.publication_status WITH RS USE AND KEEP SHARE LOCKS", (), Some(30)).map_err(diagnostic)?)?.parse::<i64>().map_err(|_| DbError::Invalid("invalid directory generation"))?),
+        8..=10 => Some(scalar(db.execute("SELECT TRIM(CHAR(generation)) FROM chaddr.publication_status WITH RS USE AND KEEP SHARE LOCKS", (), Some(30)).map_err(diagnostic)?)?.parse::<i64>().map_err(|_| DbError::Invalid("invalid directory generation"))?),
         _ => return Err("unsupported edition catalogue".into())
     };
     let sql = "SELECT TRIM(CHAR(a.attempt_id)),a.archive_sha256,a.effective_date,a.state,\

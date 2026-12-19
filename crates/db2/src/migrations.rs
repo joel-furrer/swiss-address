@@ -20,6 +20,7 @@ const FILES: &[(&str, &str)] = &[
     migration!("007_reader_manifest"),
     migration!("008_directory_integrity"),
     migration!("009_verified_publication"),
+    migration!("010_verified_edition_management"),
 ];
 pub(super) const VERSION: i32 = FILES.len() as i32;
 
@@ -233,8 +234,8 @@ impl Owner {
                 {
                     return Err("reconcile the outstanding import lease before migration".into());
                 }
-                if index == 8 {
-                    verify_seal(&db, 8)?;
+                if index >= 8 {
+                    verify_seal(&db, index as i32)?;
                 }
                 let version = index as i32 + 1;
                 for statement in &scripts[index] {
@@ -257,9 +258,18 @@ impl Owner {
                         .map_err(diagnostic)?;
                     }
                     verify_seal(&db, version)?;
-                } else if version == 9 {
+                } else if version >= 9 {
+                    let insert = match version {
+                        9 => {
+                            "INSERT INTO chaddr.verification_migration(version,sha256) VALUES (?,?)"
+                        }
+                        10 => {
+                            "INSERT INTO chaddr.management_migration(version,sha256) VALUES (?,?)"
+                        }
+                        _ => return Err("missing migration seal statement".into()),
+                    };
                     db.execute(
-                        "INSERT INTO chaddr.verification_migration(version,sha256) VALUES (?,?)",
+                        insert,
                         (&version, &HASHES[index].as_str().into_parameter()),
                         Some(30),
                     )
@@ -312,7 +322,7 @@ mod tests {
 
     #[test]
     fn verifies_every_version_and_hash_for_each_supported_manifest() {
-        for version in [6, 7, 8, 9] {
+        for version in 6..=FILES.len() {
             let rows: Vec<_> = HASHES
                 .iter()
                 .take(version)

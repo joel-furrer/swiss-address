@@ -6,7 +6,7 @@ verify_ledger() {
             die "Database migration manifest differs from the reviewed SQL."
         i=$((i+1))
     done <<< "$result"
-    [[ $i == 6 || $i == 7 || $i == 8 || $i == 9 ]] || die "This operation requires a complete supported migration manifest."
+    [[ $i == 6 || $i == 7 || $i == 8 || $i == 9 || $i == 10 ]] || die "This operation requires a complete supported migration manifest."
     verified_generation=
     verified_schema=$i
     if [[ $i -ge 8 ]]; then

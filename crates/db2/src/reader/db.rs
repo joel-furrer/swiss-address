@@ -59,7 +59,7 @@ pub fn verify_server(
 pub(super) fn verify_manifest(db: &super::ReadSession<'_>) -> Result<(), ReadError> {
     use crate::migrations::{VERSION, missing_ledger, verified_prefix};
     match verified_prefix(db.connection, true, db.query_seconds) {
-        Ok(count) if count == 8 || count == VERSION as usize => {
+        Ok(count) if (8..=VERSION as usize).contains(&count) => {
             verify_publication(|| {
                 let status = query::<1>(
                     db,
