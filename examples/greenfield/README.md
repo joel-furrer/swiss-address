@@ -152,7 +152,7 @@ read -rp 'Recorded /work/import-… directory: ' run_dir
 postdata-role chaddrw swiss-address import POSTDATA --recover "$run_dir"
 ```
 
-For candidate activation or rollback, inspect the catalogue under a maintenance fence, including all pages if `more` is true. Take the active digest and generation from the same stable selection. Stop if either changes. Reinspect before resuming. After a restore discard old plans even if both match. Released 006 supports only the older digest check, which misses changes away and back. In guest root Bash on 009:
+Do not rehearse rollback of verified editions on the 009 checkpoint. Use the [010 correction](../../docs/guide/database-administration.md#check-the-010-cutover) on a disposable copy. For candidate activation or rollback, inspect the catalogue under a maintenance fence, including all pages if `more` is true. Take the active digest and generation from the same stable selection. Stop if either changes. Reinspect before resuming. After a restore discard old plans even if both match. Released 006 supports only the older digest check, which misses changes away and back. In guest root Bash on 009:
 
 ```bash
 read -rp 'Retained edition SHA-256: ' retained

@@ -1,6 +1,6 @@
 # Install a CLI or API host
 
-**Unreleased 009 candidate.** Keep the released 006 walkthrough and this candidate separate. Pin the reviewed input and record its revision, binary paths and lockfile before installation. The printed version alone still says 0.2.1. For an existing server install the [unmodified reader client](db2-client.md#full-unmodified-installation), supply its service environment and a protected reader credential, then follow the reader steps below. For a database host follow [first local installation](examples.md#first-local-installation) and the [009 cutover checks](database-administration.md#check-the-009-cutover) before importing. Rehearse on a copy while qualification is open.
+**Unreleased 009 candidate.** Keep the released 006 walkthrough and this candidate separate. Pin the reviewed input and record its revision, binary paths and lockfile before installation. The printed version alone still says 0.2.1. For an existing server install the [unmodified reader client](db2-client.md#full-unmodified-installation), supply its service environment and a protected reader credential, then follow the reader steps below. For a database host follow [first local installation](examples.md#first-local-installation) and the [009 cutover checks](database-administration.md#check-the-009-cutover) before importing. For the proposed forward correction use the [010 cutover](database-administration.md#check-the-010-cutover) instead. Rehearse on a copy while qualification is open.
 
 ## Install the CLI
 

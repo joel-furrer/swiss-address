@@ -1,6 +1,6 @@
 # Architecture and development
 
-One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer stages an original ZIP privately and validates the database attempt before selecting it for readers. The released schema ends at 006. The candidate adds the reader projection in 007, directory integrity and generation tracking in 008 and mandatory independent reconciliation before first publication in 009. Mutations require schema 009 with all nine version and checksum pairs. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
+One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer stages an original ZIP privately and validates the database attempt before selecting it for readers. The released schema ends at 006. The candidate adds the reader projection in 007, directory integrity and generation tracking in 008 and mandatory independent reconciliation before first publication in 009. On the frozen checkpoint, the rule is “Mutations require schema 009” with nine exact pairs. The forward correction restores management of verified editions. Mutations require schema 010 with that build and its ten exact pairs. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
 
 ## Data and service boundaries
 

@@ -15,6 +15,10 @@
 | Contribute and verify changes | [Contributor guide](../CONTRIBUTING.md), [functional requirements](requirements.md), [release qualification](acceptance.md) |
 | Use the German teaching material | [Präsentation, Live-Demo und Übungen](presentation/README.md) |
 
+## Development release review
+
+Use the [release acceptance matrix and upgrade notes](reviews/release-acceptance.md) for the frozen product and the proposed forward correction. The published manual follows main and may describe an earlier release.
+
 ## Repository map
 
 | Location | Purpose |

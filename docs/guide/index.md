@@ -1,6 +1,6 @@
 # Choose an installation
 
-SwissAddress validates Swiss postal addresses and serves search and autocomplete from a local or remote IBM Db2 database. The CLI can also inspect a Swiss Post sorting archive offline. This manual covers SwissAddress **0.2.1**, HTTP API **v1** and released schema **006**. The working-tree candidate adds [migrations 007–009 and administrative units](database-administration.md). [Software releases](https://github.com/joel-furrer/swiss-address/releases)
+SwissAddress validates Swiss postal addresses and serves search and autocomplete from a local or remote IBM Db2 database. The CLI can also inspect a Swiss Post sorting archive offline. This manual covers SwissAddress **0.2.1**, HTTP API **v1** and released schema **006**. The unreleased development checkpoint adds [migrations 007–009 and administrative units](database-administration.md). [Software releases](https://github.com/joel-furrer/swiss-address/releases)
 
 | You have | Install | What you need |
 | --- | --- | --- |
@@ -20,3 +20,7 @@ Arrange outbound HTTPS for GitHub, the Nix binary cache and IBM Container Regist
 SwissAddress ships under the [MIT license](../../LICENSE). Obtain the **Street directory with sorting data** from Swiss Post using your authorized account. Retain its original ZIP and distribution terms. Obtain the Db2 server and matching client from IBM under the terms applicable to your installation. The standalone workflow requires the administrator to record explicit acceptance. Keep datasets, credentials, private keys and backups outside Git and the Nix store. IBM media and binaries require a separate authorized distribution boundary. Use the [full unmodified client](db2-client.md#full-unmodified-installation) outside the Nix store. [Swiss Post download service](https://www.post.ch/en/customer-center/online-services/zopa/adress-und-geodaten/info) · [IBM Community container](https://www.ibm.com/docs/en/db2/12.1.x?topic=deployments-db2-community-edition-docker)
 
 After installation, use [day-to-day operations](operations.md) for readiness, service recovery and backups. The [troubleshooting table](troubleshooting.md) starts from an observed symptom.
+
+## Before evaluating the candidate
+
+Use only an explicitly pinned, reviewed revision. The public build comparison covers application and installer outputs. Native evidence uses a synthetic directory. An independent operator still needs to rehearse the complete deployment, restore and rollback. Read the [known limitations](troubleshooting.md#candidate-release-hold) before a trial.

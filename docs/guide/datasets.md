@@ -53,7 +53,7 @@ In guest root Bash, inspect `postdata-role chaddrm swiss-address dataset list PO
 
 ## Independent comparison boundary
 
-For a **new** attempt on 009 the writer stages the ZIP, records the receipt, obtains the bulk lease and runs native Db2 IMPORT and statistics. The previous selection remains current throughout loading and comparison. Keep the original ZIP readable and unchanged until completion. Budget for the stage, native utility files and a private temporary copy of the ZIP and receipt during handoff.
+For a **new** attempt on 009 or 010 the writer stages the ZIP, records the receipt, obtains the bulk lease and runs native Db2 IMPORT and statistics. The previous selection remains current throughout loading and comparison. Keep the original ZIP readable and unchanged until completion. Budget for the stage, native utility files and a private temporary copy of the ZIP and receipt during handoff.
 
 The fixed CHADDRV process receives bounded bytes. It revalidates the archive and regenerated staging manifest, then independently splits the original CP1252 member without consulting staged DEL rows. It compares nine ordered streams including source position, field boundaries, UTF-8 bytes and SQL NULL. The database holds shared raw-table locks across comparison and publication. It accepts a successful attestation only through the verifier routine, checks admission and provenance, and commits evidence, validation, the selection event and generation together. A post-insert check also rejects a write queued before the attempt closed.
 

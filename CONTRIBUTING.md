@@ -21,3 +21,9 @@ The workspace package version identifies the application. Use Semantic Versionin
 3. Verify the driver and migrations on CHADDRT, import a real archive, exercise a newer edition, interruption, concurrency, rollback and cleanup, and compare API behavior across publication. Verify the documented external integration examples.
 4. Review the actual diff and hosted result, integrate through the protected branch, verify the integrated tree and repeat essential checks. Roll out the versioned application, confirm the active dataset and preserve the last working release.
 5. Obtain maintainer approval before publishing a release. Keep existing tags and assets immutable. Tag a release only after its acceptance criteria, software license and public-history audit are complete. Exclude proprietary binaries and data from artifacts. Record any limits in the release notes.
+
+## Review a release candidate
+
+Use the [acceptance matrix](docs/reviews/release-acceptance.md) and keep the product and workflow control commits separate. Historical results apply to their exact inputs. Compare migration bytes, lockfiles and all five evaluated paths before transferring any evidence. Rebuild changed outputs on the desktop and an independent standard hosted runner without substituting the compared candidates. Require the complete restricted event separately. Never put IBM files, private archives, credentials, guest disks or raw protected logs into public artifacts.
+
+Review the actual prospective integration tree. Keep the registered workflow, its immutable actions and its independent pin intact. Coordinate the Pages refresh on main separately from release approval. A version or lockfile edit changes the release inputs and requires renewed checks before publishing.

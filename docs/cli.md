@@ -42,10 +42,10 @@ Run these commands with the appropriate local identity and Db2 environment. For 
 | `import DATABASE --recover DIR` | Writer. Reconcile the interrupted run using its existing private receipt before retrying the ZIP. |
 | `refresh-stats DATABASE` | Table owner. Run the fixed Db2 statistics operations using the IBM CLP. |
 | `dataset list DATABASE [--after ATTEMPT]` | Owner. JSON catalogue of up to 100 attempts after a nonnegative ID (default 0). |
-| `dataset activate DATABASE SHA256 --expect-active CURRENT` | Owner. Switch to a retained edition if CURRENT is still active. Returns JSON. |
-| `dataset prune DATABASE SHA256 [--apply --expect-active CURRENT]` | Owner. Returns a JSON dry-run status by default. Applying permanently retires the edition and reclaims its rows in batches. |
+| `dataset activate DATABASE SHA256 --expect-active CURRENT [--expect-generation NUMBER]` | Owner. Switch to a retained edition if CURRENT is still active. Returns JSON. |
+| `dataset prune DATABASE SHA256 [--apply --expect-active CURRENT [--expect-generation NUMBER]]` | Owner. Returns a JSON dry-run status by default. Applying permanently retires the edition and reclaims its rows in batches. |
 
-Use lowercase 64-character digests for edition administration. The database protects the current and previous selections from retirement. Import uses `--config` or `SWISS_ADDRESS_CONFIG` and the file's `[import]` section. `--work-parent` and `--batch-size` override `SWISS_ADDRESS_WORK_PARENT` and `SWISS_ADDRESS_BATCH_SIZE`, then file values. The batch range is 1–65535 with default 5000. Set `SWISS_ADDRESS_STATS_HELPER` to the absolute path of your restricted owner launcher. See the [writer configuration and rollback procedure](product.md#edition-management).
+The generation option is for the unreleased candidate. Pass both the digest and generation from a stable selection. See the [cutover limitations](guide/database-administration.md#check-the-010-cutover) before activation or retirement. Use lowercase 64-character digests for edition administration. The database protects the current and previous selections from retirement. Import uses `--config` or `SWISS_ADDRESS_CONFIG` and the file's `[import]` section. `--work-parent` and `--batch-size` override `SWISS_ADDRESS_WORK_PARENT` and `SWISS_ADDRESS_BATCH_SIZE`, then file values. The batch range is 1–65535 with default 5000. Set `SWISS_ADDRESS_STATS_HELPER` to the absolute path of your restricted owner launcher. See the [writer configuration and rollback procedure](product.md#edition-management).
 
 ## Diagnostics and exit status
 
