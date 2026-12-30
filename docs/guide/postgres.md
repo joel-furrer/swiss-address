@@ -12,7 +12,11 @@ Save the following module as `swiss-address.nix` beside your host flake. The exa
 
 <!-- include: examples/nixos/postgres.nix -->
 
-Follow [the host flake setup](install.md#configure-a-declarative-host) to build and switch the reviewed generation. The API listens on loopback without a browser demo. To dedicate the host to imports, use a local copy of the example with `services.swiss-address.enable = false;`. Keep the migration and import jobs enabled. In that case skip the local reader checks below. Have the DBA configure verified TLS and restricted access for the [separate reader](postgres-remote.md#connect-the-reader).
+Follow [the host flake setup](install.md#configure-a-declarative-host) to build and switch the reviewed generation. The API listens on loopback without a browser demo.
+
+**Optional writer-only host.** In your copy, change `services.swiss-address.enable` to `false`. Keep migration and import jobs enabled. Skip `systemctl status swiss-address` in the host setup. In step 2 run only the migration command. There is no local reader service or reader OS account.
+
+For a separate API host, the DBA must configure the server certificate, verified TLS and restricted `hostssl` access. The example creates passwordless roles for peer authentication. In `sudo -u postgres psql -X -d postgres`, set the reader password with `\password "swiss-address"` at the psql prompt. Deliver it securely to the [remote reader](postgres-remote.md#connect-the-reader). Use database `swiss-address-owner` and login `swiss-address` throughout its configuration and tests, including the TLS query. Check reader grants as that login before admitting traffic.
 
 ## 2. Initialize the schema and check permissions
 
