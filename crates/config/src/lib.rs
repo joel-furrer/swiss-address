@@ -1,8 +1,9 @@
 use serde::Deserialize;
 use std::ffi::OsString;
-use std::fs::File;
+use std::fs::OpenOptions;
 use std::io::Read;
 use std::net::SocketAddr;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
@@ -66,7 +67,11 @@ pub struct Config {
 }
 
 fn bounded_text(path: &Path, limit: u64) -> Option<String> {
-    let file = File::open(path).ok()?;
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
     if !file.metadata().ok()?.is_file() {
         return None;
     }
@@ -100,7 +105,17 @@ fn read_settings(path: Option<OsString>) -> Result<Settings, ConfigError> {
 }
 
 pub fn import_settings(path: Option<OsString>) -> Result<ImportSettings, ConfigError> {
-    Ok(read_settings(path)?.import)
+    let file = read_settings(path)?;
+    if file.backend.as_deref().is_some_and(|v| v != "db2")
+        || file.sqlite_path.is_some()
+        || file.postgres_host.is_some()
+        || file.postgres_port.is_some()
+    {
+        return Err(ConfigError::Field(
+            "backend for positional Db2 import or recovery",
+        ));
+    }
+    Ok(file.import)
 }
 
 pub fn settings(
@@ -221,6 +236,13 @@ pub fn settings(
             ));
         }
     };
+    if backend != Backend::Db2
+        && (file.import.work_parent.is_some() || file.import.batch_size.is_some())
+    {
+        return Err(ConfigError::Field(
+            "import.work_parent and import.batch_size are Db2-only",
+        ));
+    }
     let address = listen.or_else(|| variable("SWISS_ADDRESS_LISTEN"));
     let listen = match address {
         Some(s) => s

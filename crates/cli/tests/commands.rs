@@ -98,3 +98,33 @@ fn import_uses_cli_then_environment_then_file_for_work_directory() {
         assert!(!run.join("attempt").exists());
     }
 }
+
+#[test]
+fn positional_db2_import_and_recovery_reject_conflicting_targets_before_staging() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("settings.toml");
+    let private = root.path().join("work");
+    fs::create_dir(&private).unwrap();
+    for target in [
+        "backend='sqlite'\nsqlite_path='/tmp/db'",
+        "postgres_host='/run/postgresql'",
+    ] {
+        fs::write(&file, target).unwrap();
+        for action in ["--recover", "--archive"] {
+            let result = run(&[
+                "import",
+                "CHADDRT",
+                action,
+                "missing",
+                "--config",
+                file.to_str().unwrap(),
+                "--work-parent",
+                private.to_str().unwrap(),
+            ]);
+            assert_eq!(result.status.code(), Some(1));
+            assert!(String::from_utf8_lossy(&result.stderr).contains("backend for positional Db2"));
+            assert!(result.stdout.is_empty());
+            assert_eq!(fs::read_dir(&private).unwrap().count(), 0);
+        }
+    }
+}

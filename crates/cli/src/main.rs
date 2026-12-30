@@ -305,8 +305,12 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
         Command::Import {
             database: Some(database),
             recover: Some(run),
+            config,
             ..
-        } => Ok(swiss_address_import::recover(&database, &run)?),
+        } => {
+            config::import_settings(config.map(Into::into))?;
+            Ok(swiss_address_import::recover(&database, &run)?)
+        }
         Command::Import { .. } => Err(
             "select a supported backend. Work parent, batch size and recovery are Db2-only".into(),
         ),
