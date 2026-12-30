@@ -124,6 +124,10 @@ async function exerciseMobile(page, base, screenshots) {
     const bounds = await list.boundingBox();
     const x = bounds.x + bounds.width / 2;
     const y = bounds.y + bounds.height * 0.85;
+    // While the list is coasting, a tap can stop scrolling without selecting anything.
+    await list.evaluate((el) => {
+        el.addEventListener("scrollend", () => { el.dataset.settled = "true"; }, { once: true });
+    });
     const cdp = await page.context().newCDPSession(page);
     try {
         await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -132,7 +136,8 @@ async function exerciseMobile(page, base, screenshots) {
         }
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     } finally { await cdp.detach(); }
-    await page.waitForFunction(() => document.querySelector("#locality-options").scrollTop > 0);
+    await page.locator('#locality-options[data-settled="true"]').waitFor();
+    assert(await list.evaluate((el) => el.scrollTop > 0));
     const visible = await list.evaluate((el) => {
         const bounds = el.getBoundingClientRect();
         return [...el.children].find((option) => {
@@ -140,7 +145,12 @@ async function exerciseMobile(page, base, screenshots) {
             return r.top >= bounds.top && r.bottom <= bounds.bottom;
         }).id;
     });
-    await page.locator("#" + visible).tap();
+    const target = page.locator("#" + visible);
+    const label = await target.locator("strong").textContent();
+    const detail = await target.locator("small").textContent();
+    await target.tap();
+    assert.equal(await locality.inputValue(), label);
+    assert.equal(await page.locator("#locality-hint").textContent(), detail);
     assert(!(await page.getByRole("combobox", { name: "Street" }).isDisabled()));
     await locality.fill("Musterhafen");
     await page.locator(".popup-note:visible").getByText("No matches. Try another entry.").waitFor();
