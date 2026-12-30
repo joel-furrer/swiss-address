@@ -42,3 +42,5 @@ jobs:
                     -c python3 acceptance/portable.py ./result/bin/swiss-address
             - name: Audit locked dependencies
               run: nix shell --no-update-lock-file --inputs-from . nixpkgs#cargo-audit -c cargo audit
+            - name: Rehash public packages and runtime dependencies for independent comparison
+              run: bash .github/qualification/portable-identities.sh

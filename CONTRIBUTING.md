@@ -28,6 +28,8 @@ Use the [acceptance matrix](docs/reviews/release-acceptance.md) and keep the pro
 
 Review the actual prospective integration tree. Keep the registered workflow, its immutable actions and its independent pin intact. Coordinate the Pages refresh on main separately from release approval. A version or lockfile edit changes the release inputs and requires renewed checks before publishing.
 
+For the current development packages, run `bash .github/qualification/portable-identities.sh` from the same clean Git tree with Nix and jq installed. Compare both SHA-256 lines with the Portable directory job. The first covers nine output paths and NAR hashes, including all six CLI variants. The second includes every runtime dependency. The script checks the files against their registered hashes. It permits cached builds, so a match alone cannot establish independent reproduction. Preserve the separate forced rebuild and restricted qualification requirements above.
+
 ## Publish a documentation version
 
 Add the release label and the full reviewed **documentation commit** to [the Pages version list](docs/pages/versions.json). Keep published entries and their pins. Set `stable` to the new version only after the software release is stable. Order entries as they should appear in the selector. The pinned checkout must provide the Nix `manual` output and identify its revision in the footer.
