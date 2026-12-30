@@ -4,6 +4,17 @@ const assert = require("node:assert/strict");
 const { chromium } = require(process.env.PLAYWRIGHT_DRIVER);
 
 // Run against the assembled Pages tree. Keep the browser independent of GitHub login.
+async function checkPanel(page) {
+    await page.waitForFunction(() => {
+        const active = document.activeElement;
+        const rect = active.getBoundingClientRect();
+        return active.matches(".md-nav__title") && active.contains(
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+        );
+    });
+    assert.equal(await page.locator(".md-sidebar--primary .md-sidebar__scrollwrap").evaluate(el => el.scrollLeft), 0);
+}
+
 async function exercise(browser, base, width) {
     const page = await browser.newPage({
         viewport: { width, height: 844 }, reducedMotion: "reduce", colorScheme: "light",
@@ -26,6 +37,7 @@ async function exercise(browser, base, width) {
         }
         assert(await install.evaluate(el => el === document.activeElement));
         await page.keyboard.press("Enter");
+        await checkPanel(page);
         await page.keyboard.press("Tab");
         assert.match(await page.locator(":focus").innerText(), /sample directory/);
         await page.keyboard.press("Escape");
@@ -55,6 +67,16 @@ async function exercise(browser, base, width) {
         await page.waitForURL(new URL(route, home).href);
         assert.equal(await page.locator("article h1").count(), 1, route);
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route);
+        if (width === 390 && route === "docs/guide/try/") {
+            await page.getByRole("button", { name: "Menu", exact: true }).focus();
+            await page.keyboard.press("Enter");
+            await checkPanel(page);
+            await page.keyboard.press("Tab");
+            await page.keyboard.press("Enter");
+            await checkPanel(page);
+            assert.equal(await page.locator(":focus").getAttribute("for"), "__toc");
+            await page.keyboard.press("Escape");
+        }
         await page.goBack();
     }
 

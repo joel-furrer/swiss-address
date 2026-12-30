@@ -44,7 +44,7 @@
         if (!mobile.matches) return;
         if (!drawer.checked) trigger.focus();
         else if (event.target.checked) panel.querySelector("label.md-nav__title[tabindex], a").focus();
-        else sidebar.querySelector('label.md-nav__link[for="' + event.target.id + '"]').focus();
+        else sidebar.querySelector('label.md-nav__link[for="' + event.target.id + '"]').focus({ preventScroll: true });
     });
     document.addEventListener("keydown", event => {
         if (!mobile.matches) return;
