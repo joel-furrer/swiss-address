@@ -582,6 +582,17 @@ mod tests {
     }
 
     #[test]
+    fn no_strict_prefix_of_a_valid_archive_is_a_complete_delivery() {
+        for method in [CompressionMethod::Stored, CompressionMethod::Deflated] {
+            let bytes = fixture(&[(NAME, BODY)], method);
+            assert!(check(&bytes).is_ok());
+            for end in 0..bytes.len() {
+                assert!(check(&bytes[..end]).is_err(), "{method:?} ended at {end}");
+            }
+        }
+    }
+
+    #[test]
     fn rejects_nonregular_and_unsupported_members() {
         let mut bytes = stored();
         let (dir, _) = check_directory(&bytes).unwrap();

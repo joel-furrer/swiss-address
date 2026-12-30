@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_DRIVER);
-const { staticSite, exerciseFixture } = require("./browser-fixture.cjs");
+const { staticSite, exerciseFixture, mobileFixture } = require("./browser-fixture.cjs");
 
 async function api(page, base, endpoint, params) {
     const response = await page.request.get(base + "/api/v1/" + endpoint, { params });
@@ -218,6 +218,11 @@ async function main() {
         await exerciseFixture(fixture, site.base);
         await fixture.close();
         console.log("Browser fixtures passed identity, keyboard, cancellation, late response, error and reset scenarios.");
+        const touch = await page(true);
+        await mobileFixture(touch);
+        await exerciseMobile(touch, site.base);
+        await touch.close();
+        console.log("Synthetic mobile scrolling, tap selection and reflow passed.");
         if (base) {
             const live = await page();
             await exerciseLive(live, base, postcode, screenshots);

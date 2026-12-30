@@ -141,8 +141,10 @@ class Site:
                 time.sleep(0.025)
             else:
                 raise RuntimeError("server did not bind: " + log.read_text()[-500:])
+            self.env["SWISS_ADDRESS_API_URL"] = f"http://{address[1]}/api/v1"
             yield http_reader(address[1])
         finally:
+            self.env.pop("SWISS_ADDRESS_API_URL", None)
             server.terminate()
             try:
                 assert server.wait(timeout=15) == 0, log.read_text()[-500:]
@@ -305,6 +307,36 @@ def verify_api(get, digest, *, date="20440229", code="000007"):
     return responses
 
 
+def verify_cli(site, path, digest, get):
+    # Verify the guides' inspection, staging and remote command paths against
+    # the same bytes and loopback API as the database contract.
+    member = site.root / "member.csv"
+    with ZipFile(path) as fixture:
+        member.write_bytes(fixture.read(fixture.namelist()[0]))
+    report = site.run("inspect-archive", path)
+    assert report.endswith(site.run("inspect", member))
+    assert f"archive_sha256={digest}\n" in report
+    staging = site.root / "stage"
+    assert site.run("stage", path, staging) == report
+    manifest = (staging / "manifest").read_text()
+    assert manifest.startswith(report)
+    site.run("stage", path, staging, ok=False)
+    assert (staging / "manifest").read_text() == manifest
+
+    assert json.loads(site.run("health")) == get("ready")
+    assert json.loads(site.run("edition")) == json.loads(site.run("dataset", "status")) == get("edition")
+    assert json.loads(site.run("search", "--postcode", "2500")) == get("search", postcode="2500")
+    for house in ("10", "2a", "9"):
+        actual = site.run("validate", "--postcode", "2500", "--locality", "Bienne",
+                          "--street", "École Straße", "--house", house)
+        assert json.loads(actual) == get("validate", postcode="2500", locality="Bienne",
+                                        street="École Straße", house=house)
+    assert json.loads(site.run("dataset", "prune", digest, "--config", site.owner)) == {
+        "sha256": digest, "status": "ACTIVE",
+    }
+    assert get("edition")["id"] == digest
+
+
 def verify(binary, backend):
     with installation(binary, backend) as site:
         site.run("migrate", "--config", site.owner)
@@ -372,6 +404,7 @@ def verify(binary, backend):
                 site.run("import", "--config", site.owner, "--archive", path, "--expected-sha256", digest)
             verify_source(site, path, digest)
             responses = verify_api(get, digest)
+            verify_cli(site, path, digest, get)
             for name, extra in [
                 ("duplicate", "06;0001;01;9;;J;;"),
                 ("orphan", "06;999;999;9;;J;;"),

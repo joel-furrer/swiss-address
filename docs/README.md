@@ -21,7 +21,7 @@ For the schema 010 release candidate, start with the [operator manual](guide/ind
 
 ## Development release review
 
-Use the [release acceptance matrix and upgrade notes](reviews/release-acceptance.md) for the frozen product and the proposed forward correction. The published manual follows main and may describe an earlier release.
+Use the [release acceptance matrix and upgrade notes](reviews/release-acceptance.md) for the frozen product and the proposed forward correction. The [development manual](https://joel-furrer.github.io/swiss-address/development/) follows main. The release selector preserves the pinned stable and prerelease manuals. Use the [independent acceptance checklist](reviews/final-acceptance.md) for the next decision.
 
 ## Repository map
 

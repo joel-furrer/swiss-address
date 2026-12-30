@@ -246,6 +246,59 @@ mod tests {
         assert_eq!(f.version, Some("a".repeat(64)));
     }
     #[test]
+    fn every_scoped_query_requires_the_exact_parent_chain_and_edition() {
+        use Operation::*;
+        for operation in [
+            Ready, Edition, Search, Validate, Suggest, Localities, Streets, Houses, Selection,
+        ] {
+            for mask in 1..8 {
+                let mut filters = Filters {
+                    locality_id: (mask & 1 != 0).then(|| LocalityId("01".into())),
+                    street_id: (mask & 2 != 0).then(|| StreetId("02".into())),
+                    house_id: (mask & 4 != 0).then(|| HouseId("03".into())),
+                    ..Filters::default()
+                };
+                assert!(filters.validate(operation).is_err());
+                filters.version = Some("b".repeat(64));
+                let valid = matches!(
+                    (operation, mask),
+                    (Search, 1 | 3) | (Streets, 1) | (Houses, 3) | (Selection, 7)
+                );
+                assert_eq!(
+                    filters.validate(operation).is_ok(),
+                    valid,
+                    "{} mask={mask}",
+                    operation.path()
+                );
+                filters.postcode = "2500".into();
+                assert!(filters.validate(operation).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn unnumbered_and_numeric_prefixes_do_not_broaden_a_query() {
+        for prefix in ["", " ", "12345"] {
+            let mut filters = Filters {
+                prefix: prefix.into(),
+                ..Filters::default()
+            };
+            assert!(filters.validate(Operation::Localities).is_err());
+        }
+        let mut filters = Filters {
+            version: Some("b".repeat(64)),
+            locality_id: Some(LocalityId("1".into())),
+            street_id: Some(StreetId("2".into())),
+            unnumbered: true,
+            ..Filters::default()
+        };
+        assert!(filters.validate(Operation::Houses).is_ok());
+        assert!(filters.validate(Operation::Search).is_err());
+        filters.prefix = "9".into();
+        assert!(filters.validate(Operation::Houses).is_err());
+    }
+
+    #[test]
     fn ids_reject_non_decimal_and_oversized_source_keys() {
         assert!(LocalityId::try_from("000001".to_owned()).is_ok());
         for value in ["", "２", "+1", "18446744073709551615"] {

@@ -96,8 +96,13 @@ def sqlite_write_failure(site, path):
         signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
         resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
 
+    # The 64 KiB cap also truncates the LLVM profile. Keep this deliberately
+    # incomplete file inside the fixture and out of the merged profile set.
+    env = site.env.copy()
+    if "LLVM_PROFILE_FILE" in env:
+        env["LLVM_PROFILE_FILE"] = str(site.root / "limited.profraw")
     result = subprocess.run([site.binary, "import", "--config", site.owner, "--archive", path],
-                            env=site.env, capture_output=True, timeout=30, preexec_fn=limit_file)
+                            env=env, capture_output=True, timeout=30, preexec_fn=limit_file)
     assert result.returncode > 0 and result.stderr
     with closing(sqlite3.connect(site.db)) as db:
         assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
@@ -139,6 +144,26 @@ def migration_history(binary, backend):
                     with closing(sqlite3.connect(site.db)) as db:
                         db.execute("PRAGMA journal_mode=WAL")
                         db.executescript(sql)
+                if not populated:
+                    # Fail in 003 after 002 has created a view and advanced
+                    # the ledger. Both changes must roll back together.
+                    def fixture_sql(statement):
+                        if backend == "postgres":
+                            site.psql("SET search_path=swiss_address; " + statement, user="directory_owner")
+                        else:
+                            with closing(sqlite3.connect(site.db)) as db:
+                                db.executescript(statement)
+
+                    fixture_sql("CREATE TABLE publication_receipts (sentinel INTEGER);"
+                                "INSERT INTO publication_receipts VALUES (17);")
+                    site.run("migrate", "--config", site.owner, ok=False)
+                    assert site.sql("SELECT version FROM directory_migrations") == [[1]]
+                    assert site.sql("SELECT sentinel FROM publication_receipts") == [[17]]
+                    views = ("SELECT viewname FROM pg_catalog.pg_views WHERE schemaname='swiss_address' "
+                             "AND viewname='directory_index'" if backend == "postgres"
+                             else "SELECT name FROM sqlite_schema WHERE name='directory_index'")
+                    assert site.sql(views) == []
+                    fixture_sql("DROP TABLE publication_receipts;")
                 site.run("migrate", "--config", site.owner, ok=not populated)
                 versions = site.sql("SELECT version FROM directory_migrations ORDER BY version")
                 if populated:

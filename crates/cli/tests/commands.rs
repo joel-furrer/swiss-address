@@ -128,3 +128,93 @@ fn positional_db2_import_and_recovery_reject_conflicting_targets_before_staging(
         }
     }
 }
+
+fn isolated_cli() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_swiss-address"));
+    command.env_clear();
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
+    command
+}
+
+#[test]
+fn db2_administration_refuses_an_unselected_alias_before_access() {
+    let digest = "a".repeat(64);
+    let other = "TESTALT";
+    for args in [
+        vec!["migrate", other],
+        vec!["dataset", "list", other],
+        vec![
+            "dataset",
+            "activate",
+            other,
+            &digest,
+            "--expect-active",
+            &digest,
+        ],
+        vec![
+            "dataset",
+            "prune",
+            other,
+            &digest,
+            "--apply",
+            "--expect-active",
+            &digest,
+        ],
+        vec![
+            "import",
+            other,
+            "--archive",
+            "absent.zip",
+            "--work-parent",
+            "absent",
+        ],
+        vec!["import", other, "--recover", "absent"],
+        vec!["refresh-stats", other],
+        vec!["verify-publish", other],
+    ] {
+        let result = isolated_cli()
+            .args(&args)
+            .env("SWISS_ADDRESS_ADMIN_DATABASE", "CHADDRT")
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1), "{args:?}");
+        assert!(result.stdout.is_empty());
+        assert!(
+            String::from_utf8_lossy(&result.stderr)
+                .contains("explicitly selected SwissAddress database"),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn bounds_credentials_by_bytes_and_keeps_them_out_of_diagnostics() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("password");
+    let check = |data: &[u8]| {
+        fs::write(&path, data).unwrap();
+        isolated_cli()
+            .args(["config", "check", "--no-demo"])
+            .env("SWISS_ADDRESS_PASSWORD_FILE", &path)
+            .output()
+            .unwrap()
+    };
+    let secret = "é".repeat(2048);
+    for ending in ["", "\n", "\r\n"] {
+        let result = check(format!("{secret}{ending}").as_bytes());
+        assert!(result.status.success());
+        assert_eq!(result.stdout, b"Configuration valid\n");
+        assert!(result.stderr.is_empty());
+    }
+    for invalid in [b'x', 0xff, b'\r', 0] {
+        let mut data = secret.as_bytes().to_vec();
+        data.push(invalid);
+        let result = check(&data);
+        assert_eq!(result.status.code(), Some(1));
+        assert!(result.stdout.is_empty());
+        let error = String::from_utf8(result.stderr).unwrap();
+        assert!(error.contains("password_file") && !error.contains('é'));
+    }
+}

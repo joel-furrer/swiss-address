@@ -41,7 +41,16 @@ def publish(destination):
             raise ValueError("Invalid documentation version or Git revision")
         manuals[version] = build_manual(revision, ASSETS.parents[1])
 
+    # Always build the checkout that triggered the workflow. Keep the
+    # reviewed historical pins and the unversioned stable deep links intact.
+    checkout = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=ASSETS.parents[1], text=True,
+    ).strip()
+    manuals["development"] = build_manual(checkout, ASSETS.parents[1])
+
     def label(version):
+        if version == "development":
+            return "Development · Unreleased"
         status = "Current stable" if version == stable else "Prerelease" if "-" in version else "Previous stable"
         return f"{version} · {status}"
 
@@ -77,14 +86,17 @@ def publish(destination):
                 raise ValueError(f"Missing MkDocs Material navigation in {relative}")
             header, body = html.split("</header>", 1)
             # The package version in operator examples and command output stays literal.
-            if "-" in version:
+            if version == "development":
+                header = header.replace("</head>", '<meta name="robots" content="noindex"></head>')
+            elif "-" in version:
                 header = re.sub(r"SwissAddress " + re.escape(version.split("-")[0]) + r"(?![-.0-9])", "SwissAddress " + version, header)
             out.write_text(header.replace("</head>", style + "</head>") + "</header>" + nav + body)
         sitemap(target, (source / "sitemap.xml").read_text().replace("<loc>" + BASE, "<loc>" + BASE + version + "/"))
 
     # Serve the stable deep links and assets at their original addresses too.
     shutil.copytree(destination / stable, destination, dirs_exist_ok=True)
-    choices = "".join(f'<li><a href="{PREFIX}{v}/">{label(v)}</a></li>' for v in versions)
+    order = [stable] + [v for v in manuals if v != stable]
+    choices = "".join(f'<li><a href="{PREFIX}{v}/">{label(v)}</a></li>' for v in order)
     (destination / "index.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SwissAddress documentation</title><link rel="canonical" href="{BASE}">{style}</head>

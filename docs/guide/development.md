@@ -69,6 +69,8 @@ To check diagram typography, contrast, live palette changes and page width, use 
 node acceptance/manual-diagrams.cjs http://127.0.0.1:8000/swiss-address/
 ```
 
+To rehearse the version selector, run `python3 scripts/publish-pages.py "$directory/assembled"` from a committed checkout. It builds the development manual from HEAD, checks each pinned release revision and preserves stable deep links. The development manual has its own URL and is excluded from search engine indexing.
+
 Pull requests targeting main build the prospective manual in a read-only GitHub Actions job. A successful main-branch build can deploy to the Pages environment. [Pages workflow](../../.github/workflows/pages.yml) · [Release history](https://github.com/joel-furrer/swiss-address/releases)
 
 The offline manual includes the original Mermaid browser bundle from the locked mdBook Mermaid source. Keep its embedded notices and [Mermaid license](../mermaid-LICENSE.txt) with the generated files. The generated `assets/notices/` directory includes the pinned Material theme and icon notices. SwissAddress documentation and examples use the [project license](../../LICENSE).
