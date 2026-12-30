@@ -132,6 +132,8 @@ Use a clean shell without `SWISS_ADDRESS_*` or PostgreSQL connection overrides. 
 
 ### Restore SQLite
 
+**Before starting**, clear `SWISS_ADDRESS_*` overrides and confirm a separate restore path. Keep the live file intact.
+
 As the file owner, enter the private database directory in Bash. For the default NixOS installation use `sudo -u swiss-address bash` and `cd /var/lib/swiss-address`. Install the SQLite CLI first. The online backup API includes committed WAL changes.
 
 ```bash
@@ -167,6 +169,8 @@ Save the digest independently. **To restore an existing backup**, start here in 
 Require one `ok` and no foreign-key rows. Keep `restored.toml` for [verification](#verify-recovery).
 
 ### Restore PostgreSQL
+
+**Before starting**, use a shell without `PG*` connection settings or `SWISS_ADDRESS_*` overrides. Check `psql -X -d postgres -c '\conninfo'` against the intended cluster before each phase.
 
 Use matching PostgreSQL client tools and a protected connection profile. The commands below run in Bash as a database administrator using local peer authentication, the [local example's names](postgres.md) and a private working directory. Create the same roles separately if restoring on another cluster.
 
@@ -217,7 +221,7 @@ Confirm an unrelated login cannot connect and the reader cannot write rows.
 
 ### Verify recovery
 
-Use the backed-up software revision and the restored owner configuration. Compare the migration ledger, selected digest, generation, provenance, nine counts and routing observations with the saved records. Check [every catalogue page](../cli.md#guard-edition-changes) under a stable generation. Verify each retained published digest.
+Confirm the target and clear `SWISS_ADDRESS_*` overrides first. Use the backed-up software revision and the restored owner configuration. Compare the migration ledger, selected digest, generation, provenance, nine counts and routing observations with the saved records. Check [every catalogue page](../cli.md#guard-edition-changes) under a stable generation. Verify each retained published digest.
 
 ```bash
 swiss-address migrate --config restored.toml

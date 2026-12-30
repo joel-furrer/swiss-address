@@ -240,7 +240,17 @@ journalctl -b -u swiss-address-restore-database --no-pager
 
 Expect `Result=success`. The unit checks the image, empty catalog, empty admitted data directory and exclusive fresh /database/postdr path. The volume must support POSIX ACLs. The unit clears inherited default and access ACLs on the fresh directory. It gives db2inst1 full access, chaddrm group and chaddrr traversal alone, and no access to others. Traversal lets local Db2 open its database catalog. An ACL failure stops the unit before restore.
 
-The unit restores into POSTDR, checks the actual server and compares the restored ledger, selected/retained identities and nine counts. A failed drill retains the target for investigation. Use a fresh isolated target for another drill. Before any traffic switch independently compare expected hashes with the binary manifest, exercise role denials, and compare actual search and validation against the source. Verify the reader can traverse /database/postdr without directory listing or write access. [Validate a known entrance](first-address.md#validate-the-first-address) through a reader configured for POSTDR, then [reconcile pending plans](#reconcile-plans-after-restoration).
+The unit restores into POSTDR, checks the actual server and compares the restored ledger, selected/retained identities and nine counts. A failed drill retains the target for investigation. Use a fresh isolated target for another drill. Before any traffic switch independently compare expected hashes with the binary manifest, exercise role denials, and compare actual search and validation against the source. Verify the reader can traverse /database/postdr without directory listing or write access. Use a **dedicated POSTDR reader**. Never use the normal POSTDATA endpoint for this check.
+
+On a recovery host with the standalone guest's client files and matching credentials, use **only step 2** of the [temporary reader setup](operations.md#verify-a-restored-database-through-an-isolated-reader) as root. The source comparison in steps 1 and 3 requires both databases. On other hosts provide an equivalent isolated POSTDR profile. In Bash on the recovery host, verify the destination and compare the digest with the trusted backup inventory.
+
+```bash
+restored_url=http://127.0.0.1:18787/api/v1
+swiss-address health --url "$restored_url" | jq -e '.database == "POSTDR" and .ready and .published'
+swiss-address edition --url "$restored_url"
+```
+
+Stop on any discrepancy. Repeat [a known search and validation](../cli.md#query-an-api) with `--url "$restored_url"` on each command. Stop the temporary unit with `systemctl stop swiss-address-restore`, including on failure. [Reconcile pending plans](#reconcile-plans-after-restoration) before cutover.
 
 ## Private qualification
 

@@ -7,7 +7,6 @@ Run `swiss-address --version` to identify the installed build and `swiss-address
 These commands need a reachable service and the [CLI on your PATH](guide/install.md). They work without local database software. In the [synthetic directory](guide/try.md) shell, substitute `"$app"` for `swiss-address` if you skipped installing the CLI.
 
 ```bash
-export SWISS_ADDRESS_API_URL=http://127.0.0.1:8786/api/v1
 swiss-address health
 swiss-address edition
 swiss-address search --postcode 2500
@@ -15,7 +14,7 @@ swiss-address validate --postcode 2500 --locality 'Biel Bienne' \
     --street 'École Straße' --house 10
 ```
 
-Expect a published edition with 41 records and `multiple` for the last request. Check the [outcome and exit status](#diagnostics-and-exit-status) independently.
+The CLI uses `SWISS_ADDRESS_API_URL` if set, otherwise the local API on port 8786. Only the synthetic example guarantees 41 records and `multiple` for this request. With your own service, substitute an address from the published edition. Check the [outcome and exit status](#diagnostics-and-exit-status) independently.
 
 | Command after `swiss-address` | JSON result |
 | --- | --- |
