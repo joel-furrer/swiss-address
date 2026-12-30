@@ -5,7 +5,7 @@ export LC_ALL=C
 out=$1
 pairs=$2
 mapfile -t roots < <(cut -f1 "$pairs")
-test "${#roots[@]}" = 5
+test "${#roots[@]}" = 9
 manifest() {
     nix path-info --offline --recursive --json --json-format 1 "$@" |
         jq -r 'to_entries[]|[.key,.value.narHash]|@tsv' | sort

@@ -5,8 +5,8 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 work=${1:?private scratch directory}
 revision=$(git rev-parse HEAD)
 tree=$(git rev-parse 'HEAD^{tree}')
-[[ $revision = 769b0193bc36a5f51fe8a4023eadea10e8d12c89 ]]
-[[ $tree = 18595dd587bcd88c2c8089c2775c6112a45595ba ]]
+[[ $revision = fc7006163e24eed68a1e750930539ed2c52dc101 ]]
+[[ $tree = 80e8360785f87291f1a5baf264448eae4a425a1c ]]
 [[ $(git rev-parse --is-shallow-repository) = false && -z $(git status --porcelain) ]]
 echo "Candidate $revision, tree $tree"
 sha256sum -c "$here/locks.sha256"
@@ -72,8 +72,8 @@ case "$TASK" in
         # A warm flake check reports only outstanding builds. Confirm all pinned results.
         step check-outputs "${build[@]}" --offline --no-substitute --impure --expr \
             'builtins.attrValues (builtins.getFlake (builtins.getEnv "PIN")).checks.x86_64-linux'
-        [[ $(sort -u "$work/check-outputs.out" | wc -l) = 20 ]]
-        echo 'All 20 pinned public check outputs are present.'
+        [[ $(sort -u "$work/check-outputs.out" | wc -l) = 21 ]]
+        echo 'All 21 pinned public check outputs are present.'
         step history nix develop --no-update-lock-file -c repository-check history
         ;;
     consumers)
@@ -93,7 +93,7 @@ case "$TASK" in
         "$node" "$here/browser.cjs" 3>&1 > "$work/browser.out" 2> "$work/browser.log"
         ;;
     reproduce)
-        step five-forced-rebuilds bash "$here/reproduce.sh" "$work/proof" 3>&1
+        step nine-forced-rebuilds bash "$here/reproduce.sh" "$work/proof" 3>&1
         ;;
     smoke)
         step offline-two-boot "${build[@]}" --impure --file infra/runner/pilot-check.nix smoke
