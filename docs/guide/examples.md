@@ -1,5 +1,7 @@
 # Deployment examples
 
+For the development version, follow [SQLite or PostgreSQL](portable.md#deploy-on-nixos) for complete local and remote modules. The IBM runtime, DSN and separate verifier below apply to Db2.
+
 Use the [host flake](install.md#configure-a-declarative-host) with a reviewed candidate input. Place a module path in the host's `modules` list. For example, the following reader needs the existing host configuration, a qualified IBM runtime, a public CA and a protected credential. It has no container or administrative services.
 
 ```nix

@@ -1,8 +1,10 @@
 # Installation and operations
 
+The [portable setup and recovery guide](guide/portable.md) covers SQLite and PostgreSQL. Use the shared [settings table](#server-configuration) below. The remaining installation procedures on this page are specific to Db2.
+
 For 0.3.0-rc.1 use the [Rocky and NixOS walkthrough](guide/rocky-vm.md). Use helpers from the same commit as the software.
 
-Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and ten SQL migrations in this candidate and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
+Install the locked flake package using the commands in the [README](../README.md). Ordinary builds require neither Db2 nor address data. The package installs one Rust executable. It embeds the source dictionary and ten Db2 migrations plus the schema history for each enabled open-source backend in this candidate and provides commands for archive inspection, import, HTTP service and database administration. The flake supplies a package overlay and NixOS module. Pin the input to a reviewed revision in your host flake and commit its lockfile.
 
 ## Configure a reader
 
@@ -34,17 +36,21 @@ Flags override environment variables, which override TOML, which overrides built
 
 | Key | Default | Environment / command-line override |
 | --- | --- | --- |
+| backend | db2 | File only. Choose `db2`, `postgres` or `sqlite`. Omit settings from other backends. |
+| sqlite_path | omitted | SQLite only. Absolute path to a private local database. |
+| postgres_host | omitted | PostgreSQL only. Absolute socket directory or verified TLS hostname. |
+| postgres_port | 5432 | PostgreSQL only. Integer from 1 through 65535. |
 | listen | 127.0.0.1:8786 | SWISS_ADDRESS_LISTEN, --listen IP:PORT |
 | demo | false | SWISS_ADDRESS_DEMO, --demo / --no-demo |
-| database | CHADDR | SWISS_ADDRESS_DATABASE. Expected server, 1–8 uppercase identifier characters. |
-| dsn | database | SWISS_ADDRESS_DSN. Driver configuration name. |
-| reader | CHADDRR | SWISS_ADDRESS_READER. Expected authorization ID. |
+| database | CHADDR | SWISS_ADDRESS_DATABASE. Db2 server name (1–8 uppercase identifier characters) or required PostgreSQL database name. Omit for SQLite. |
+| dsn | database | SWISS_ADDRESS_DSN. Db2 driver configuration name only. |
+| reader | CHADDRR | SWISS_ADDRESS_READER. Db2 authorization ID or required PostgreSQL login. Omit for SQLite. |
 | password_file | omitted | SWISS_ADDRESS_PASSWORD_FILE. One UTF-8 line, up to 4096 bytes. Only the terminal newline is removed. |
 | workers | 8 | File, range 1–64. A full pool rejects a request with HTTP 503. |
 | connections | 32 | File, range 1–512. Additional sockets wait in the OS backlog. |
 | request_seconds | 30 | File, range 1–120. Includes partial reads and client writes. When exhausted the socket closes. |
-| login_seconds | 5 | File, range 1–120. ODBC login timeout. |
-| query_seconds | 12 | File, range 1–120. ODBC statement timeout. |
+| login_seconds | 5 | File, range 1–120. ODBC login or PostgreSQL socket connect timeout. Supervise the overall TCP handshake separately. |
+| query_seconds | 12 | File, range 1–120. ODBC statement, SQLite lock wait or PostgreSQL reader statement and lock timeout. PostgreSQL maintenance uses this limit for locks. |
 | historical_reads | false | SWISS_ADDRESS_HISTORICAL_READS. Allows reads pinned to retained historical editions. |
 
 Search returns up to 20 candidates and guided suggestions up to 12. HTTP/1 limits buffers to 16 KiB and 64 headers. The API uses GET query parameters, bounded field lengths and no request body. SIGTERM stops admission and drains accepted connections. Logs go to stderr and journald. Set `SWISS_ADDRESS_LOG` or `--log-level` to error, warn, info, debug or trace. Configure TLS termination, access policy and any browser cross-origin allowlist in a reverse proxy. Forward only required routes. Disable query-string logging there to keep addresses out of access logs. [NixOS web access modes](../examples/greenfield/web-access.md)

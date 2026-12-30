@@ -1,6 +1,8 @@
 # Architecture and development
 
-One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer loads nine families of rows. The independent verifier compares each field before requesting first publication. Mutations require schema 010 and its exact ordered checksums. Historical reader compatibility is described in the cutover guide. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
+Run `nix build --no-update-lock-file --no-link .#checks.x86_64-linux.portable` for disposable SQLite and PostgreSQL tests. With KVM enabled, build `.#portable-test-kvm` for appliance, peer authentication and remote TLS checks. Keep real archives outside CI. [Private test procedure and results](../reviews/portable-results.md)
+
+One Cargo workspace contains the source parser, configuration, HTTP protocol, client, Db2 access, portable directory, importer, service and CLI. The CLI and browser query the same read-only HTTP API. The writer loads nine families of rows. The independent verifier compares each field before requesting first publication. Mutations require schema 010 and its exact ordered checksums on Db2. Portable backends use a separate migration history. Historical reader compatibility is described in the cutover guide. [Architecture and diagrams](../architecture.md) · [Requirements](../requirements.md)
 
 ## Reproducibility and qualification
 

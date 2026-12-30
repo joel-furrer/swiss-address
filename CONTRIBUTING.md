@@ -1,6 +1,6 @@
 # Contributing to SwissAddress
 
-Open issues and proposed changes on the public GitHub repository. Include the affected release, the behavior you expected and a minimal synthetic example. Maintainers integrate reviewed changes through protected Forgejo CI and publish the verified main revision to GitHub. Contributors can run the same local checks without a Forgejo account or access to the reference installations. [Public issues](https://github.com/joel-furrer/swiss-address/issues) · [Security reports](SECURITY.md)
+Open issues and proposed changes on the public GitHub repository. Include the affected release, the behavior you expected and a minimal synthetic example. Use a GitHub pull request and wait for review and hosted checks. Preserve any required Forgejo checks on installations that use that mirror. Contributors can run the same local checks without a Forgejo account or access to the reference installations. [Public issues](https://github.com/joel-furrer/swiss-address/issues) · [Security reports](SECURITY.md)
 
 ## Development environment
 
