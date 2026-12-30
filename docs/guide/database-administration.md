@@ -1,6 +1,16 @@
-# Database administration
+# Administer Db2 databases
 
-For an existing native Db2 installation use the [Rocky VM procedure](rocky-vm.md). It uses the same 010 ledger and does not require the Community container.
+For a native installation use the [Rocky VM procedure](rocky-vm.md). It uses the same 010 ledger and needs no Community container.
+
+| Task | Start here |
+| --- | --- |
+| Create or upgrade a database | [Check the target](#create-and-upgrade), then [verify schema 010](#check-the-010-cutover) |
+| Check a reader or writer's authority | [Verify privileges](#verify-privileges-and-reader-access) |
+| Recover a failed import or a lost reply | [Determine the durable outcome](#import-and-publish) |
+| Protect or restore a standalone guest | [Use an offline backup set](#offline-backup-and-isolated-restore) |
+| Resume work after restoring | [Discard plans from the old history](#reconcile-plans-after-restoration) |
+
+## Select NixOS maintenance units
 
 These units are available from the candidate flake's default NixOS module. Pin the reviewed revision on each host. The API can run against a separately administered Db2 LUW server on another operating system. Its reader credential never supplies OS authentication for maintenance. The database host can select the units with the API disabled.
 
@@ -20,6 +30,7 @@ All switches default off. Both calendars default to null. Site administrators ma
 For an initialized local development instance, this database-only configuration exposes a manual migration and backup. The server module has its own license, image, credential and storage prerequisites. [Local Db2 setup](db2-server.md)
 
 ```nix
+{ inputs, ... }:
 {
     imports = [
         inputs.swiss-address.nixosModules.default
@@ -65,10 +76,19 @@ The migrator appends missing versions and checks earlier checksums. Upgrade part
 
 ## Create and upgrade
 
-1. Verify the database host, instance, exact pinned image or native installation, mounted storage, capacity and distinct CHADDRM, CHADDRW, CHADDRV and CHADDRR identities. On a fresh dedicated instance explicitly start the provisioning unit. Creation precedes authorization. A pending receipt, an earlier creation receipt, an occupied catalog or occupied target storage requires manual investigation. Keep the original receipts. When a project creation receipt exists, a read-only probe distinguishes an uninstalled ledger, a wrong owner, an incompatible ledger and a complete compatible manifest. After incomplete setup, inspect the server, schema owner, local storage and grants with the DBA. Reconcile the exact failed step on an isolated recovery copy before continuing. Use the migration unit on an already initialized project database.
-2. Before upgrading an existing database, obtain a verified protected backup and rehearse restore. Record every ledger row, the active digest, retained editions, counts and known search/validation results. Drain all readers across hosts, stop timers, exclude manual and off-host administrative work and reconcile incomplete imports. Confirm the intended owner and database. Keep the old generation available.
-3. Start swiss-address-migrate manually. The migrator verifies target and owner, locks the ledger, verifies the complete ordered prefix and commits each SQL file with its checksum. Before advancing an existing version it locks the attempt table and rejects unfinished staging. A mismatch, lock timeout or uncertain commit stops the run. Reconnect as CHADDRM, compare durable versions and hashes to the candidate files and inspect objects and privileges before retry. Preserve the source database and failed-attempt evidence. Never edit an applied migration or repair a mismatch by copying a hash into the ledger.
-4. Apply the [009 cutover checks](#check-the-009-cutover) or the [010 procedure](#check-the-010-cutover) for the exact binary in use. Verify the reader, writer, verifier and owner privilege boundaries, all hashes, retained and active digests, search and address validation on the rehearsal copy. Start the candidate API, check live and ready, then resume authorized writers and schedules. Preserve the old serving system until cutover verification succeeds.
+Verify the host, target, instance, pinned image or native installation, mounted storage, capacity and distinct CHADDRM, CHADDRW, CHADDRV and CHADDRR identities.
+
+- **Fresh dedicated instance.** Start `swiss-address-provision` once. Creation precedes authorization. Stop on pending or completed receipts, occupied catalogs or existing storage. Preserve all receipts. With a creation receipt the read-only probe distinguishes a missing ledger, wrong owner, incompatible ledger and complete manifest. Reconcile partial setup with the DBA on an isolated copy, including storage, schema owner and grants.
+- **Existing project database.** Skip provisioning. Verify a protected backup and rehearse restore. Record every ledger row, the active digest, retained editions, counts and known search and validation results. Keep the old generation. Drain readers across hosts, stop timers, exclude manual and remote work and reconcile incomplete imports.
+
+Start `swiss-address-migrate` manually. The migrator verifies target and owner, locks the ledger and checks the ordered prefix. It locks the attempt table and rejects unfinished staging before upgrading. Each file commits with its checksum.
+
+!!! warning "Mismatch, timeout or uncertain commit"
+    Preserve source and failure evidence. Reconnect as CHADDRM. Compare durable versions and hashes to the candidate files and inspect objects and privileges before retrying. Never edit an applied migration or copy a hash into the ledger to repair a mismatch.
+
+Use the [010 checks](#check-the-010-cutover) or the [historical 009 procedure](#check-the-009-cutover) for the exact binary. Keep the prior serving system until cutover verification succeeds.
+
+### Check binary compatibility
 
 | Binary and schema | Candidate policy |
 | --- | --- |
@@ -76,8 +96,8 @@ The migrator appends missing versions and checks earlier checksums. Upgrade part
 | Candidate reader on unchanged 006 | Only an exact 001–006 manifest succeeds, with explicit existing reader SELECT on the base ledger. A stock restricted reader without this grant is unavailable. Migration 007 introduces the narrower view. Each migrator continues to its own final schema. No unit grants base-table access automatically. |
 | Candidate reader on 007 | Exact 001–007 via CHADDR.READER_MANIFEST. Use matching writer and edition tools only on their final schema. Finish 007 recovery with matching tools before upgrading. |
 | Candidate reader on 008 | Require eight exact hashes, a valid seal and one directory status row. Finish outstanding work with compatible tools before upgrading. |
-| Candidate on 009 | Require all nine hashes and the full seal for admission, verification, publication and edition changes. The reader needs the manifest and publication status projections. The frozen checkpoint cannot reselect a verified 009 edition after a rollback. Keep management fenced. |
-| Candidate on 010 | RC1 requires ten exact pairs for writes. The reader also accepts exact 009 with its directory projections. Keep all earlier binaries fenced after cutover. No downgrade in place. |
+| Frozen 009 binary on 009 | Require all nine hashes and the full seal for admission, verification, publication and edition changes. The reader needs the manifest and publication status projections. The frozen checkpoint cannot reselect a verified 009 edition after a rollback. Keep management fenced. |
+| Candidate on 010 | The development and RC1 writers require ten exact pairs. The reader also accepts exact 009 with its directory projections. Keep all earlier binaries fenced after cutover. No downgrade in place. |
 | Earlier 007 binaries on 008 | Unsupported. Verify refusals on a copy, including direct older CLI paths. Fence old identities and binaries during the entire cutover. |
 | Partial, older or future manifest | Fail closed. /live remains independent. /ready can succeed on a compatible empty database with published=false. |
 | Released writer/migrator or released reader on 007 | Outside the supported downgrade path. Keep compatible software with the upgraded database. A generation rollback changes binaries and units. To return to 006, route to a separately verified compatible restored database and reconcile writes since the backup. |
@@ -86,31 +106,43 @@ Grant a custom reader only the same application views, manifest and directory st
 
 Before 008, check every published date against the original receipts, the unique singleton and its selection history, all STAGING IDs and the bulk lease, including a lease on a closed attempt. Stop on a mismatch. Preserve unknown historical input, importer build and event generations as NULL. Compare admission and selection evidence on the restored copy. Never use a later digest, current filename or wall clock to invent past validation. Restore and reconcile a separate compatible copy for a database downgrade. A NixOS rollback only changes the deployed software.
 
-For new admission the writer records its build, original source name and sizes with the lease and private receipt. After a disconnect isolate the work directory, verify server, identity, attempt ID, stage/manifest archive digest, actual utility and session absence across hosts, lease, state, counters and selection event on a fresh connection. A receipt can survive an aborted commit. A missing or conflicting attempt, a surviving utility, a closed attempt with a lease or inconsistent publication evidence requires DBA investigation. Preserve the first failure reason. Never clear a lease on a timer. Use the established recovery command only after verifying that the worker has stopped. Retry publication only after establishing the prior outcome. A later selection can legitimately supersede a successful import.
+### Prepare for schema 009 or 010
+
+1. Review the [native evidence and open gates](../reviews/database-integrity-triage.md#db-05-publication-contract) on a disposable rehearsal copy. Stop if the server, alias, instance, identities, expected edition or reviewed build differ.
+2. Verify a backup before changing versions. Never repeat provisioning on an existing instance. Install the matching runtime and CHADDRV identity. For Community, rehearse container recreation with the existing volume and [verify TLS again](db2-server.md#check-remote-tls-after-recreation). Restart alone cannot apply changed mounts.
+3. Have the instance owner review and apply the matching `db/authorize.sh` grants on the intended restrictive database. Use the owner migrator for the selected version.
 
 ### Check the 010 cutover
 
-Use only on a rehearsal copy with the reviewed forward correction. Read the [009 prerequisites and role checks](#check-the-009-cutover) first. On 009, SQLSTATE 75022 can prevent activation or retirement of a verified edition. Do not edit its metadata or force another import. Preserve the active selection, all verification records and a verified pre-upgrade backup. Resolve any lease and unfinished attempt with the matching previous tools. Drain all participants including readers, external clients, schedules and utilities.
+Use only on a rehearsal copy with the reviewed forward correction. Review [instance prerequisites](#prepare-for-schema-009-or-010) and [role checks](#verify-privileges-and-reader-access) first. On 009, SQLSTATE 75022 can prevent activation or retirement of a verified edition. Do not edit its metadata or force another import. Preserve the active selection, all verification records and a verified pre-upgrade backup. Resolve any lease and unfinished attempt with the matching previous tools. Drain all participants including readers, external clients, schedules and utilities.
 
 Pin the new server tools and readers together. Check `sha256sum db/migrations/*.sql` against the approved release manifest. On a fresh database provision once before migration. Use `systemctl start swiss-address-migrate` on the configured administration host and check its result. The migrator applies all missing versions. Do not run individual SQL files or insert your own seals.
 
-Repeat the 009 checks below with three changes.
-
-1. Require versions 1 through 10 in both ordered lists and a single matched count of 10. For the reference list use the query below.
-2. Change the final predicate `a.import_schema=9` to `a.import_schema IN (9,10)`. Require zero missing completions. Keep legacy data distinct from verified imports.
-3. Compare the complete ordered verification records, selection, generation and retained editions with the pre-cutover inventory. Test guarded rollback and return on the disposable copy. Preserve the selected digest and generation from the same read for each change. Expect one generation increment per change and none for import replay. Reconcile a missing acknowledgement before further action.
+In a fresh authenticated CHADDRM session run these statements in order.
 
 ```sql
+SELECT version, sha256 FROM chaddr.schema_migration ORDER BY version;
 SELECT version, sha256 FROM chaddr.expected_migration
 UNION ALL SELECT version, sha256 FROM chaddr.verification_migration
 UNION ALL SELECT version, sha256 FROM chaddr.management_migration ORDER BY 1;
+SELECT matched FROM chaddr.compatible_schema;
+SELECT p.edition_id, s.generation FROM chaddr.publication p
+JOIN chaddr.publication_status s ON s.generation=p.generation WHERE p.slot=1;
+SELECT a.attempt_id FROM chaddr.attempt a
+WHERE a.import_schema IN (9,10) AND a.state='PUBLISHED'
+AND NOT EXISTS (SELECT 1 FROM chaddr.completed_import c WHERE c.attempt_id=a.attempt_id);
 ```
+
+1. Compare both ordered lists against all ten approved files. Require versions 1 through 10 and exactly one `matched` row with 10.
+2. Require one selection row. A new installation has a null edition and generation zero. The last query must return **no rows**. Keep legacy data distinct from verified imports.
+3. Compare full verification records, selection, generation and retained editions with the pre-cutover inventory. [Check privileges and reader access](#verify-privileges-and-reader-access).
+4. Test guarded rollback and return on the disposable copy. Take the selected digest and generation from the same read for each change. Expect one generation increment per change and none for import replay. Reconcile a missing acknowledgement before further action.
 
 A binary rollback cannot undo this migration. To return to a previous schema, verify an isolated restore with its matching tools, account for later writes, retire prior administration plans and obtain cutover approval. The same digest and generation can occur on divergent histories.
 
 ### Check the 009 cutover
 
-Use a disposable rehearsal copy first. Review the [native evidence and open gates](../reviews/database-integrity-triage.md#db-05-publication-contract). Stop if the server, alias, instance, identities, expected edition or reviewed build differ. Back up before changing versions. On an existing instance never repeat provisioning. Install the matching runtime and CHADDRV identity, have the instance owner review and apply the matching `db/authorize.sh` grants on the intended restrictive database, then run the owner migrator. For the Community container the new identities and launcher require the matching container configuration. Rehearse recreation with the existing volume and verify server TLS again. Restart alone does not apply changed mounts.
+Use the [common prerequisites](#prepare-for-schema-009-or-010) on a disposable copy. This section covers historical 009 only.
 
 For the frozen 009 checkout run `sha256sum db/migrations/*.sql`. On the target use a fresh authenticated CHADDRM session in the maintenance window. Compare the **ordered version and digest pairs** in each of the first two results against those nine files. Both lists must contain exactly versions 1 through 9. Expect one row with 9 from the third query and one row from the fourth. For an empty installation require a null edition and generation zero. For an upgrade reconcile the active ID, generation and retained digests with the pre-upgrade record. The last query must return zero rows.
 
@@ -126,15 +158,23 @@ WHERE a.import_schema=9 AND a.state='PUBLISHED'
 AND NOT EXISTS (SELECT 1 FROM chaddr.completed_import c WHERE c.attempt_id=a.attempt_id);
 ```
 
+### Verify privileges and reader access
+
 Check effective grants including group and PUBLIC grants. CHADDRR reads the published views, manifest and status. CHADDRW can stage data, invoke the fixed launchers and reconcile state. Its existing direct publication grant cannot supply the required evidence. Only the protected CHADDRV login should have non-owner access to the nine verification views and verification routines. Keep its credentials, launchers and ODBC configuration inaccessible for modification by the writer. Never delegate an arbitrary command, SQL session or user-controlled environment. Check the [native launcher requirements](../../db/README.md#verifier-installation) before enabling imports.
 
 Run `swiss-address dataset list POSTDATA` as CHADDRM through `postdata-role` for the container. Check every page under the same maintenance fence. Use the selected alias on native installations. Confirm live, ready, expected empty or selected state, and representative positive and negative validation before reopening traffic. Preserve the prior selection and keep writers fenced on a mismatch. Never roll back to a binary that does not understand the upgraded manifest.
 
-The candidate checks server, session identity and the ordered manifest for **each data transaction**, including reused connections. The bounded ordered query uses Db2 repeatable read through the final edition/data query and commit. Exclusive migration locks conflict with that transaction. An unsupported ledger, timeout, connection loss or failed verification closes admission for that request. Restore, arbitrary external catalog changes and old binaries also require operational exclusion. A checksum ledger cannot attest an owner who deliberately changes an object while leaving recorded history intact. The real locking, transparent reconnect, performance and downgrade rehearsals remain open. [Schema compatibility decision](../adr/0004-nixos-deployment.md#schema-compatibility-and-upgrades)
+The candidate checks server, session identity and the ordered manifest for **each data transaction**, including reused connections. The bounded ordered query uses Db2 repeatable read through the final edition/data query and commit. Exclusive migration locks conflict with that transaction. An unsupported ledger, timeout, connection loss or failed verification closes admission for that request. Restore, arbitrary external catalog changes and old binaries also require operational exclusion. A checksum ledger cannot attest an owner who deliberately changes an object while leaving recorded history intact. Check real locking, transparent reconnect, performance and downgrade behavior on an isolated copy of the site deployment. [Schema compatibility decision](../adr/0004-nixos-deployment.md#schema-compatibility-and-upgrades)
 
 ## Import and publish
 
-Follow the [009 import sequence](datasets.md#independent-comparison-boundary). The archive, stage manifest and receipt remain private. The verifier has a one-hour child execution budget including publication. On a failure pause schedules, fence writers and confirm quiescence with the DBA on all hosts, including native utilities, verifier sessions, waiting writes and open transactions. Reconnect to the exact database. Compare the private receipt and archive SHA-256 to the attempt, source, lease and initial selection event. Check the durable verification row and completed import for 009 or 010.
+Follow the [independent comparison procedure](datasets.md#independent-comparison-boundary). The writer records its build, original source name and sizes with the lease and private receipt. Keep the ZIP, stage manifest, receipt and first failure private. The verifier has a one-hour child execution budget including publication.
+
+### Resolve a failed or uncertain import
+
+1. Pause schedules and fence writers. Confirm quiescence with the DBA on all hosts, including native utilities, verifier sessions, waiting writes and open transactions.
+2. Reconnect to the exact server and database. Verify the identity, attempt ID, source and stage digests, receipt, lease, counters and initial selection event. Check the durable verification and completed import for 009 or 010.
+3. Act on the **durable state** below. A receipt can survive an aborted commit. A later selection can supersede a successful publication.
 
 | Observed state | Operator action |
 | --- | --- |
@@ -143,27 +183,64 @@ Follow the [009 import sequence](datasets.md#independent-comparison-boundary). T
 | Confirmed FAILED | Preserve the receipt and logs, correct the cause and initiate a fresh import and comparison. |
 | Any inconsistent, unknown or still active outcome | Keep the database isolated. Preserve the original ZIP, receipts and backup. Have the DBA reconcile before any retry. Never construct a missing receipt or clear a lease manually. |
 
+### Schedule a digest-pinned import
+
 Stage the authorized ZIP outside the store. In the container profile select a file under /incoming and a private writer directory under /work. Publish the completed file by an atomic rename on the same filesystem. To enable scheduling, select a specific lowercase 64-digit importer.expectedSha256 and importer.calendar. Reconfigure the digest deliberately for each newly approved edition. Missing, unreadable, malformed, incomplete or mismatched archives fail before opening a writer connection or changing the active edition. Digest-pinned jobs discard pre-connection staging on failure. Manual jobs and admitted imports retain their private work for diagnosis. A deliberate repeat of an active validated digest follows the existing replay policy. The writer confirms publication and applies the same receipt, native IMPORT, bulk lease, row validation and guarded publication as a manual run.
+
+### Understand receipts and cancellation
 
 The importer writes the database and attempt ID to a private temporary file, syncs it, publishes it without overwriting an existing receipt and syncs the work directory and parent before committing admission. A write failure rolls back admission. A receipt can therefore precede a failed commit. On an ambiguous outcome preserve the run directory, stop competing work and inspect the actual target, archive digest, attempt, active edition, lease and utility status through a fresh connection. A missing row or unreadable receipt requires operator reconciliation. Never guess an ID, fabricate a receipt or automatically replay a failed commit.
 
 The container unit creates a unique cancellation marker on the admitted work mount. On unit exit systemd removes that marker. The in-container writer checks it at its normal cancellation boundaries, including while waiting for CLP. A transaction already committing can still complete. Inspect the private attempt receipt after timeout, interruption or uncertain publication. Check for a still-running utility inside the container even if its host-side docker exec client exited. Use the state table above to decide whether recovery is appropriate. Never delete a lease solely because a host lock was released. A conflicting writer or publication fails without switching the prior edition. Owner-controlled retained edition activation requires the expected active digest. [Import and edition operations](../cli.md)
 
+### Coordinate multiple hosts
+
 Each host unit holds a nonblocking flock on the same root-owned maintenance directory. Cross-host writers rely on Db2's staging/lease and publication transaction, readers on transaction isolation and migrations on database locks. The offline backup engine must acquire exclusive database access. Statistics use the existing owner lock and Db2 utility locking. Operators must exclude external administrative sessions and utilities during upgrades, backup and restore. Separate remote API support does not qualify off-host CLI IMPORT. Qualify local OS login mapping, CLP and ODBC target identity, staging file locality and permissions, receipt recovery and the fixed owner RUNSTATS delegation on any proposed off-host topology.
 
 ## Offline backup and isolated restore
 
-On backup failure keep the partial set and its private backup.log for reconciliation. A preflight space check cannot reserve future capacity. Verify prior sets independently and check reader resumption. Never restore a partial set or retry into an occupied target.
+Use these units only with the admitted Community container. A unit creates a **verified set**. A [manual Db2 image](operations.md#back-up-transfer-and-restore) by itself cannot satisfy the restore unit. Remote and native DBAs own their backups.
+
+### Create and protect a verified set
 
 Reserve an idle window and set minimumFreeMiB from measured image size and growth. Pause scheduled and external writers and migrations. The backup unit checks mount ownership/mode, free space, expected instance and target, leases, staging attempts and other connections. By default it stops no services. Explicitly selecting the local swiss-address.service in backup.stopUnits authorizes stopping that reader only when active. The unit saves a private restart receipt, resumes that reader on success or failure, and checks interrupted receipts at boot. Other sessions cause refusal. Monitor unit failure and the age of the last independently protected, restored backup.
 
-On 009 and 010 the source, post-backup and restored snapshots also include the ordered durable attestation fields and nine counts. Preserve the exact candidate, backup set, private receipt and approved ZIP separately. After restore verify them independently before opening traffic. A snapshot match cannot prove external field fidelity. On 008 and 009 the administrative preflight also requires a valid seal and a single directory generation. The before, after and restored snapshots include that generation so selecting the same edition again cannot hide an intervening change. On 006/007 the original snapshot layout is preserved. The helper rejects legacy ledger prefixes accompanied by newer schema markers. Keep the maintenance exclusion in force across the separate CLP calls.
+In guest root Bash with `backup.enable = true;` and all other clients drained, start and inspect the unit.
 
-Each attempt reserves a fresh private /backup/set.XXXXXXXX directory. The physical helper captures ledger, edition identity and counts, performs an offline compressed backup, compares the post-backup evidence and runs db2ckbkp and SHA-256. VERIFIED records local image checks and reader resumption. A failed attempt can leave partial evidence. A lost Docker client can also leave an engine utility running. Inspect Db2 LIST UTILITIES SHOW DETAIL and actual reader readiness before ending the maintenance window. Keep the last verified set. Copy the entire verified set with authenticated encrypted transfer to independently protected storage. Preserve source ownership or map back to the instance owner on the drill host (directory 0700, image, source.snapshot and SHA256SUMS 0400). Verify checksums against the source through a separately trusted channel. If corruption or an unsupported ledger prevents automated backup, isolate the damaged source and preserve existing verified sets. Have the DBA take a separately authorized physical image using the manual Db2 workflow for investigation. Keep it clearly identified as unverified. Rehearse recovery from the last known good set into an empty instance before deciding cutover or reconciling later writes. The site owns retention, access control and alerting. These units never prune backups.
+```bash
+systemctl start swiss-address-backup
+systemctl show swiss-address-backup -p Result
+journalctl -b -u swiss-address-backup --no-pager
+```
 
-For an approved drill, prepare the same admitted instance profile on an isolated guest, stop before project provisioning, transfer the set to its private /backup and select the exact set and timestamp. After separate authorization start the restore unit. It checks the image, empty catalog, empty admitted data directory and exclusive fresh /database/postdr path. The volume must support POSIX ACLs. The unit clears inherited default and access ACLs on the fresh directory. It gives db2inst1 full access, chaddrm group and chaddrr traversal alone, and no access to others. Traversal lets local Db2 open its database catalog. An ACL failure stops the unit before restore.
+Expect `Result=success` and `Verified local backup in /backup/set.XXXXXXXX` with a unique suffix. Check the reader's readiness separately.
 
-The unit restores into POSTDR, checks the actual server and compares the restored ledger, selected/retained identities and nine counts. A failed drill retains the target for investigation. Use a fresh isolated target for another drill. Before any traffic switch independently compare expected hashes with the binary manifest, exercise role denials, and compare actual search and validation against the source. Verify the reader can traverse /database/postdr without directory listing or write access. Keep the original database and off-host copy. Remote DBAs own native or managed-server backup and restore. [Search and validation rehearsal](operations.md#back-up-transfer-and-restore)
+On 009 and 010 the source, post-backup and restored snapshots also include the ordered durable attestation fields and nine counts. Preserve the exact candidate, backup set, private receipt and approved ZIP separately. After restore verify them independently before opening traffic. A snapshot match cannot prove external field fidelity. From 008 the administrative preflight also requires a valid seal and a single directory generation. The before, after and restored snapshots include that generation so selecting the same edition again cannot hide an intervening change. On 006/007 the original snapshot layout is preserved. The helper rejects legacy ledger prefixes accompanied by newer schema markers. Keep the maintenance exclusion in force across the separate CLP calls.
+
+Each attempt reserves a fresh private `/backup/set.XXXXXXXX` directory. The physical helper captures ledger, edition identity and counts, performs an offline compressed backup, compares the post-backup evidence and runs db2ckbkp and SHA-256. VERIFIED records local image checks and reader resumption.
+
+**On failure**, preserve partial evidence and the private `backup.log`. A free-space check cannot reserve capacity. Never restore a partial set or retry into an occupied target. A lost Docker client can also leave an engine utility running. Inspect Db2 LIST UTILITIES SHOW DETAIL and actual reader readiness before ending the maintenance window. Keep the last verified set.
+
+**On success**, copy the entire verified set with authenticated encrypted transfer to independently protected storage. Preserve source ownership or map back to the instance owner on the drill host (directory 0700, image, source.snapshot and SHA256SUMS 0400). Verify checksums against the source through a separately trusted channel.
+
+If corruption or an unsupported ledger prevents automated backup, isolate the damaged source and preserve existing verified sets. Have the DBA take a separately authorized physical image using the manual Db2 workflow for investigation. Keep it clearly identified as unverified. Rehearse recovery from the last known good set into an empty instance before deciding cutover or reconciling later writes. The site owns retention, access control and alerting. These units never prune backups.
+
+### Restore into an empty instance
+
+1. [Prepare an isolated guest](../../examples/greenfield/README.md#initialize-the-server-client-and-empty-database) with the same admitted profile. Stop **before provisioning**. Keep the original database and off-host copy.
+2. Transfer the complete verified set into the guest's private backup mount (container `/backup`). Preserve the `VERIFIED` marker and permissions.
+3. Under `services.swiss-address.recovery` enable the unit and set `backupSet` to the directory **basename** (`set.` plus eight alphanumeric characters) and `timestamp` to the image's 14-digit Db2 timestamp. Build and switch only the isolated guest.
+4. With separate restore authorization, run in guest root Bash.
+
+```bash
+systemctl start swiss-address-restore-database
+systemctl show swiss-address-restore-database -p Result
+journalctl -b -u swiss-address-restore-database --no-pager
+```
+
+Expect `Result=success`. The unit checks the image, empty catalog, empty admitted data directory and exclusive fresh /database/postdr path. The volume must support POSIX ACLs. The unit clears inherited default and access ACLs on the fresh directory. It gives db2inst1 full access, chaddrm group and chaddrr traversal alone, and no access to others. Traversal lets local Db2 open its database catalog. An ACL failure stops the unit before restore.
+
+The unit restores into POSTDR, checks the actual server and compares the restored ledger, selected/retained identities and nine counts. A failed drill retains the target for investigation. Use a fresh isolated target for another drill. Before any traffic switch independently compare expected hashes with the binary manifest, exercise role denials, and compare actual search and validation against the source. Verify the reader can traverse /database/postdr without directory listing or write access. [Validate a known entrance](first-address.md#validate-the-first-address) through a reader configured for POSTDR, then [reconcile pending plans](#reconcile-plans-after-restoration).
 
 ## Private qualification
 
