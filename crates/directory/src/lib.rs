@@ -26,6 +26,10 @@ pub enum Error {
     Permissions,
     #[error("invalid or missing directory migration ledger, schema or journal mode")]
     Schema,
+    #[error(
+        "this development store predates publication receipts. Rebuild a fresh store from the authorized original ZIPs and verify it before switching readers"
+    )]
+    Unsealed,
     #[error("unexpected directory result")]
     Invalid,
     #[error("no published directory is available")]
@@ -60,6 +64,7 @@ const MIGRATIONS: &[&[&str]] = &[
         include_str!("001_available.sql"),
     ],
     &[include_str!("002_directory_index.sql")],
+    &[include_str!("003_publication_receipts.sql")],
 ];
 
 fn checksum(parts: &[&str]) -> String {
@@ -100,7 +105,10 @@ fn manifest(tx: &mut Session<'_>) -> Result<(), Error> {
 
 pub fn migrate(config: &Config) -> Result<(), Error> {
     let mut db = Connection::open(config, Access::Migrate)?;
-    let mut tx = db.begin(Access::Migrate)?;
+    apply_migrations(db.begin(Access::Migrate)?)
+}
+
+fn apply_migrations(mut tx: Session<'_>) -> Result<(), Error> {
     let probe = match tx {
         #[cfg(feature = "sqlite")]
         Session::Sqlite(_) => {
@@ -112,14 +120,30 @@ pub fn migrate(config: &Config) -> Result<(), Error> {
         }
     };
     let prefix = if tx.rows::<1>(probe, &[], 1)?.is_empty() {
-        #[cfg(feature="postgres")]
-        if matches!(tx, Session::Postgres(_)) && !tx.rows::<1>(
-            "SELECT 'occupied' FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-             WHERE n.nspname='swiss_address' LIMIT 1", &[],1)?.is_empty() {return Err(Error::Schema);}
+        #[cfg(feature = "postgres")]
+        if matches!(tx, Session::Postgres(_))
+            && !tx.rows::<1>(
+                "SELECT 'occupied' FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                 WHERE n.nspname='swiss_address' LIMIT 1",
+                &[],
+                1,
+            )?.is_empty()
+        {
+            return Err(Error::Schema);
+        }
         0
     } else {
         installed(&mut tx)?
     };
+    // No released version used the experimental 001/002 schemas. Backfilling
+    // provenance from mutable metadata alone would certify unverified bytes.
+    if (1..3).contains(&prefix)
+        && !tx
+            .rows::<1>("SELECT 'legacy' FROM editions LIMIT 1", &[], 1)?
+            .is_empty()
+    {
+        return Err(Error::Unsealed);
+    }
     for (i, parts) in MIGRATIONS.iter().enumerate().skip(prefix) {
         for sql in *parts {
             tx.batch(sql)?;
@@ -130,6 +154,7 @@ pub fn migrate(config: &Config) -> Result<(), Error> {
         )?;
     }
     manifest(&mut tx)?;
+    editions::check_receipts(&mut tx)?;
     tx.commit()
 }
 
@@ -141,6 +166,7 @@ fn transaction<T>(
     let mut db = Connection::open(config, access)?;
     let mut tx = db.begin(access)?;
     manifest(&mut tx)?;
+    editions::check_receipts(&mut tx)?;
     let value = action(&mut tx)?;
     tx.commit()?;
     Ok(value)
@@ -215,5 +241,46 @@ impl Reader {
             edition,
             attempt.parse().map_err(|_| Error::Invalid)?,
         )
+    }
+}
+
+#[cfg(all(test, feature = "sqlite"))]
+mod migration_tests {
+    use super::*;
+
+    #[test]
+    fn upgrade_empty_development_stores_but_never_invent_provenance() -> Result<(), Error> {
+        for prefix in [1, 2] {
+            let mut db = rusqlite::Connection::open_in_memory()?;
+            db.execute_batch("PRAGMA foreign_keys=ON")?;
+            for (i, parts) in MIGRATIONS.iter().take(prefix).enumerate() {
+                for sql in *parts {
+                    db.execute_batch(sql)?;
+                }
+                db.execute(
+                    "INSERT INTO directory_migrations VALUES (?,?)",
+                    ((i + 1).to_string(), checksum(parts)),
+                )?;
+            }
+            db.execute(
+                "INSERT INTO editions(attempt_id,archive_sha256,archive_bytes,source_name,
+                 member_name,member_bytes,member_sha256,effective_date,edition_code,expected_rows,importer_version)
+                 VALUES (1,?1,32,'archive.zip','member.csv',128,?2,'20440229','1',9,'dev')",
+                ("a".repeat(64), "b".repeat(64)),
+            )?;
+            assert!(matches!(
+                apply_migrations(Session::Sqlite(db.transaction()?)),
+                Err(Error::Unsealed)
+            ));
+            assert_eq!(installed(&mut Session::Sqlite(db.transaction()?))?, prefix);
+            assert_eq!(
+                db.execute("DELETE FROM editions WHERE attempt_id=1", [])?,
+                1
+            );
+            apply_migrations(Session::Sqlite(db.transaction()?))?;
+            apply_migrations(Session::Sqlite(db.transaction()?))?;
+            manifest(&mut Session::Sqlite(db.transaction()?))?;
+        }
+        Ok(())
     }
 }

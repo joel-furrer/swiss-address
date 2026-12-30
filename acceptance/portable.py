@@ -89,6 +89,27 @@ class Site:
             raise AssertionError(result.stderr[-600:])
         return result.stdout
 
+    def create_database(self, name):
+        # A database-level ACL is outside a single-database pg_dump.
+        assert name in ("directory_test", "restored")
+        self.psql(f"""
+            CREATE DATABASE {name} WITH OWNER directory_owner TEMPLATE template0;
+            REVOKE ALL ON DATABASE {name} FROM PUBLIC;
+            GRANT CONNECT ON DATABASE {name} TO directory_reader;
+        """, database="postgres")
+        permissions = self.psql(f"""
+            SELECT has_database_privilege('outsider','{name}','CONNECT'),
+                   has_database_privilege('directory_reader','{name}','CONNECT'),
+                   has_database_privilege('directory_reader','{name}','TEMP');
+        """, database="postgres")
+        assert permissions.strip() == "f|t|f"
+
+    def check_restored_reader(self):
+        self.psql("SELECT * FROM swiss_address.directory_index LIMIT 1;",
+                  database="restored", user="directory_reader")
+        self.psql("DELETE FROM swiss_address.r01 WHERE false;",
+                  database="restored", user="directory_reader", denied=True)
+
     def sql(self, statement):
         if self.backend == "postgres":
             # psql emits JSON to preserve SQL NULL, quotes and padding. The
@@ -165,7 +186,8 @@ def cluster(site):
     subprocess.run([*control, "-l", site.root / "pg.log", "start"], env=site.env, check=True, timeout=40)
     try:
         site.psql("CREATE ROLE directory_owner LOGIN; CREATE ROLE directory_reader LOGIN; "
-                  "CREATE DATABASE directory_test OWNER directory_owner;", database="postgres")
+                  "CREATE ROLE outsider LOGIN;", database="postgres")
+        site.create_database("directory_test")
         yield
     finally:
         subprocess.run([*control, "-m", "fast", "stop"], env=site.env, check=True, timeout=40)
@@ -284,6 +306,13 @@ def verify(binary, backend):
         site.run("migrate", "--config", site.owner)
         site.run("doctor", "--config", site.reader)
         if backend == "postgres":
+            # A login with an implicit SET ROLE must not silently gain authority.
+            site.psql("GRANT directory_owner TO directory_reader; "
+                      "ALTER ROLE directory_reader SET role TO directory_owner;")
+            site.run("doctor", "--config", site.reader, ok=False)
+            site.psql("ALTER ROLE directory_reader RESET role; "
+                      "REVOKE directory_owner FROM directory_reader;")
+            site.run("doctor", "--config", site.reader)
             site.psql("SELECT source_name FROM swiss_address.available_editions;", user="directory_reader", denied=True)
             site.psql("DELETE FROM swiss_address.r01;", user="directory_reader", denied=True)
             site.psql("CREATE TABLE swiss_address.forbidden (id integer);", user="directory_reader", denied=True)

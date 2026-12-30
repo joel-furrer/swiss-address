@@ -64,6 +64,21 @@ pub fn import(config: &Config, path: &Path, expected: Option<&str>) -> Result<Va
         load(tx, id, name, &bytes)?;
         let differences = schema::validate_import(tx, id)?;
         verify_stored(tx, id, Some(&reference))?;
+        // Compare metadata against the external snapshot before binding this
+        // edition's identity. Never mint receipts on replay or reactivation.
+        compare_receipt(tx, id, &reference)?;
+        if tx.execute(
+            "INSERT INTO publication_receipts
+             (attempt_id,archive_sha256,archive_bytes,source_name,member_name,member_bytes,
+              member_sha256,effective_date,edition_code,expected_rows,importer_version,imported_at,schema_version)
+             SELECT attempt_id,archive_sha256,archive_bytes,source_name,member_name,member_bytes,
+                    member_sha256,effective_date,edition_code,expected_rows,importer_version,imported_at,
+                    (SELECT MAX(version) FROM directory_migrations)
+             FROM editions WHERE attempt_id=CAST($1 AS BIGINT)",
+            &[id.to_string()],
+        )? != 1 {
+            return Err(Error::Integrity("failed to record publication receipt"));
+        }
         editions::select(tx, id, &digest)?;
         Ok(
             json!({"sha256":digest,"replayed":false,"active":true,"records":source.inspection.total(),"route_aplz_different":differences}),

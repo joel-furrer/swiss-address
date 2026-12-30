@@ -122,9 +122,10 @@ impl Connection {
                 db.batch_execute(
                     "SET search_path=swiss_address,pg_temp; SET synchronous_commit=on;",
                 )?;
-                let row = db.query_one("SELECT current_database()::text, session_user::text, pg_encoding_to_char(encoding)::text,datcollate,datctype,datlocprovider::text FROM pg_catalog.pg_database WHERE datname=current_database()", &[])?;
+                let row = db.query_one("SELECT current_database()::text, session_user::text, pg_encoding_to_char(encoding)::text,datcollate,datctype,datlocprovider::text, current_user::text FROM pg_catalog.pg_database WHERE datname=current_database()", &[])?;
                 if row.try_get::<_, &str>(0)? != config.database
                     || row.try_get::<_, &str>(1)? != config.reader
+                    || row.try_get::<_, &str>(6)? != config.reader
                     || row.try_get::<_, &str>(2)? != "UTF8"
                     || row.try_get::<_, &str>(5)? != "c"
                     || ![row.try_get::<_, &str>(3)?, row.try_get::<_, &str>(4)?]

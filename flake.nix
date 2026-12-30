@@ -168,6 +168,10 @@
               fileset = pkgs.lib.fileset.unions [
                 ./acceptance/portable.py
                 ./acceptance/portable_lifecycle.py
+                ./crates/directory/src/001_editions.sql
+                ./crates/directory/src/schema/001_source.sql
+                ./crates/directory/src/001_available.sql
+                ./crates/directory/src/002_directory_index.sql
                 ./research/discovery/dictionary.tsv
               ];
             };

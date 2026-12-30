@@ -8,6 +8,25 @@ pub(super) struct Selection {
     pub generation: i64,
 }
 
+// Administrative decisions (including the maximum date and prune guards)
+// must not rely on a damaged catalogue, even for an inactive edition.
+pub(super) fn check_receipts(tx: &mut Session<'_>) -> Result<(), Error> {
+    if !tx
+        .rows::<1>(
+            "SELECT 'invalid' FROM editions e WHERE NOT EXISTS
+         (SELECT 1 FROM sealed_editions p WHERE p.attempt_id=e.attempt_id) LIMIT 1",
+            &[],
+            1,
+        )?
+        .is_empty()
+    {
+        return Err(Error::Integrity(
+            "catalogue differs from publication receipts",
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn current(tx: &mut Session<'_>) -> Result<Option<Selection>, Error> {
     let Some([generation, digest]) = tx
         .rows(
@@ -48,17 +67,17 @@ fn guard(tx: &mut Session<'_>, expected: &str, generation: Option<i64>) -> Resul
 pub fn list(config: &Config, after: i64) -> Result<Value, Error> {
     transaction(config, Access::Read, |tx| {
         let active = current(tx)?;
-        let mut rows=tx.rows::<10>(
+        let mut rows=tx.rows::<11>(
             "SELECT CAST(e.attempt_id AS TEXT),archive_sha256,effective_date,edition_code,CAST(expected_rows AS TEXT),
-             CAST(retired AS TEXT),source_name,importer_version,CAST(a.occurrences AS TEXT),imported_at
-             FROM editions e JOIN source_audit a ON e.attempt_id=a.attempt_id AND a.rule='ROUTE_APLZ_DIFFERENT'
+             CAST(retired AS TEXT),source_name,importer_version,CAST(a.occurrences AS TEXT),imported_at,CAST(schema_version AS TEXT)
+             FROM sealed_editions e JOIN source_audit a ON e.attempt_id=a.attempt_id AND a.rule='ROUTE_APLZ_DIFFERENT'
              WHERE e.attempt_id>CAST($1 AS BIGINT) ORDER BY e.attempt_id LIMIT 101",&[after.to_string()],101)?;
         let more = rows.len() > 100;
         rows.truncate(100);
-        let editions:Vec<_>=rows.into_iter().map(|[id,digest,date,code,count,retired,source,version,differences,time]|{
+        let editions:Vec<_>=rows.into_iter().map(|[id,digest,date,code,count,retired,source,version,differences,time,schema]|{
             json!({"attempt":id,"sha256":digest,"effective_date":date,"edition_code":code,"record_count":count,
                 "state":if retired=="1" {"RETIRED"} else {"PUBLISHED"},"source_name":source,
-                "importer_version":version,"schema_version":"1","route_aplz_different":differences,"created_at":time,
+                "importer_version":version,"schema_version":schema,"route_aplz_different":differences,"created_at":time,
                 "active":if active.as_ref().is_some_and(|v|v.digest==digest) {"yes"} else {"no"}})
         }).collect();
         Ok(json!({"editions":editions,"more":more,"generation":active.map_or(0,|v|v.generation)}))

@@ -3,6 +3,8 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
+import resource
+import signal
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -25,9 +27,10 @@ def backup_restore(site, digest):
     if site.backend == "postgres":
         subprocess.run(["pg_dump", "-Fc", "-f", backup], env=site.env, check=True, timeout=60)
         copied = time.monotonic()
-        site.psql("CREATE DATABASE restored OWNER directory_owner;", database="postgres")
+        site.create_database("restored")
         subprocess.run(["pg_restore", "--exit-on-error", "--single-transaction", "-d", "restored",
                         backup], env=site.env, check=True, timeout=60)
+        site.check_restored_reader()
         restored.write_text(site.owner.read_text().replace("directory_test", "restored"))
     else:
         with closing(sqlite3.connect(site.db)) as src, closing(sqlite3.connect(backup)) as dst:
@@ -84,7 +87,67 @@ def interrupt(site, path):
     assert process.returncode < 0
 
 
+def sqlite_write_failure(site, path):
+    # Cap only this child. A WAL write fails without filling the host volume.
+    def limit_file():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
+
+    result = subprocess.run([site.binary, "import", "--config", site.owner, "--archive", path],
+                            env=site.env, capture_output=True, timeout=30, preexec_fn=limit_file)
+    assert result.returncode > 0 and result.stderr
+    with closing(sqlite3.connect(site.db)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()
+
+
+def migration_history(binary, backend):
+    # Construct a real prefix using the immutable SQL. No released application
+    # used 001/002, and a populated development store has no external receipts.
+    from hashlib import sha256
+    from tempfile import TemporaryDirectory
+    from portable import Site, cluster
+
+    source = Path(__file__).resolve().parents[1] / "crates/directory/src"
+    for populated in (False, True):
+        with TemporaryDirectory(prefix="prefix-") as tmp:
+            site = Site(binary, backend, Path(tmp).resolve())
+            with cluster(site):
+                sql = ""
+                for version, files in enumerate([
+                    ["001_editions.sql", "schema/001_source.sql", "001_available.sql"],
+                    ["002_directory_index.sql"],
+                ], 1):
+                    if not populated and version == 2:
+                        break
+                    migration = "".join((source / name).read_text() for name in files)
+                    digest = sha256(migration.encode()).hexdigest()
+                    sql += migration + f"INSERT INTO directory_migrations VALUES ({version},'{digest}');"
+                if populated:
+                    sql += ("INSERT INTO editions (attempt_id, archive_sha256, archive_bytes, source_name, "
+                            "member_name, member_bytes, member_sha256, effective_date, edition_code, "
+                            "expected_rows, importer_version) VALUES (1,'" + "a"*64 +
+                            "',12,'old.zip','old.csv',2,'" + "b"*64 + "','20440229','000007',1,'old');")
+                if backend == "postgres":
+                    site.psql("CREATE SCHEMA swiss_address; SET search_path=swiss_address;" + sql,
+                              user="directory_owner")
+                else:
+                    site.db.touch(mode=0o600)
+                    with closing(sqlite3.connect(site.db)) as db:
+                        db.execute("PRAGMA journal_mode=WAL")
+                        db.executescript(sql)
+                site.run("migrate", "--config", site.owner, ok=not populated)
+                versions = site.sql("SELECT version FROM directory_migrations ORDER BY version")
+                if populated:
+                    assert versions == [[1], [2]]
+                    assert site.sql("SELECT source_name FROM editions") == [["old.zip"]]
+                else:
+                    assert versions == [[1], [2], [3]]
+                    site.run("migrate", "--config", site.owner)
+
+
 def check(binary, backend):
+    migration_history(binary, backend)
     with installation(binary, backend) as site:
         def load(path, ok=True):
             return site.run("import", "--config", site.owner, "--archive", path, ok=ok)
@@ -101,6 +164,17 @@ def check(binary, backend):
         extra = [f"06;{n};03;1;;J;;" for n in range(1000, 51000)]
         candidate = archive(interrupted, ["00;20440303;000010", *ROWS[1:], *extra])
         load(initial)
+        assert catalogue(site)["editions"][0]["schema_version"] == "3"
+        if backend == "sqlite":
+            sqlite_write_failure(site, interrupted)
+            assert catalogue(site)["generation"] == 1
+            with closing(sqlite3.connect(site.db)) as other:
+                other.execute("BEGIN IMMEDIATE")
+                short = site.root / "short.toml"
+                short.write_text(site.owner.read_text() + "query_seconds=1\n")
+                site.run("import", "--config", short, "--archive", update, ok=False)
+                other.rollback()
+            assert catalogue(site)["generation"] == 1
         with site.serve() as get:
             assert get("edition")["id"] == first
             with ThreadPoolExecutor(max_workers=2) as pool:
@@ -163,11 +237,23 @@ def check(binary, backend):
                 with closing(sqlite3.connect(site.db)) as db:
                     db.execute(sql)
                     db.commit()
-        corrupt("UPDATE editions SET effective_date='19000101' WHERE attempt_id=1")
-        site.run("dataset", "verify", first, "--config", site.owner, ok=False)
-        load(initial, ok=False)
-        corrupt("UPDATE editions SET effective_date='20440229', member_bytes=1 WHERE attempt_id=1")
-        load(initial, ok=False)
+        for field, value in [
+            ("effective_date", "'19000101'"), ("member_bytes", "1"),
+            ("source_name", "'other.zip'"), ("archive_sha256", "'" + "a"*64 + "'"),
+        ]:
+            corrupt(f"UPDATE editions SET {field}={value} WHERE attempt_id=1")
+            target = value.strip("'") if field == "archive_sha256" else first
+            site.run("dataset", "verify", target, "--config", site.owner, ok=False)
+            change("activate", target, candidate, 7, ok=False)
+            load(initial, ok=False)
+            corrupt(f"UPDATE editions SET {field}=(SELECT {field} FROM publication_receipts "
+                    "WHERE attempt_id=1) WHERE attempt_id=1")
+            assert catalogue(site)["generation"] == 7
+        corrupt("UPDATE editions SET member_bytes=1 WHERE attempt_id=4")
+        with site.serve() as get:
+            get("edition", 503)
+        corrupt("UPDATE editions SET member_bytes=(SELECT member_bytes FROM publication_receipts "
+                "WHERE attempt_id=4) WHERE attempt_id=4")
         corrupt("UPDATE r06 SET hnr='8' WHERE attempt_id=1 AND hauskey='001'")
         site.run("dataset", "verify", first, "--config", site.owner, ok=False)
         change("activate", first, candidate, 7, ok=False)
