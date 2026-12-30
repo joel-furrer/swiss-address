@@ -43,7 +43,10 @@
         const panel = update();
         if (!mobile.matches) return;
         if (!drawer.checked) trigger.focus();
-        else if (event.target.checked) panel.querySelector("label.md-nav__title[tabindex], a").focus();
+        else if (event.target.checked) {
+            // Keep the drawer from scrolling sideways while the panel slides into view.
+            panel.querySelector("label.md-nav__title[tabindex], a").focus({ preventScroll: true });
+        }
         else sidebar.querySelector('label.md-nav__link[for="' + event.target.id + '"]').focus({ preventScroll: true });
     });
     document.addEventListener("keydown", event => {

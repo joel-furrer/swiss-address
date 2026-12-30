@@ -222,18 +222,20 @@ Start with a verified backup, the active edition digest and the current host con
 
 ### Rehearse a software upgrade on a separate guest
 
-Use a disposable, access-controlled guest with its own disk, IBM terms acceptance and credentials. Ensure adequate disk space for the backup and the restored database. On this guest follow the [standalone setup](#initialize-the-server-client-and-empty-database) through client and container initialization. Stop **before** provisioning, migrating or importing. The instance must be fresh. Use the image and SHA-256 manifest from the [off-guest backup](../../docs/guide/operations.md#back-up-transfer-and-restore). In **workstation Bash**, unlock or decrypt the image into an access-controlled directory. Transfer it to the rehearsal guest using the operator's verified SSH key. The source instance can continue serving from its own disk.
+Use a disposable, access-controlled guest with its own disk, IBM terms acceptance and credentials. Ensure adequate disk space for the backup and the restored database. On this guest follow the [standalone setup](#initialize-the-server-client-and-empty-database) through client and container initialization. Stop **before** provisioning, migrating or importing. The instance must be fresh. Use the image and separately recorded SHA-256 from the [off-guest backup](../../docs/guide/operations.md#back-up-transfer-and-restore). In **workstation Bash**, unlock or decrypt the image into an access-controlled directory. Transfer it to the rehearsal guest using the operator's verified SSH key. The source instance can continue serving from its own disk.
 
 ```bash
 set -euo pipefail
-read -rp 'Directory holding the checked image and manifest: ' vault
+read -rp 'Directory containing the image for this timestamp: ' vault
 read -rp 'Verified rehearsal guest SSH login: ' guest
 read -rp 'Backup timestamp: ' stamp
 [[ $stamp =~ ^[0-9]{14}$ ]]
 image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
-(cd "$vault" && sha256sum -c "$image.sha256")
+read -rp 'Trusted SHA-256 from the independent backup record: ' digest
+[[ $digest =~ ^[0-9a-f]{64}$ ]]
+(cd -- "$vault" && printf '%s  %s\n' "$digest" "$image" | sha256sum --check --strict -)
 received=$(ssh -o StrictHostKeyChecking=yes "$guest" 'umask 077; mktemp -d "$HOME/restore-incoming.XXXXXXXX"')
-scp -o StrictHostKeyChecking=yes -- "$vault/$image" "$vault/$image.sha256" "$guest:$received/"
+scp -o StrictHostKeyChecking=yes -- "$vault/$image" "$guest:$received/"
 printf 'Rehearsal guest input directory: %s\n' "$received"
 ```
 
@@ -263,11 +265,16 @@ read -rp 'Verified backup timestamp: ' stamp
 read -rp 'Absolute guest input directory from the transfer: ' received
 [[ $received == /* && -d $received ]]
 image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
-(cd "$received" && sha256sum -c "$image.sha256")
+read -rp 'Non-root SSH login used for the transfer: ' operator
+test "$(id -u -- "$operator")" -ne 0
+read -rp 'Trusted SHA-256 from the independent backup record: ' digest
+[[ $digest =~ ^[0-9a-f]{64}$ ]]
 drill=$(mktemp -d /srv/postdata/backup/upgrade.XXXXXXXX)
-install -m 0400 -- "$received/$image" "$drill/$image"
+sudo -u "$operator" -- cat -- "$received/$image" > "$drill/$image"
+chmod 0400 "$drill/$image"
+(cd "$drill" && printf '%s  %s\n' "$digest" "$image" | sha256sum --check --strict -)
 inside=/backup/${drill##*/}
-docker exec postdata chown -R db2inst1:db2iadm1 "$inside"
+docker exec postdata chown db2inst1:db2iadm1 "$inside" "$inside/$image"
 docker exec postdata su - db2inst1 -c "db2ckbkp '$inside/$image'"
 docker exec postdata test ! -e /database/upgrade-drill
 docker exec postdata install -d -o db2inst1 -g chaddrm -m 0710 /database/upgrade-drill
