@@ -1,6 +1,7 @@
 // Material slides the mobile drawer off screen but leaves its links in the tab order.
 (() => {
     const mobile = matchMedia("(max-width: 76.234375em)");
+    const separateToc = matchMedia("(min-width: 60em)");
     const drawer = document.querySelector("#__drawer");
     const trigger = document.querySelector('.md-header label[for="__drawer"]');
     const sidebar = document.querySelector(".md-sidebar--primary");
@@ -16,6 +17,8 @@
         sidebar.inert = mobile.matches && !drawer.checked;
         let panel = sidebar.querySelector(".md-nav--primary");
         for (const toggle of sections) {
+            // At tablet widths Material moves the table of contents outside the drawer.
+            if (toggle.id === "__toc" && separateToc.matches) toggle.checked = false;
             if (toggle.checked && panel.contains(toggle)) {
                 panel = toggle.parentElement.querySelector(":scope > nav") || panel;
             }
@@ -37,16 +40,22 @@
         }
         return panel;
     }
-    mobile.addEventListener("change", update);
+    function focusPanel(panel) {
+        // Avoid scrolling the drawer sideways while the panel slides into view.
+        panel.querySelector("label.md-nav__title[tabindex], a").focus({ preventScroll: true });
+    }
+    function resize() {
+        const panel = update();
+        if (mobile.matches && drawer.checked) focusPanel(panel);
+    }
+    mobile.addEventListener("change", resize);
+    separateToc.addEventListener("change", resize);
     document.addEventListener("change", event => {
         if (event.target !== drawer && !sidebar.contains(event.target)) return;
         const panel = update();
         if (!mobile.matches) return;
         if (!drawer.checked) trigger.focus();
-        else if (event.target.checked) {
-            // Keep the drawer from scrolling sideways while the panel slides into view.
-            panel.querySelector("label.md-nav__title[tabindex], a").focus({ preventScroll: true });
-        }
+        else if (event.target.checked) focusPanel(panel);
         else sidebar.querySelector('label.md-nav__link[for="' + event.target.id + '"]').focus({ preventScroll: true });
     });
     document.addEventListener("keydown", event => {
