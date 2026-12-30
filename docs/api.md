@@ -57,7 +57,7 @@ API handler errors include an `error` string. Route and method errors are handle
 
 The reader resolves the edition and its rows in a single transaction. A search can return HTTP 503 while a new edition is being published. Treat it as a temporary service failure. Check readiness, then retry the read with the same edition pin if it is still available. A 404 on that pin in active-only mode means the client should obtain the current edition and restart its selection. An empty result is meaningful only after a successful response.
 
-During one licensed delivery cutover, 252 of 254 sampled postcode searches succeeded. The two 503 responses arrived after 12.0 and 13.1 seconds with a 12-second statement timeout. A site that needs continuous search availability should measure its own cutover window. [Qualification and availability decision](reviews/rc1-results.md#release-and-site-decisions)
+During one licensed delivery cutover, 252 of 254 sampled postcode searches succeeded. The two 503 responses arrived after 12.0 and 13.1 seconds with a 12-second statement timeout. In a [separate Db2 rehearsal](reviews/portable-results.md#full-delivery-on-db2), the reader waited on the verifier’s exclusive lock on the publication row. A site that needs continuous search availability should measure its own cutover window. [Qualification and availability decision](reviews/rc1-results.md#release-and-site-decisions)
 
 ## Integration examples
 
