@@ -26,3 +26,19 @@ These comparisons inform local design choices. They do not establish that a part
 At 390 × 844 the version strip took 143 px. The shared portable page placed SQLite at y=1419, existing PostgreSQL at y=4693 and backups at y=7607. The home page's generic setup and recovery links led to Db2. The option reference put 84 options under one heading. The HTTP page had no copyable request. The 22-row troubleshooting table mixed Nix, networking and server failures. Searching for “Db2 TLS” prioritized a design decision over installation. The Rocky introduction sent users through the import procedure twice.
 
 The design uses six sections, short backend labels and a restrained palette. Those are editorial choices. Keep previous manuals pinned, retain direct paths and measure the resulting routes. Use the [manual checklist](../guide/style.md) for repeatable review.
+
+## Walkthrough results
+
+The comparison used the deployed b682664 site and a locally assembled preview with the same historical pins. At 390 × 844 in Chromium the closed version control took 39 px instead of 143. The API link moved into the first screen. Instead of scanning the shared guide, readers can open a dedicated installation in one link from the development home page. The option reference now has eight sections. The HTTP API begins with a copyable request and a known result.
+
+| Search | Before | First result after |
+| --- | --- | --- |
+| HTTP 503 | Troubleshooting was fourth | Troubleshooting |
+| Db2 TLS | Design decision | IBM client and TLS |
+| backup restore | Rocky VM | Backup, restore and upgrades |
+| SQLite NixOS | Shared portable guide | Install SQLite on NixOS |
+| PostgreSQL backup | Shared portable guide | Backup, restore and upgrades |
+
+The [browser check](../../acceptance/manual-journeys.cjs) follows 12 home links at 320, 390 and 1440 px, checks the API version round trip and exercises keyboard and search behavior. Compare old article fragment IDs with the new rendered articles when renaming headings. The preview retained all 251 previous heading and compatibility IDs. Separate reviews caught offscreen keyboard focus during drawer transitions, a reader-only dependency in the IBM setup instructions and an unsafe trust boundary in a manual backup transfer. Check the [linked work](https://github.com/joel-furrer/swiss-address/issues/20) for revision-specific results.
+
+For a short human check, ask someone unfamiliar with the site to choose a manual, try a synthetic address, find the reader credential option and choose the right recovery procedure for a PostgreSQL dump. Repeat one task by keyboard at high zoom. Record the first wrong turn, unclear command or missing success condition. Keep these observations separate from software release acceptance.

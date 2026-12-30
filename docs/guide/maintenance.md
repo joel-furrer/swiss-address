@@ -10,7 +10,7 @@ Match the recovery method to the artifact you actually have. Use an isolated des
 | PostgreSQL custom dump | [Restore a fresh PostgreSQL database](portable-operations.md#restore-postgresql). Check roles and database permissions separately. |
 | Db2 verified set with `VERIFIED`, `source.snapshot` and `SHA256SUMS` | [Restore the complete backup set](database-administration.md#offline-backup-and-isolated-restore) into a fresh, empty instance. |
 | Rocky Linux RC1 native backup | [Restore to separate storage](rocky-vm.md#restore-to-separate-storage-on-a-shared-instance) with the matching Rocky tools and a fresh alias. |
-| Db2 standalone image ending in `.001` with an external manifest | [Transfer and restore the image](operations.md#back-up-transfer-and-restore). Use the separate rehearsal alias. |
+| Db2 standalone image ending in `.001` with a separately retained SHA-256 | [Transfer and restore the image](operations.md#back-up-transfer-and-restore). Use the separate rehearsal alias. |
 
 **Stop on a checksum mismatch.** Restrict backup access, encrypt transfers and off-host copies, and keep test readers away from live traffic.
 
