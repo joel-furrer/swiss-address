@@ -53,7 +53,7 @@ The service creates no database at startup. A missing or incompatible store give
 Pin the reviewed development revision in the host flake and commit its lockfile. The following example uses the implementation revision for these modules. Review subsequent fixes before deployment.
 
 ```nix
-inputs.swiss-address.url = "github:joel-furrer/swiss-address/6fa41cd6dd5d1fec55d74aa1a9dc3bcba1cbe35c";
+inputs.swiss-address.url = "github:joel-furrer/swiss-address/5da16c9a276cf51101c7778974d165aded1d34c5";
 ```
 
 Pass `specialArgs = { inherit inputs; };` to `nixosSystem`. Include **one** complete module in the host's modules list. The examples import the public SwissAddress module themselves.

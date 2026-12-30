@@ -12,7 +12,7 @@ Diese Unterrichtsunterlagen beschreiben den Db2-Pfad. Die englische [Architektur
 | Ich öffne den Quellcode zum ersten Mal. | [Lesepfad mit Symbolen, Fehlerfällen und Tests](lesepfad.md) |
 | Ich bereite mich auf Nachfragen vor. | [56 Prüfungsfragen mit Antworten](fragen.md) |
 | Ich übe selbst oder brauche einen Spickzettel. | [Übungen mit Erfolgskriterien und Kurzkarte](uebungen.md) |
-| Ich möchte die acht Crates einordnen. | [Workspace und Abhängigkeitsgraph](lesepfad.md#die-acht-crates) |
+| Ich möchte die neun Crates einordnen. | [Workspace und Abhängigkeitsgraph](lesepfad.md#die-neun-crates) |
 | Mir fehlt ein Fachbegriff. | [Projektglossar](glossar.md) |
 
 ### Was die Zahlen bedeuten

@@ -5,6 +5,7 @@
 - Add explicit SQLite and PostgreSQL configuration, versioned migrations, verified imports, guarded publication and retained-edition administration. Existing Db2 configurations keep their default backend and migrations 001–010.
 - Add narrow Nix packages, declarative deployment examples and public synthetic integration checks. See [installation and backup](docs/guide/portable.md) and [qualification limits](docs/reviews/portable-results.md).
 - Reject mixed database targets and nonregular credential inputs. Review credential paths before upgrading. HTTP v1 remains unchanged.
+- Align Db2 sharp S searches with the SQLite and PostgreSQL adapters. Keep Rocky release executables accessible to the reader under a restrictive administrator umask.
 
 ## 0.3.0-rc.1 — 2026-12-19
 

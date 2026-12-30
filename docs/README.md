@@ -27,7 +27,7 @@ Use the [release acceptance matrix and upgrade notes](reviews/release-acceptance
 
 | Location | Purpose |
 | --- | --- |
-| `src/`, `crates/`, `service/` | Eight production Rust packages share the root Cargo workspace and lockfile. The root library parses the source, the service embeds the optional web assets, and the six crates provide the CLI, client, configuration, protocol, importer and Db2 access. |
+| `src/`, `crates/`, `service/` | Nine production Rust packages share the workspace and lockfile. The root library parses source archives. The service hosts the API and optional demo. Seven crates provide the CLI, HTTP client, configuration, protocol, Db2 access, native Db2 import and the SQLite and PostgreSQL directory. |
 | `db/`, `ingest/`, `deploy/` | Immutable SQL migrations and authorization, independent edition verification, and the Rocky reference deployment. The [database](../db/README.md), [writer](../ingest/README.md) and [Rocky operations](operations.md) runbooks also retain site-specific qualification procedures. |
 | `flake.nix`, `nix/`, `examples/` | Product packaging, service module, checks and installable NixOS examples. Python, JavaScript and Rust client examples use the public API. |
 | `tests/`, crate test directories, `acceptance/` | Parser and workspace tests, package and browser tests, OpenAPI verification and database qualification. Live write tests require an isolated database. |
