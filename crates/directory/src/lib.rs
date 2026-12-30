@@ -211,36 +211,34 @@ impl Reader {
                 json!({"database":self.config.database, "ready":true, "published":active.is_some()}),
             );
         }
-        let digest = match &f.version {
-            Some(id)
-                if self.config.historical_reads
-                    || active.as_ref().is_some_and(|v| v.digest == *id) =>
+        // Most requests use the current edition. Reuse its checked projection
+        // instead of planning and executing the same catalogue joins twice.
+        let (edition, attempt) = match (&f.version, active) {
+            (None, None) => return Err(Error::Unavailable),
+            (version, Some(selected))
+                if version.as_ref().is_none_or(|id| *id == selected.edition.id) =>
             {
-                id
+                (selected.edition, selected.attempt)
             }
-            Some(_) => return Err(Error::Edition),
-            None => &active.as_ref().ok_or(Error::Unavailable)?.digest,
-        };
-        let [id, effective_date, code, records, attempt] = tx.rows(
-            "SELECT archive_sha256,effective_date,edition_code,CAST(expected_rows AS TEXT),CAST(attempt_id AS TEXT)
-             FROM directory_index WHERE archive_sha256=$1", std::slice::from_ref(digest),1
-        )?.pop().ok_or(Error::Edition)?;
-        let edition = Edition {
-            id,
-            effective_date,
-            code,
-            records: records.parse().map_err(|_| Error::Invalid)?,
+            (Some(digest), _) if self.config.historical_reads => {
+                let [id, effective_date, code, records, attempt] = tx.rows(
+                    "SELECT archive_sha256,effective_date,edition_code,CAST(expected_rows AS TEXT),CAST(attempt_id AS TEXT)
+                     FROM directory_index WHERE archive_sha256=$1", std::slice::from_ref(digest),1
+                )?.pop().ok_or(Error::Edition)?;
+                let edition = Edition {
+                    id,
+                    effective_date,
+                    code,
+                    records: records.parse().map_err(|_| Error::Invalid)?,
+                };
+                (edition, attempt.parse().map_err(|_| Error::Invalid)?)
+            }
+            _ => return Err(Error::Edition),
         };
         if op == Operation::Edition {
             return Ok(json!(edition));
         }
-        queries::lookup(
-            tx,
-            f,
-            op,
-            edition,
-            attempt.parse().map_err(|_| Error::Invalid)?,
-        )
+        queries::lookup(tx, f, op, edition, attempt)
     }
 }
 

@@ -4,7 +4,8 @@ use crate::{Access, Config, Error, Session, ingest, schema, transaction};
 use serde_json::{Value, json};
 
 pub(super) struct Selection {
-    pub digest: String,
+    pub edition: crate::Edition,
+    pub attempt: i64,
     pub generation: i64,
 }
 
@@ -28,11 +29,13 @@ pub(super) fn check_receipts(tx: &mut Session<'_>) -> Result<(), Error> {
 }
 
 pub(super) fn current(tx: &mut Session<'_>) -> Result<Option<Selection>, Error> {
-    let Some([generation, digest]) = tx
+    let Some([generation, digest, effective_date, code, records, attempt]) = tx
         .rows(
-            "SELECT CAST(s.generation AS TEXT), COALESCE(e.archive_sha256,'') FROM selections s
-         LEFT JOIN directory_index e ON e.attempt_id=s.attempt_id
-         ORDER BY s.generation DESC LIMIT 1",
+            "SELECT CAST(s.generation AS TEXT), COALESCE(e.archive_sha256,''),
+                    COALESCE(e.effective_date,''), COALESCE(e.edition_code,''),
+                    COALESCE(CAST(e.expected_rows AS TEXT),''), CAST(s.attempt_id AS TEXT)
+             FROM (SELECT generation, attempt_id FROM selections ORDER BY generation DESC LIMIT 1) s
+             LEFT JOIN directory_index e ON e.attempt_id=s.attempt_id",
             &[],
             1,
         )?
@@ -44,20 +47,26 @@ pub(super) fn current(tx: &mut Session<'_>) -> Result<Option<Selection>, Error> 
         return Err(Error::Integrity("invalid publication history"));
     }
     Ok(Some(Selection {
-        digest,
+        edition: crate::Edition {
+            id: digest,
+            effective_date,
+            code,
+            records: records.parse().map_err(|_| Error::Invalid)?,
+        },
+        attempt: attempt.parse().map_err(|_| Error::Invalid)?,
         generation: generation.parse().map_err(|_| Error::Invalid)?,
     }))
 }
 
 pub(super) fn select(tx: &mut Session<'_>, attempt: i64, digest: &str) -> Result<(), Error> {
     if tx.execute("INSERT INTO selections(generation,attempt_id) SELECT COALESCE(MAX(generation),0)+1,CAST($1 AS BIGINT) FROM selections", &[attempt.to_string()])? != 1
-        || current(tx)?.is_none_or(|s|s.digest!=digest) {return Err(Error::Integrity("incomplete publication"));}
+        || current(tx)?.is_none_or(|s|s.edition.id!=digest) {return Err(Error::Integrity("incomplete publication"));}
     Ok(())
 }
 
 fn guard(tx: &mut Session<'_>, expected: &str, generation: Option<i64>) -> Result<(), Error> {
     if !current(tx)?
-        .is_some_and(|v| v.digest == expected && generation.is_none_or(|g| g == v.generation))
+        .is_some_and(|v| v.edition.id == expected && generation.is_none_or(|g| g == v.generation))
     {
         return Err(Error::Conflict);
     }
@@ -78,7 +87,7 @@ pub fn list(config: &Config, after: i64) -> Result<Value, Error> {
             json!({"attempt":id,"sha256":digest,"effective_date":date,"edition_code":code,"record_count":count,
                 "state":if retired=="1" {"RETIRED"} else {"PUBLISHED"},"source_name":source,
                 "importer_version":version,"schema_version":schema,"route_aplz_different":differences,"created_at":time,
-                "active":if active.as_ref().is_some_and(|v|v.digest==digest) {"yes"} else {"no"}})
+                "active":if active.as_ref().is_some_and(|v|v.edition.id==digest) {"yes"} else {"no"}})
         }).collect();
         Ok(json!({"editions":editions,"more":more,"generation":active.map_or(0,|v|v.generation)}))
     })

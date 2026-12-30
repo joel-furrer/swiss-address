@@ -39,7 +39,7 @@ pub fn import(config: &Config, path: &Path, expected: Option<&str>) -> Result<Va
             let id = editions::checked(tx, &digest)?;
             compare_receipt(tx, id, &reference)?;
             return Ok(
-                json!({"sha256":digest,"replayed":true,"active":active.is_some_and(|v| v.digest==digest)}),
+                json!({"sha256":digest,"replayed":true,"active":active.is_some_and(|v| v.edition.id==digest)}),
             );
         }
         // Include retained editions in the date check even after a rollback.
