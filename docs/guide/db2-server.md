@@ -7,7 +7,7 @@ For a new combined server and API, [install the standalone guest](../../examples
 
 ## Configure a database-only guest
 
-[Pin the development flake and pass its inputs](install.md#configure-a-declarative-host). The following module imports the [server example](../../examples/nixos/db2.nix) directly from that revision. Supply the [two runtime files](#provide-runtime-credentials) before initialization.
+[Pin the development flake and pass its inputs](install.md#configure-a-declarative-host). Save this as `swiss-address.nix`. Omit `config.services.swiss-address.package` and skip the two reader checks in the host template. This module imports the [server example](../../examples/nixos/db2.nix) directly from that revision. Supply the [two runtime files](#provide-runtime-credentials) before initialization.
 
 ```nix
 { inputs, ... }:

@@ -49,6 +49,7 @@ Supply the reader password as an absolute runtime string path. systemd loads it 
 The candidate API module adds these options to the existing flake input. Pin a revision that contains them. The released v0.2.1 interface uses `settings.listen`.
 
 ```nix
+{ inputs, ... }:
 {
     imports = [ inputs.swiss-address.nixosModules.default ];
     services.swiss-address = {
@@ -140,7 +141,7 @@ The tested installer ran inside each guest in a private mount namespace with the
 
 On a dedicated x86-64 NixOS guest, [configure the locked flake input](install.md#configure-a-declarative-host). Reserve unused `db2cli` and `swiss-address` accounts, a fresh IBM installation root, empty `/var/db2` and empty `/var/lib/db2cli`. Budget for the archive, temporary copies, Rocky root and final tree. Restrict guest access to authorized users.
 
-For the first generation save this file as `client-setup.nix` beside the host flake. Add `./client-setup.nix` to the host's `modules` list, **without enabling a reader**. Build and switch that generation before disconnecting. It provides both accounts and the installer. No IBM files enter the store.
+For the first generation save this file as `client-setup.nix` beside the host flake. In the host template replace `./swiss-address.nix` with `./client-setup.nix`, omit `config.services.swiss-address.package` and skip the reader checks. Build and switch that generation before disconnecting. It provides both accounts and the installer. No IBM files enter the store.
 
 ```nix
 { inputs, lib, pkgs, ... }:

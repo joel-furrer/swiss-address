@@ -63,7 +63,7 @@ Start with a dedicated NixOS host and its working `configuration.nix`, including
     | New local cluster | [PostgreSQL](postgres.md) |
     | Existing server with TLS | [Remote PostgreSQL](postgres-remote.md) or [Db2 reader](first-address.md#install-on-nixos) |
 
-2. For a new host flake, use this `flake.nix`. It installs the same executable selected by the service. The separate [standalone Db2 guest](../../examples/greenfield/README.md) has its own host flake.
+2. For a new host flake, use this `flake.nix`. It installs the same executable selected by the service. For **client setup only** or a **database-only Db2 guest**, omit the line containing `config.services.swiss-address.package` and skip both reader checks after switching. Those stages have no API module. The separate [standalone Db2 guest](../../examples/greenfield/README.md) has its own host flake.
 
     ```nix
     {

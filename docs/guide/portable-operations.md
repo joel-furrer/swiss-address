@@ -99,7 +99,7 @@ Check the selected database and run
 swiss-address dataset list --config "$config"
 ```
 
-Inspect the current digest, generation and retained target. For a rollback select an earlier retained edition. Always take both guards from a fresh catalogue, including after restore.
+If `more` is true, [page through the catalogue](../cli.md#guard-edition-changes) with `--after` and the last attempt ID. Start over if the generation changes. Inspect the current digest, generation and retained target. For a rollback select an earlier retained edition. Always take both guards from a fresh catalogue, including after restore.
 
 ```bash
 read -rp 'Current digest: ' current
@@ -128,7 +128,7 @@ A NixOS generation rollback changes software only. A downgrade may require resto
 
 ## Back up and restore
 
-Restrict the backup directory and files. Encrypt transfers and off-host copies. Record checksums separately and verify them before restoration. Retain the original ZIP, application revision, catalogue, ledger hashes and known query results. Use fresh paths and an isolated restore target. **Never overwrite the running store.**
+Use a clean shell without `SWISS_ADDRESS_*` or PostgreSQL connection overrides. Environment variables can redirect a command even with `--config`. Restrict the backup directory and files. Encrypt transfers and off-host copies. Record checksums separately and verify them before restoration. Retain the original ZIP, application revision, catalogue, ledger hashes and known query results. Use fresh paths and an isolated restore target. **Never overwrite the running store.**
 
 ### Restore SQLite
 
@@ -138,11 +138,26 @@ As the file owner, enter the private database directory in Bash. For the default
 (
     set -eu
     umask 077
-    for file in private.backup restored.db restored.toml; do
+    test ! -e private.backup
+    test ! -L private.backup
+    sqlite3 -readonly directory.db '.backup private.backup'
+    sha256sum private.backup
+)
+```
+
+Save the digest independently. **To restore an existing backup**, start here in a new private directory with the verified software and a copy named `private.backup`. Check the digest against your trusted record.
+
+```bash
+(
+    set -eu
+    umask 077
+    read -rp 'Trusted backup SHA-256: ' digest
+    [[ $digest =~ ^[0-9a-f]{64}$ ]]
+    printf '%s  private.backup\n' "$digest" | sha256sum --check --strict -
+    for file in restored.db restored.toml; do
         test ! -e "$file"
         test ! -L "$file"
     done
-    sqlite3 -readonly directory.db '.backup private.backup'
     sqlite3 restored.db '.restore private.backup'
     sqlite3 -readonly restored.db 'PRAGMA integrity_check; PRAGMA foreign_key_check;'
     printf 'backend = "sqlite"\nsqlite_path = "%s/restored.db"\n' "$PWD" > restored.toml
@@ -155,7 +170,7 @@ Require one `ok` and no foreign-key rows. Keep `restored.toml` for [verification
 
 Use matching PostgreSQL client tools and a protected connection profile. The commands below run in Bash as a database administrator using local peer authentication, the [local example's names](postgres.md) and a private working directory. Create the same roles separately if restoring on another cluster.
 
-A database dump omits database-level permissions. Keep other clients disconnected until the grants have been restored. Start with an unused target.
+A database dump omits database-level permissions. Only restore a trusted dump. Save its digest independently. Keep other clients disconnected throughout recovery.
 
 ```bash
 (
@@ -164,13 +179,28 @@ A database dump omits database-level permissions. Keep other clients disconnecte
     test ! -e directory.dump
     test ! -L directory.dump
     pg_dump -Fc -d swiss-address-owner -f directory.dump
-    createdb -T template0 -E UTF8 --locale-provider=libc --locale=C.UTF-8 \
-        -O swiss-address-owner swiss-address-restore
+    sha256sum directory.dump
+)
+```
+
+**To restore an existing dump**, start here with a private copy named `directory.dump`, the trusted digest and an unused database name. For remote servers adapt the connection profile, database and role names.
+
+```bash
+(
+    set -euo pipefail
+    read -rp 'Trusted dump SHA-256: ' digest
+    [[ $digest =~ ^[0-9a-f]{64}$ ]]
+    printf '%s  directory.dump\n' "$digest" | sha256sum --check --strict -
     psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+CREATE DATABASE "swiss-address-restore" WITH OWNER "swiss-address-owner"
+    TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc
+    LOCALE 'C.UTF-8' ALLOW_CONNECTIONS false;
 REVOKE ALL ON DATABASE "swiss-address-restore" FROM PUBLIC;
-GRANT CONNECT ON DATABASE "swiss-address-restore" TO "swiss-address";
+ALTER DATABASE "swiss-address-restore" ALLOW_CONNECTIONS true;
 SQL
     pg_restore --exit-on-error --single-transaction -d swiss-address-restore directory.dump
+    psql -X -v ON_ERROR_STOP=1 -d postgres \
+        -c 'GRANT CONNECT ON DATABASE "swiss-address-restore" TO "swiss-address";'
 )
 ```
 
@@ -187,7 +217,7 @@ Confirm an unrelated login cannot connect and the reader cannot write rows.
 
 ### Verify recovery
 
-Use the backed-up software revision and the restored owner configuration. Compare the migration ledger, selected digest, generation, provenance, nine counts and routing observations with the saved records. Verify each retained digest.
+Use the backed-up software revision and the restored owner configuration. Compare the migration ledger, selected digest, generation, provenance, nine counts and routing observations with the saved records. Check [every catalogue page](../cli.md#guard-edition-changes) under a stable generation. Verify each retained published digest.
 
 ```bash
 swiss-address migrate --config restored.toml

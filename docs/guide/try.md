@@ -35,6 +35,12 @@ printf 'backend = "sqlite"\nsqlite_path = "%s/directory.db"\n' "$PWD" > reader.t
 "$app" dataset verify "$digest" --config reader.toml
 "$app" serve --config reader.toml --demo >service.log 2>&1 &
 server=$!
+for attempt in {1..20}; do
+    sleep 0.25
+    kill -0 "$server"
+    if "$app" health >/dev/null 2>&1; then break; fi
+done
+"$app" health
 ```
 
 Expect `"active":true` and `"records":41`. Open the [local address finder](http://127.0.0.1:8786/) and enter `2500`. Select **Biel Bienne** and **École Straße**.
@@ -42,7 +48,6 @@ Expect `"active":true` and `"records":41`. Open the [local address finder](http:
 ## 3. Check three outcomes
 
 ```bash
-"$app" health
 "$app" edition
 "$app" search --postcode 2500
 for house in 10 2A 9; do

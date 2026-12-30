@@ -50,7 +50,7 @@ Save [rocky-reader.nix](../../examples/nixos/rocky-reader.nix) and its sibling [
 
 <!-- include: examples/nixos/rocky-reader.nix -->
 
-1. Add `./rocky-reader.nix` to this host's `modules` list. It imports both the public service module and the IBM runtime settings.
+1. Use `./rocky-reader.nix` in place of `./swiss-address.nix` in the host template. If you used `./client-setup.nix`, keep it alongside the reader for repeat verification and restore the `config.services.swiss-address.package` line. It imports both the public service module and the IBM runtime settings.
 2. Install the public CA at `/etc/ssl/swiss-address/db2-ca.pem`. Deliver the reader password as a root-owned mode 0400 or 0600 file at `/run/secrets/swiss-address-db` **before service startup on every boot**. Keep password bytes outside Git and the Nix store.
 3. Check file metadata with `sudo stat -c '%a %U:%G' /run/secrets/swiss-address-db`. Track the new public module files if using Git. Run `nix flake lock` and review the lockfile and host changes.
 
