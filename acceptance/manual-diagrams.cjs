@@ -149,7 +149,8 @@ async function exercise() {
         // The drawer opens at the current section. Return to its parent menu first.
         await sidebar.locator("li.md-nav__item--active.md-nav__item--nested > nav > label.md-nav__title").last().click();
         await sidebar.getByText("Tutorials", { exact: true }).first().click();
-        await sidebar.getByRole("link", { name: "First installation and first address" }).click();
+        // The RC1 manual predates the backend qualifier in the tutorial title.
+        await sidebar.getByRole("link", { name: /^First (?:Db2 )?installation and first address$/ }).click();
         await page.waitForURL(new URL("docs/guide/first-address/", base).href);
         assert.deepEqual(errors, []);
     } finally {
