@@ -78,6 +78,15 @@ fn audit(tx: &mut Session<'_>, attempt: &str) -> Result<Audit, Error> {
 }
 
 pub(crate) fn validate_import(tx: &mut Session<'_>, attempt: i64) -> Result<i64, Error> {
+    // Without statistics SQLite can start a postcode lookup by visiting
+    // every building in an edition. Restrict analysis to the source tables.
+    #[cfg(feature = "sqlite")]
+    if matches!(tx, Session::Sqlite(_)) {
+        tx.batch(
+            "ANALYZE r00; ANALYZE r01; ANALYZE r02; ANALYZE r03; ANALYZE r04;
+                  ANALYZE r05; ANALYZE r06; ANALYZE r07; ANALYZE r08;",
+        )?;
+    }
     // PostgreSQL can estimate one row for a newly loaded attempt absent from
     // the preceding edition's statistics, then repeatedly scan all its routes.
     // Resolve deferred references and refresh only the application tables.
