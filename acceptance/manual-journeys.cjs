@@ -17,7 +17,7 @@ async function checkPanel(page) {
 
 async function exercise(browser, base, width) {
     const page = await browser.newPage({
-        viewport: { width, height: 844 }, reducedMotion: "reduce", colorScheme: "light",
+        viewport: { width, height: 844 }, reducedMotion: width === 390 ? "no-preference" : "reduce", colorScheme: "light",
     });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -98,6 +98,14 @@ async function exercise(browser, base, width) {
             await checkPanel(page);
             await page.keyboard.press("Escape");
             await page.setViewportSize({ width, height: 844 });
+        }
+        if (width === 390 && route === "docs/guide/first-address/") {
+            await page.getByRole("button", { name: "Menu", exact: true }).click();
+            const drawer = page.locator(".md-sidebar--primary");
+            await drawer.locator('label[for="__toc"].md-nav__link').click();
+            await drawer.getByRole("link", { name: "Check the software and host" }).click();
+            await page.waitForURL(new URL(route + "#check-the-software-and-host", home).href);
+            await page.goBack();
         }
         await page.goBack();
     }

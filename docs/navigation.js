@@ -24,7 +24,9 @@
             }
         }
         for (const control of controls) {
-            control.inert = mobile.matches && control.closest("nav") !== panel;
+            // Nested headings share the visible contents panel.
+            const owner = control.closest(".md-nav--secondary") || control.closest("nav");
+            control.inert = mobile.matches && owner !== panel;
             if (!control.matches("label") || control.htmlFor === "__drawer") continue;
             if (mobile.matches) {
                 control.tabIndex = 0;

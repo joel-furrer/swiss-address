@@ -106,5 +106,7 @@ body[data-md-color-scheme="slate"] {
 }
 .md-typeset .highlight .nb { color: var(--md-code-hl-function-color); }
 @media (max-width: 76.234375em) {
+    /* Avoid snapping to a heading while its contents panel moves to the side rail. */
+    .md-sidebar--primary .md-nav--primary .md-nav__title ~ .md-nav__list { scroll-snap-type: none; }
     .md-sidebar--primary label:focus-visible { outline-offset: -3px; }
 }
