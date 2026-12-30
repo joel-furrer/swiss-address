@@ -14,11 +14,13 @@ pub(super) struct Selection {
 pub(super) fn check_receipts(tx: &mut Session<'_>) -> Result<(), Error> {
     // Generations start at 1 and are allocated in the publication transaction.
     // A missing reselection would otherwise expose the previous edition to prune.
+    // Compare each position because SQLite BIGINT also admits fractional values.
     if !tx
         .rows::<1>(
             "SELECT 'gap' FROM (
-                 SELECT COUNT(*) AS events, COALESCE(MAX(generation),0) AS latest FROM selections
-             ) history WHERE events<>latest
+                 SELECT generation, ROW_NUMBER() OVER (ORDER BY generation) AS expected
+                 FROM selections
+             ) history WHERE generation<>expected
              UNION ALL
              SELECT 'invalid' FROM editions e
              WHERE NOT EXISTS (SELECT 1 FROM sealed_editions p WHERE p.attempt_id=e.attempt_id)

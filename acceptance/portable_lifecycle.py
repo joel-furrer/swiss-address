@@ -217,6 +217,15 @@ def check(binary, backend):
             corrupt("INSERT INTO selections SELECT * FROM saved_event")
             corrupt("DROP TABLE saved_event")
             assert catalogue(site)["generation"] == 6
+            if backend == "sqlite":
+                # BIGINT has numeric affinity. A fractional key can move an
+                # event without changing either the row count or the maximum.
+                corrupt("UPDATE selections SET generation=3.5 WHERE generation=5")
+                assert site.sql("PRAGMA integrity_check") == [["ok"]]
+                change("prune", first, third, 6, ok=False)
+                site.run("dataset", "list", "--config", site.owner, ok=False)
+                corrupt("UPDATE selections SET generation=5 WHERE generation=3.5")
+                assert catalogue(site)["generation"] == 6
             change("prune", first, third, 6, ok=False)
             change("prune", second, third, 6)
             change("prune", second, third, 6)
