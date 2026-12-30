@@ -59,6 +59,7 @@ extra_css:
     - assets/diagrams/diagrams.css
     - assets/manual.css
 extra_javascript:
+    - assets/navigation.js
     - assets/diagrams/mermaid.min.js
     - assets/diagrams/init.js
 nav:

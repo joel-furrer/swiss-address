@@ -1,5 +1,7 @@
 # Build and preview SwissAddress
 
+<span id="architecture-and-development"></span>
+
 Use Bash from the root of a full Git clone on x86_64 Linux with Nix flakes. Public checks use synthetic data and need no IBM client or database credentials. Keep private deliveries, media, credentials and logs out of commits and issue reports.
 
 ## Run a first check

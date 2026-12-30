@@ -97,3 +97,15 @@ body :is(a, button, summary, input, label):focus-visible {
     .md-typeset .backend-grid p { margin-block: .5em .75em; }
     .md-typeset table:not([class]) :is(th, td) { padding: .65em; }
 }
+/* The results viewport is focusable even after closing search with Escape. */
+#__search:not(:checked) ~ .md-header .md-search__scrollwrap { visibility: hidden; }
+.md-copyright { color: #c7cbd1; }
+body[data-md-color-scheme="slate"] {
+    --md-code-hl-number-color: #ff9786;
+    --md-code-hl-function-color: #bbaaff;
+    --md-code-hl-constant-color: #bbaaff;
+}
+.md-typeset .highlight .nb { color: var(--md-code-hl-function-color); }
+@media (max-width: 76.234375em) {
+    .md-sidebar--primary label:focus-visible { outline-offset: -3px; }
+}

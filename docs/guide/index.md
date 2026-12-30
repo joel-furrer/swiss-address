@@ -1,5 +1,7 @@
 # Search and validate Swiss addresses
 
+<span id="install-and-use-swissaddress"></span>
+
 Use SwissAddress to suggest streets, find entrances and check addresses against a Swiss Post directory. Run it on your own host and query it through the CLI, HTTP API or browser.
 
 [Try sample data](try.md){ .md-button .md-button--primary }

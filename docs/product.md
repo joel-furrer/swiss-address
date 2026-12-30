@@ -1,5 +1,7 @@
 # Application configuration
 
+<span id="installation-and-operations"></span>
+
 Use one UTF-8 TOML file per connection role. Choose a [package](guide/platforms.md) that includes the desired backend. Keep credentials in private runtime files. On NixOS, use the [deployment examples](guide/examples.md) to generate the settings.
 
 ## Server configuration

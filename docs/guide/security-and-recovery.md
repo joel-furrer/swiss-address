@@ -1,5 +1,7 @@
 # Isolate Db2 services and recover from failures
 
+<span id="service-isolation-and-failure-recovery"></span>
+
 For an active incident start with [cancellation and reconciliation](#cancellation-and-reconciliation). For an installation review, check [API restrictions](#api-host), [administrative authority](#administrative-trust-boundaries) and [private test authorization](#authorization-for-the-private-rehearsal).
 
 ## Credential and privilege boundaries

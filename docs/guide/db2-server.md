@@ -1,5 +1,7 @@
 # Configure the local Db2 instance on NixOS
 
+<span id="local-db2-instance-on-nixos"></span>
+
 For a new combined server and API, [install the standalone guest](../../examples/greenfield/README.md). Use this reference for a database-only host or to [adopt existing storage](#adopt-an-existing-instance). For a remote reader, [connect to the existing instance](first-address.md) without installing this server.
 
 !!! warning "Dedicated non-production host only"

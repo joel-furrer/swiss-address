@@ -1,0 +1,62 @@
+// Material slides the mobile drawer off screen but leaves its links in the tab order.
+(() => {
+    const mobile = matchMedia("(max-width: 76.234375em)");
+    const drawer = document.querySelector("#__drawer");
+    const trigger = document.querySelector('.md-header label[for="__drawer"]');
+    const sidebar = document.querySelector(".md-sidebar--primary");
+    if (!drawer || !trigger || !sidebar) return;
+
+    trigger.tabIndex = 0;
+    trigger.setAttribute("role", "button");
+    trigger.setAttribute("aria-label", "Menu");
+    const controls = sidebar.querySelectorAll("a, label.md-nav__link, label.md-nav__title");
+    const sections = sidebar.querySelectorAll("input.md-nav__toggle");
+    function update() {
+        trigger.setAttribute("aria-expanded", String(drawer.checked));
+        sidebar.inert = mobile.matches && !drawer.checked;
+        let panel = sidebar.querySelector(".md-nav--primary");
+        for (const toggle of sections) {
+            if (toggle.checked && panel.contains(toggle)) {
+                panel = toggle.parentElement.querySelector(":scope > nav");
+            }
+        }
+        for (const control of controls) {
+            control.inert = mobile.matches && control.closest("nav") !== panel;
+            if (!control.matches("label") || control.htmlFor === "__drawer") continue;
+            if (mobile.matches) {
+                control.tabIndex = 0;
+                control.setAttribute("role", "button");
+                if (control.matches(".md-nav__title")) {
+                    control.setAttribute("aria-label", "Back from " + control.textContent.trim());
+                }
+            } else if (control.matches(".md-nav__title")) {
+                control.removeAttribute("tabindex");
+                control.removeAttribute("role");
+                control.removeAttribute("aria-label");
+            }
+        }
+        return panel;
+    }
+    mobile.addEventListener("change", update);
+    document.addEventListener("change", event => {
+        if (event.target !== drawer && !sidebar.contains(event.target)) return;
+        const panel = update();
+        if (!mobile.matches) return;
+        if (!drawer.checked) trigger.focus();
+        else if (event.target.checked) panel.querySelector("label.md-nav__title[tabindex], a").focus();
+        else sidebar.querySelector('label.md-nav__link[for="' + event.target.id + '"]').focus();
+    });
+    document.addEventListener("keydown", event => {
+        if (!mobile.matches) return;
+        if (event.key === "Escape" && drawer.checked) {
+            event.preventDefault();
+            drawer.click();
+        } else if (["Enter", " "].includes(event.key) &&
+            (event.target === trigger || event.target.matches('.md-sidebar--primary label[role="button"]'))) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.target.click();
+        }
+    }, true);
+    update();
+})();

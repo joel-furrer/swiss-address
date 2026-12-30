@@ -1,5 +1,7 @@
 # Monitor and recover a standalone Db2 server
 
+<span id="operate-a-standalone-server"></span>
+
 Use these procedures for the [dedicated NixOS guest](../../examples/greenfield/README.md). For a shared Rocky instance use the [native backup procedure](rocky-vm.md#backup-restore-and-updates).
 
 Run these checks in guest Bash. Service inspection is read-only. Use a root shell for Docker, systemd changes and private files. The examples assume the standalone configuration, an initialized client and its dedicated POSTDATA instance.

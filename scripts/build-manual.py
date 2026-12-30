@@ -86,7 +86,7 @@ def option_reference(options):
                 raise ValueError(f"Missing guide section for {name}")
         default = json.dumps(opt["default"])
         rows[title].append(
-            f'| `{field}` | `{default}`<br>{opt["type"]} | {opt["description"]} |'
+            f'| `{field}`<br>{opt["type"]} | Default `{default}`<br>{opt["description"]} |'
         )
     lines = [
         "# NixOS module options", "",
@@ -100,7 +100,7 @@ def option_reference(options):
         prefix = "swiss-address-db2" if title == "Db2 Community server" else "swiss-address"
         lines.extend([
             "", f"## {title}", "", f"Prefix `services.{prefix}.`", "",
-            "| Option | Default and type | Purpose |", "| --- | --- | --- |", *records,
+            "| Option and type | Default and purpose |", "| --- | --- |", *records,
         ])
     return "\n".join(lines) + "\n"
 
@@ -158,7 +158,10 @@ def check_rendered(site, base):
 def build(root, options, site, work):
     config = yaml.safe_load((root / "mkdocs.yml").read_text())
     pages = work / "pages"
-    sources = {name: name for name in navigation(config["nav"])}
+    routes = list(navigation(config["nav"]))
+    if len(set(routes)) != len(routes):
+        raise ValueError("Each manual page must appear exactly once in navigation")
+    sources = {name: name for name in routes}
     sources["docs/guide/index.md"] = "index.md"
     del sources["index.md"]
     assets = ["LICENSE", "docs/mermaid-LICENSE.txt", "docs/openapi.json", "examples/config.toml", "examples/nixos.nix", "examples/nixos-importer.nix"]
@@ -182,6 +185,7 @@ def build(root, options, site, work):
     diagram_assets = pages / "assets" / "diagrams"
     diagram_assets.mkdir(parents=True)
     shutil.copyfile(os.environ["mermaidBundle"], diagram_assets / "mermaid.min.js")
+    shutil.copyfile(root / "docs/navigation.js", pages / "assets/navigation.js")
     shutil.copyfile(root / "docs/manual.css", pages / "assets/manual.css")
     shutil.copyfile(root / "docs/diagrams.js", diagram_assets / "init.js")
     shutil.copyfile(root / "docs/diagrams.css", diagram_assets / "diagrams.css")
@@ -241,8 +245,11 @@ def build(root, options, site, work):
     subprocess.run(["mkdocs", "build", "--strict", "--site-dir", str(site)], cwd=work, check=True)
     check_rendered(site, config["site_url"])
     index = json.loads((site / "search/search_index.json").read_text())
-    if not index["docs"]:
-        raise ValueError("Empty full-text index")
+    indexed = {doc["location"].split("#")[0] for doc in index["docs"]}
+    for route in routes:
+        expected = re.sub(r"(?:^|(?<=/))(?:index|README)[.]md$", "", route)
+        if expected.replace(".md", "/") not in indexed:
+            raise ValueError(f"Page missing from full-text search: {route}")
 
 
 if __name__ == "__main__":

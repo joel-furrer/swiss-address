@@ -1,5 +1,7 @@
 # Install the CLI or a NixOS service
 
+<span id="install-a-cli-or-api-host"></span>
+
 Use Bash on x86_64 Linux with Nix flakes. Check `nix --version`. If necessary, add `--extra-experimental-features 'nix-command flakes'` after `nix` in each command.
 
 For an isolated trial, [run the sample directory](try.md). For a persistent service, [choose a backend](#configure-a-declarative-host). A client can inspect an archive or query an existing API without any database software.

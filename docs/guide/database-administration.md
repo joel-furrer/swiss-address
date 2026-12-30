@@ -1,5 +1,7 @@
 # Administer Db2 databases
 
+<span id="database-administration"></span>
+
 For a native installation use the [Rocky VM procedure](rocky-vm.md). It uses the same 010 ledger and needs no Community container.
 
 | Task | Start here |
