@@ -14,15 +14,26 @@ pub(super) struct Selection {
 pub(super) fn check_receipts(tx: &mut Session<'_>) -> Result<(), Error> {
     if !tx
         .rows::<1>(
-            "SELECT 'invalid' FROM editions e WHERE NOT EXISTS
-         (SELECT 1 FROM sealed_editions p WHERE p.attempt_id=e.attempt_id) LIMIT 1",
+            "SELECT 'invalid' FROM editions e
+             WHERE NOT EXISTS (SELECT 1 FROM sealed_editions p WHERE p.attempt_id=e.attempt_id)
+                OR NOT EXISTS (SELECT 1 FROM selections s WHERE s.attempt_id=e.attempt_id)
+                OR NOT EXISTS (
+                    SELECT 1 FROM source_audit a WHERE a.attempt_id=e.attempt_id
+                    GROUP BY a.attempt_id HAVING COUNT(*)=9
+                    AND SUM(CASE WHEN a.rule='ROUTE_APLZ_DIFFERENT' THEN 1 ELSE 0 END)=1
+                )
+                OR NOT EXISTS (
+                    SELECT 1 FROM fingerprints f WHERE f.attempt_id=e.attempt_id
+                    GROUP BY f.attempt_id HAVING COUNT(*)=9 AND SUM(f.records)=e.expected_rows
+                )
+             LIMIT 1",
             &[],
             1,
         )?
         .is_empty()
     {
         return Err(Error::Integrity(
-            "catalogue differs from publication receipts",
+            "incomplete catalogue or inconsistent publication receipts",
         ));
     }
     Ok(())

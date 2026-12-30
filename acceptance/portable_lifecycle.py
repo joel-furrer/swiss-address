@@ -22,6 +22,7 @@ def backup_restore(site, digest):
     backup = site.root / "backup"
     backup.touch(mode=0o600)
     restored = site.root / "restored.toml"
+    reader = site.root / "restored-reader.toml"
     before = catalogue(site)
     begin = time.monotonic()
     if site.backend == "postgres":
@@ -32,6 +33,7 @@ def backup_restore(site, digest):
                         backup], env=site.env, check=True, timeout=60)
         site.check_restored_reader()
         restored.write_text(site.owner.read_text().replace("directory_test", "restored"))
+        reader.write_text(site.reader.read_text().replace("directory_test", "restored"))
     else:
         with closing(sqlite3.connect(site.db)) as src, closing(sqlite3.connect(backup)) as dst:
             src.backup(dst)
@@ -43,6 +45,7 @@ def backup_restore(site, digest):
             assert dst.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
             assert not dst.execute("PRAGMA foreign_key_check").fetchall()
         restored.write_text(site.owner.read_text().replace(str(site.db), str(target)))
+        reader.write_text(site.reader.read_text().replace(str(site.db), str(target)))
     elapsed = time.monotonic() - copied
     site.run("migrate", "--config", restored)
     assert json.loads(site.run("dataset", "list", "--config", restored)) == before
@@ -50,7 +53,7 @@ def backup_restore(site, digest):
         site.run("dataset", "verify", entry["sha256"], "--config", restored)
     original = site.reader
     try:
-        site.reader = restored
+        site.reader = reader
         with site.serve() as get:
             verify_api(get, digest)
     finally:
@@ -248,6 +251,22 @@ def check(binary, backend):
             load(initial, ok=False)
             corrupt(f"UPDATE editions SET {field}=(SELECT {field} FROM publication_receipts "
                     "WHERE attempt_id=1) WHERE attempt_id=1")
+            assert catalogue(site)["generation"] == 7
+        # A damaged inactive edition must never silently disappear from the
+        # inventory used to select verification and restore targets.
+        for table, condition, columns in [
+            ("source_audit", "rule='ROUTE_APLZ_DIFFERENT'", "rule,occurrences"),
+            ("fingerprints", "family=0", "family,records,sha256"),
+        ]:
+            clause = f"FROM {table} WHERE attempt_id=1 AND {condition}"
+            [saved] = site.sql(f"SELECT {columns} {clause}")
+            corrupt(f"DELETE {clause}")
+            site.run("dataset", "list", "--config", site.owner, ok=False)
+            site.run("migrate", "--config", site.owner, ok=False)
+            change("activate", third, candidate, 7, ok=False)
+            # Only synthetic constants, numeric counts and hex digests.
+            values = ",".join(repr(v) for v in saved)
+            corrupt(f"INSERT INTO {table}(attempt_id,{columns}) VALUES(1,{values})")
             assert catalogue(site)["generation"] == 7
         corrupt("UPDATE editions SET member_bytes=1 WHERE attempt_id=4")
         with site.serve() as get:

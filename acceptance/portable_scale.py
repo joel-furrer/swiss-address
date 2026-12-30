@@ -113,21 +113,25 @@ def exercise(binary, backend, places):
             with closing(sqlite3.connect(destination)) as src, closing(sqlite3.connect(restored)) as dst:
                 src.backup(dst)
             settings = site.owner.read_text().replace(str(site.db), str(restored))
+            reader = site.reader.read_text().replace(str(site.db), str(restored))
         else:
             size = int(site.psql("SELECT pg_database_size(current_database());"))
             subprocess.run(["pg_dump", "-Fc", "-f", destination], env=site.env, check=True, timeout=1800)
             copied = time.perf_counter()
-            site.psql("CREATE DATABASE restored OWNER directory_owner;", database="postgres")
+            site.create_database("restored")
             subprocess.run(["pg_restore", "-1", "-e", "-d", "restored", destination],
                            env=site.env, check=True, timeout=1800)
             settings = site.owner.read_text().replace("directory_test", "restored")
+            site.check_restored_reader()
+            reader = site.reader.read_text().replace("directory_test", "restored")
         print(backend, {"database_bytes": size, "backup_bytes": destination.stat().st_size,
                         "backup_s": round(copied-start, 3), "restore_s": round(time.perf_counter()-copied, 3)}, flush=True)
         config = site.root / "restored.toml"
         config.write_text(settings)
         site.run("migrate", "--config", config)
         execute(site, "dataset", "verify", digest, "--config", config)
-        site.reader = config
+        site.reader = site.root / "restored-reader.toml"
+        site.reader.write_text(reader)
         with site.serve() as get:
             assert get("edition")["id"] == digest
             assert get("validate", postcode="2001", locality="Ort1", street="École 1", house="17")["outcome"] == "unique"
