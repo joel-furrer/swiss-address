@@ -29,9 +29,9 @@ jobs:
               env:
                   PROFILE: ${{ inputs.profile }}
               run: |
-                  vms=(module-test remote-transport-test greenfield-test db2-lifecycle-test)
+                  vms=(module-test remote-transport-test greenfield-test db2-lifecycle-test portable-test)
                   case "$PROFILE" in
-                      standard) tasks=(ci consumers browser reproduce "${vms[@]}" smoke) ;;
+                      standard) tasks=(reproduce ci consumers browser "${vms[@]}" smoke) ;;
                       tcg) tasks=("${vms[@]}") ;;
                       kvm) tasks=("${vms[@]/%/-kvm}") ;;
                       probe|ci|consumers|browser|reproduce|smoke) tasks=("$PROFILE") ;;

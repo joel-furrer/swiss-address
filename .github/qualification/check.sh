@@ -67,13 +67,14 @@ case "$TASK" in
         "$qemu/bin/qemu-system-x86_64" -accel help
         ;;
     ci)
-        # Together with the consumers job, these are all three parts of just ci.
+        # Together with the consumers job, these are all parts of just ci.
         step repository-and-flake nix develop --no-update-lock-file -c just check
         # A warm flake check reports only outstanding builds. Confirm all pinned results.
         step check-outputs "${build[@]}" --offline --no-substitute --impure --expr \
             'builtins.attrValues (builtins.getFlake (builtins.getEnv "PIN")).checks.x86_64-linux'
         [[ $(sort -u "$work/check-outputs.out" | wc -l) = 21 ]]
         echo 'All 21 pinned public check outputs are present.'
+        step rocky-bundle nix develop --no-update-lock-file -c just rocky-bundle
         step history nix develop --no-update-lock-file -c repository-check history
         ;;
     consumers)
@@ -98,8 +99,8 @@ case "$TASK" in
     smoke)
         step offline-two-boot "${build[@]}" --impure --file infra/runner/pilot-check.nix smoke
         ;;
-    module-test|remote-transport-test|greenfield-test|db2-lifecycle-test|\
-    module-test-kvm|remote-transport-test-kvm|greenfield-test-kvm|db2-lifecycle-test-kvm)
+    module-test|remote-transport-test|greenfield-test|db2-lifecycle-test|portable-test|\
+    module-test-kvm|remote-transport-test-kvm|greenfield-test-kvm|db2-lifecycle-test-kvm|portable-test-kvm)
         step "$TASK" "${build[@]}" "$PIN#$TASK"
         ;;
     *) exit 1 ;;

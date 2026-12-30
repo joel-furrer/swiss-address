@@ -9,13 +9,13 @@ The [manual workflow](../workflows/public-qualification.yml) tests Git commit `f
 | Dispatch | What runs on fresh standard x64 Ubuntu runners |
 | --- | --- |
 | `probe` (default) | Report resources, attempt an empty KVM VM, check Nix sandbox isolation and inspect QEMU from locked nixpkgs. A missing KVM device is informational here. |
-| `standard` | Nine independent jobs. Includes `ci`, `consumers`, `browser`, `reproduce`, four `tcg` tests and `smoke`. |
-| `ci` | `nix develop --no-update-lock-file -c just check`, confirm all 21 check outputs offline, then `repository-check history` via the same dev shell. |
-| `consumers` | `nix develop --no-update-lock-file -c just consumer` evaluates the independent flake, including the 14 host configurations. Together with `ci` this covers `just ci`. |
+| `standard` | Ten independent jobs. Includes `ci`, `consumers`, `browser`, `reproduce`, five `tcg` tests and `smoke`. |
+| `ci` | `nix develop --no-update-lock-file -c just check`, confirm all 21 check outputs offline, run `just rocky-bundle`, then `repository-check history` via the same dev shell. |
+| `consumers` | `nix develop --no-update-lock-file -c just consumer` evaluates the independent flake, including the 17 host configurations. Together with `ci` this covers `just ci`. |
 | `browser` | Pinned Node, Playwright and sandboxed Chromium. No arguments to `acceptance/browser.cjs` selects the synthetic site. A blocked Chromium sandbox fails the job. |
 | `reproduce` | Nine forced local builds after dependency preparation, byte-level NAR and runtime comparisons below. |
-| `tcg` | Separate `module-test`, `remote-transport-test`, `greenfield-test` and `db2-lifecycle-test` jobs with two vCPUs per node. |
-| `kvm` | The same four `-kvm` outputs with one vCPU per node. Requires KVM API 12, successful VM creation and Nix feature `kvm` on each runner. No permission changes or fallback. |
+| `tcg` | Separate `module-test`, `remote-transport-test`, `greenfield-test`, `db2-lifecycle-test` and `portable-test` jobs under software emulation. |
+| `kvm` | The same five `-kvm` outputs on accelerated runners. Requires KVM API 12, successful VM creation and Nix feature `kvm` on each runner. No permission changes or fallback. |
 | `smoke` | `nix build --no-link --no-update-lock-file --impure --file infra/runner/pilot-check.nix smoke` exercises the two-boot disconnected fixture. |
 
 The flake already groups formatting, strict Clippy, Rust workspace tests, full and headless builds, repository gates, CLI, synthetic HTTP contracts, Rocky package and loader, documentation, generated manual, administration, ODBC and module checks. Building these again in dedicated Rust, manual and Rocky jobs would duplicate cold dependency installation. Check the individual stages in [check.sh](check.sh). The flake uses public synthetic stand-ins for Db2. No live contract, schema or database test belongs here.
