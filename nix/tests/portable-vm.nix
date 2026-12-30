@@ -14,6 +14,17 @@ let
                          text.replace("\n", "\r\n").encode("cp1252"))
     PY
   '';
+  update = pkgs.runCommand "swiss-address-synthetic-update" { } ''
+    ${pkgs.python3}/bin/python3 - "$out" ${../../research/discovery/fixtures/sorting.utf8} <<'PY'
+    import pathlib, sys, zipfile
+    rows = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").splitlines()
+    rows[0] = "00;20440301;000008"
+    rows.extend(f"06;{i};31;1;;J;;" for i in range(1000, 6000))
+    with zipfile.ZipFile(sys.argv[1], "w") as archive:
+        archive.writestr(zipfile.ZipInfo("Post_Adressdaten20440301.csv"),
+                         ("\r\n".join(rows) + "\r\n").encode("cp1252"))
+    PY
+  '';
   guest = {
     # Switch the reader to a second built system generation while the source
     # is corrupt. Rebuilds must never replay the manual importer.
@@ -140,7 +151,7 @@ pkgs.testers.runNixOSTest {
     postgres.wait_until_succeeds("curl -fsS localhost:8786/api/v1/ready | grep -F '\"published\":true'")
 
     with subtest("Remote PostgreSQL with verified TLS and runtime credentials"):
-        client.start()
+        client.start(allow_reboot=True)
         client.wait_for_unit("multi-user.target")
         # Only the test driver's ephemeral exchange directory sees this
         # synthetic credential. Avoid password arguments, logs and test outputs.
@@ -167,5 +178,50 @@ pkgs.testers.runNixOSTest {
         client.succeed("install -m400 /tmp/shared/password /run/secrets/swiss-address-reader")
         client.succeed("systemctl restart swiss-address")
         verify(client, digest)
+
+        client.reboot()
+        client.wait_for_unit("multi-user.target")
+        client.succeed("install -Dm400 /tmp/shared/password /run/secrets/swiss-address-reader")
+        client.succeed("install -m444 /tmp/shared/server.crt /run/server.crt")
+        client.succeed("systemctl start swiss-address")
+        verify(client, digest)
+
+    # Use a small guest-only filesystem. No host filesystem or database
+    # cluster directory is filled. The operator can still read the old data.
+    with subtest("Disk exhaustion in the WAL and a PostgreSQL tablespace"):
+        for machine, writer in [(sqlite, "swiss-address"), (postgres, "swiss-address-owner")]:
+            machine.succeed("mkdir /limited && mount -t tmpfs -o size=16M tmpfs /limited")
+            if machine is sqlite:
+                machine.succeed("""
+                    set -eu
+                    systemctl stop swiss-address
+                    cp -a /var/lib/swiss-address /limited/db
+                    mount --bind /limited/db /var/lib/swiss-address
+                    systemctl start swiss-address
+                """)
+                verify(machine, digest)
+            else:
+                machine.succeed("""
+                    set -eu
+                    install -d -m700 -o postgres /limited/db
+                    sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d swiss-address-owner \
+                      -c "CREATE TABLESPACE limited LOCATION '/limited/db'" \
+                      -c 'ALTER TABLE swiss_address.r06 SET TABLESPACE limited'
+                """)
+            machine.succeed(f"install -m0640 -g {writer} ${update} /srv/swiss-address/delivery.zip")
+            machine.fail("dd if=/dev/zero of=/limited/fill bs=64K count=300 2>/run/fill.log")
+            machine.succeed("grep -F 'No space left on device' /run/fill.log")
+            machine.fail("systemctl start swiss-address-import")
+            machine.succeed("rm /limited/fill")
+            machine.succeed("systemctl reset-failed swiss-address-import")
+            verify(machine, digest)
+            machine.succeed("systemctl start swiss-address-import")
+            machine.succeed("systemctl restart swiss-address")
+            machine.wait_for_open_port(8786)
+            edition = json.loads(machine.succeed("curl -fsS localhost:8786/api/v1/edition"))
+            assert edition["id"] == machine.succeed("sha256sum /srv/swiss-address/delivery.zip").split()[0]
+            assert edition["records"] == 5009
+        verify_remote = json.loads(client.succeed("curl -fsS localhost:8786/api/v1/edition"))
+        assert verify_remote == edition
   '';
 }
