@@ -1,4 +1,5 @@
 """Summarize mapped application lines from the locked LLVM LCOV export."""
+import re
 import sys
 from pathlib import Path
 
@@ -9,9 +10,15 @@ def test_lines(path):
     lines = path.read_text().splitlines()
     excluded = set()
     for index, line in enumerate(lines):
-        if "cfg(test)" not in line:
+        if line == "#[test]":
+            if not lines[index + 1].startswith("fn "):
+                raise ValueError(f"unrecognized standalone test at {path}:{index + 1}")
+            excluded.update(range(index + 1, lines.index("}", index + 2) + 2))
             continue
-        if line != "#[cfg(test)]" or lines[index + 1] != "mod tests {":
+        if not re.search(r"#\[cfg\(.*\btest\b", line):
+            continue
+        if (line not in ('#[cfg(test)]', '#[cfg(all(test, feature = "sqlite"))]')
+                or not re.fullmatch(r"mod [a-z][a-z0-9_]* \{", lines[index + 1])):
             raise ValueError(f"unrecognized test layout at {path}:{index + 1}")
         end = lines.index("}", index + 2)
         excluded.update(range(index + 1, end + 2))

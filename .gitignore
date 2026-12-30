@@ -29,3 +29,13 @@ __pycache__/
 # Temporary files
 *.tmp
 *.log
+
+# Embedded databases, SQLite sidecars and private database backups
+*.db
+*.sqlite
+*.sqlite3
+*-wal
+*-shm
+*-journal
+*.dump
+*.backup
