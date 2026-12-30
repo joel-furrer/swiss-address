@@ -23,6 +23,7 @@ run_probe() {
 run_probe acceptance/package.py docs/openapi.json examples/config.toml
 run_probe acceptance/portable.py
 run_probe acceptance/portable_lifecycle.py
+run_probe acceptance/postgres_commit.py
 profiles=("$dir"/acceptance-*.profraw)
 if [[ ! -s "${profiles[0]}" ]]; then
     echo "Acceptance suite did not produce any LLVM profiles" >&2
