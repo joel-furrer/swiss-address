@@ -270,6 +270,17 @@ function createField(stage) {
             if (menu?.loading) menu.direction = direction;
             else if (!menu?.items.length) openMenu(stage, { direction, unnumbered: menu?.unnumbered });
             else highlight(menu.index < 0 ? (direction > 0 ? 0 : menu.items.length - 1) : menu.index + direction);
+        } else if (menu?.index >= 0 && (event.key === "PageDown" || event.key === "PageUp")) {
+            // At high zoom a single alias can be taller than the listbox.
+            // Read its details without losing focus or changing the selected ID.
+            const item = options.children[menu.index].getBoundingClientRect();
+            const list = options.getBoundingClientRect();
+            if (item.height > list.height) {
+                event.preventDefault();
+                const step = list.height * 0.8;
+                if (event.key === "PageDown") options.scrollTop += Math.min(step, Math.max(0, item.bottom - list.bottom));
+                else options.scrollTop -= Math.min(step, Math.max(0, list.top - item.top));
+            }
         } else if (event.key === "Enter") {
             event.preventDefault();
             if (menu?.index >= 0) choose(stage, menu.items[menu.index]);

@@ -47,7 +47,7 @@ async function staticSite() {
     return { base: "http://127.0.0.1:" + server.address().port, close: () => server.close() };
 }
 
-async function exerciseFixture(page, base) {
+async function exerciseFixture(page, base, inspect = async () => {}) {
     const options = page.getByRole("option");
     const locality = page.getByRole("combobox", { name: "Postcode or locality" });
     const street = page.getByRole("combobox", { name: "Street" });
@@ -114,6 +114,7 @@ async function exerciseFixture(page, base) {
     await page.goto(base);
     await page.getByText("Test directory temporarily unavailable.").waitFor();
     assert(await locality.isDisabled());
+    await inspect("edition unavailable");
     const retry = page.getByRole("button", { name: "Retry connection" });
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
@@ -133,14 +134,17 @@ async function exerciseFixture(page, base) {
     assert(await street.isDisabled()); assert(await house.isDisabled()); assert(await validate.isDisabled());
 
     assert(await locality.evaluate((input) => document.activeElement === input));
+    await inspect("ready");
     await locality.fill("none");
     await page.locator(".popup-note:visible").getByText("No matches. Try another entry.").waitFor();
     assert.equal(await locality.getAttribute("aria-expanded"), "false");
     assert.equal(await page.getByRole("listbox").count(), 0);
+    await inspect("no suggestions");
     await locality.fill("fail");
     await page.locator(".popup-note:visible").getByText("Unable to load suggestions.").waitFor();
     assert.equal(await locality.getAttribute("aria-expanded"), "false");
     assert.equal(await page.locator("#announcement").textContent(), "Unable to load suggestions.");
+    await inspect("lookup error");
     const retryLookup = page.waitForRequest((r) => new URL(r.url()).searchParams.get("prefix") === "fail");
     await page.keyboard.press("ArrowDown");
     await retryLookup;
@@ -150,6 +154,7 @@ async function exerciseFixture(page, base) {
     await oldStarted;
     await page.locator(".popup-note:visible").getByText("Loading suggestions…").waitFor();
     assert.equal(await locality.getAttribute("aria-expanded"), "false");
+    await inspect("loading suggestions");
     await locality.fill("");
     await locality.pressSequentially("9000", { delay: 1 });
     await options.first().waitFor();
@@ -168,6 +173,7 @@ async function exerciseFixture(page, base) {
     assert.equal(await locality.getAttribute("aria-expanded"), "true");
     assert.equal(await locality.getAttribute("aria-activedescendant"), "locality-option-0");
     assert.equal(await page.getByRole("option", { selected: true }).getAttribute("id"), "locality-option-0");
+    await inspect("active suggestion");
     await locality.press("ArrowDown"); await locality.press("ArrowUp"); await locality.press("ArrowDown");
     await locality.press("Enter");
     assert.equal(await locality.getAttribute("aria-expanded"), "false");
@@ -187,6 +193,7 @@ async function exerciseFixture(page, base) {
     await page.locator("#status").getByText(/Multiple matching addresses.*first 20/).waitFor();
     assert.match(await page.locator("#announcement").textContent(), /^Directory results\. Multiple matching/);
     assert.equal(await page.locator("#results li").count(), 2);
+    await inspect("multiple results");
 
     await house.focus();
     await options.first().waitFor();
@@ -204,14 +211,17 @@ async function exerciseFixture(page, base) {
     await options.filter({ hasText: "Building ID 303" }).click();
     await validate.click(); await page.getByText("Address verified.", { exact: true }).waitFor();
     assert.equal(await page.locator("#results li small").textContent(), "Directory ID 303");
+    await inspect("verified");
     assert.equal(await page.locator("#announcement").textContent(), "Address validation. Address verified.");
     validationOutcome = "none"; await validate.click(); await page.getByText("Address not found.", { exact: true }).waitFor();
     validationOutcome = "error"; await validate.click(); await page.getByText("Test validation service unavailable.", { exact: true }).waitFor();
     assert.equal(await page.locator("#announcement").textContent(), "Address validation. Test validation service unavailable.");
+    await inspect("validation error");
     validationOutcome = "unique"; stallValidation = true;
     const validationStarted = page.waitForRequest((r) => new URL(r.url()).pathname.endsWith("/selection"));
     await validate.click(); await validationStarted;
     assert.equal(await page.locator("#announcement").textContent(), "Address validation. Checking the directory…");
+    await inspect("checking address");
     await street.fill("none");
     await page.locator(".popup-note:visible").getByText("No matches. Try another entry.").waitFor();
     assert.equal(await house.inputValue(), ""); assert(await house.isDisabled()); assert(await validate.isDisabled());
@@ -239,4 +249,19 @@ async function exerciseFixture(page, base) {
     assert(await locality.evaluate((el) => el === document.activeElement));
 }
 
-module.exports = { staticSite, exerciseFixture };
+// Used for both touch scrolling and long-alias reflow, without a licensed delivery.
+async function mobileFixture(page) {
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...locales[0], id: String(100 + i), postcode: String(8000 + i) }));
+    const long = { ...locales[1], locality: "A".repeat(34), matched_name: "B".repeat(56) };
+    await page.route("**/api/v1/**", (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname === "/api/v1/edition") return route.fulfill({ json: edition });
+        assert.equal(url.pathname, "/api/v1/localities");
+        assert.equal(url.searchParams.get("version"), edition.id);
+        const prefix = url.searchParams.get("prefix");
+        const items = prefix === "80" ? many : prefix === "B" ? [long] : [];
+        return route.fulfill({ json: suggestions(items, { truncated: items === many }) });
+    });
+}
+
+module.exports = { staticSite, exerciseFixture, mobileFixture };
