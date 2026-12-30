@@ -82,6 +82,20 @@ async function exercise(browser, base, width) {
             await checkPanel(page);
             await page.keyboard.press("Tab");
             assert.match(await page.locator(":focus").innerText(), /sample directory/);
+            await page.keyboard.press("Tab");
+            await page.setViewportSize({ width, height: 844 });
+            await checkPanel(page);
+            await page.keyboard.press("Escape");
+            await page.getByRole("button", { name: "Menu", exact: true }).focus();
+            await page.keyboard.press("Enter");
+            await checkPanel(page);
+            await page.keyboard.press("Tab");
+            await page.keyboard.press("Enter");
+            await checkPanel(page);
+            assert.equal(await page.locator(":focus").getAttribute("for"), "__toc");
+            await page.setViewportSize({ width: 1000, height: 844 });
+            await page.waitForFunction(() => document.activeElement.htmlFor !== "__toc");
+            await checkPanel(page);
             await page.keyboard.press("Escape");
             await page.setViewportSize({ width, height: 844 });
         }

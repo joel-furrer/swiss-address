@@ -45,8 +45,11 @@
         panel.querySelector("label.md-nav__title[tabindex], a").focus({ preventScroll: true });
     }
     function resize() {
-        const panel = update();
-        if (mobile.matches && drawer.checked) focusPanel(panel);
+        // Let Material finish moving the table of contents before transferring focus.
+        requestAnimationFrame(() => {
+            const panel = update();
+            if (mobile.matches && drawer.checked) focusPanel(panel);
+        });
     }
     mobile.addEventListener("change", resize);
     separateToc.addEventListener("change", resize);
