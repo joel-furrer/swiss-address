@@ -168,6 +168,7 @@
               fileset = pkgs.lib.fileset.unions [
                 ./acceptance/portable.py
                 ./acceptance/portable_lifecycle.py
+                ./acceptance/postgres_commit.py
                 ./crates/directory/src/001_editions.sql
                 ./crates/directory/src/schema/001_source.sql
                 ./crates/directory/src/001_available.sql
@@ -189,6 +190,7 @@
                 python3 -B "${source}/acceptance/$test.py" ${packages.swiss-address-sqlite-headless}/bin/swiss-address --backend sqlite
                 python3 -B "${source}/acceptance/$test.py" ${packages.swiss-address-postgres-headless}/bin/swiss-address --backend postgres
               done
+              python3 -B "${source}/acceptance/postgres_commit.py" ${packages.swiss-address-postgres-headless}/bin/swiss-address
               touch "$out"
             '';
         documentation = pkgs.runCommand "swiss-address-documentation" { } ''
