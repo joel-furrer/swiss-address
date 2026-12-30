@@ -32,6 +32,9 @@
         services.swiss-address-db2.acceptLicense = true;
       };
       hosts = {
+        sqlite = host [ (example "sqlite") ];
+        postgres = host [ (example "postgres") ];
+        postgres-remote = host [ (example "postgres-remote") ];
         reader = host [
           app
           {
@@ -125,6 +128,37 @@
     {
       nixosConfigurations = hosts;
       checks.${system} = {
+        sqlite = check hosts.sqlite (
+          c:
+          noEngine c
+          && !c.services.postgresql.enable
+          && c.services.swiss-address.package == packages.swiss-address-sqlite-headless
+          && !(c.systemd.services.swiss-address.environment ? ODBCINI)
+          && !(c.systemd.services.swiss-address.serviceConfig ? LoadCredential)
+          && c.systemd.services.swiss-address-import.serviceConfig.User == "swiss-address"
+          && c.systemd.services.swiss-address-import.wantedBy == [ ]
+          && c.systemd.services.swiss-address-migrate.wantedBy == [ ]
+        );
+        postgres = check hosts.postgres (
+          c:
+          noEngine c
+          && c.services.postgresql.enable
+          && c.services.swiss-address.package == packages.swiss-address-postgres-headless
+          && builtins.elem "postgresql-setup.service" c.systemd.services.swiss-address.after
+          && !(c.systemd.services.swiss-address.serviceConfig ? LoadCredential)
+          && c.systemd.services.swiss-address-migrate.serviceConfig.User == "swiss-address-owner"
+          && c.systemd.services.swiss-address-import.serviceConfig.User == "swiss-address-owner"
+        );
+        postgres-remote = check hosts.postgres-remote (
+          c:
+          noEngine c
+          && !c.services.postgresql.enable
+          && jobs c == [ "swiss-address" ]
+          && !(c.systemd.services.swiss-address.environment ? ODBCINI)
+          &&
+            c.systemd.services.swiss-address.serviceConfig.LoadCredential
+            == "db-password:/run/secrets/swiss-address-reader"
+        );
         interface = check hosts.reader (
           c:
           let

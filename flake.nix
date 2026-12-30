@@ -1,5 +1,5 @@
 {
-  description = "SwissAddress postal directory for IBM Db2";
+  description = "SwissAddress postal directory for SQLite, PostgreSQL and IBM Db2";
 
   inputs = {
     git-hooks = {
@@ -36,6 +36,7 @@
       manual = import ./nix/manual.nix { inherit pkgs self product; };
       contract = import ./nix/api-contract.nix { inherit pkgs; };
       vmTests = useKvm: {
+        portable-test = import ./nix/tests/portable-vm.nix { inherit pkgs self useKvm; };
         greenfield-test = import ./nix/greenfield-test.nix { inherit pkgs self useKvm; };
         db2-lifecycle-test = import ./nix/tests/db2-lifecycle.nix { inherit self pkgs useKvm; };
         remote-transport-test = import ./nix/tests/remote-transport.nix {
@@ -71,6 +72,8 @@
       devShells.${system}.default = pkgs.mkShell {
         packages = rustTools ++ [
           pkgs.just
+          pkgs.pkg-config
+          pkgs.openssl
           pkgs.unixodbc
           quality.gate
         ];
@@ -85,6 +88,24 @@
           swiss-address = product;
           swiss-address-headless = import ./nix/product.nix {
             inherit pkgs;
+            withDemo = false;
+          };
+          swiss-address-sqlite = import ./nix/product.nix {
+            inherit pkgs;
+            backend = "sqlite";
+          };
+          swiss-address-sqlite-headless = import ./nix/product.nix {
+            inherit pkgs;
+            backend = "sqlite";
+            withDemo = false;
+          };
+          swiss-address-postgres = import ./nix/product.nix {
+            inherit pkgs;
+            backend = "postgres";
+          };
+          swiss-address-postgres-headless = import ./nix/product.nix {
+            inherit pkgs;
+            backend = "postgres";
             withDemo = false;
           };
           rocky-service = import ./nix/rocky-service.nix { inherit pkgs product; };
@@ -139,6 +160,33 @@
           touch "$out"
         '';
         workspace = product;
+        portable =
+          let
+            packages = self.packages.${system};
+            source = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                ./acceptance/portable.py
+                ./acceptance/portable_lifecycle.py
+                ./research/discovery/dictionary.tsv
+              ];
+            };
+          in
+          pkgs.runCommand "swiss-address-portable-contract"
+            {
+              nativeBuildInputs = [
+                pkgs.python3
+                (pkgs.lib.getBin pkgs.postgresql)
+              ];
+              LC_ALL = "C.UTF-8";
+            }
+            ''
+              for test in portable portable_lifecycle; do
+                python3 -B "${source}/acceptance/$test.py" ${packages.swiss-address-sqlite-headless}/bin/swiss-address --backend sqlite
+                python3 -B "${source}/acceptance/$test.py" ${packages.swiss-address-postgres-headless}/bin/swiss-address --backend postgres
+              done
+              touch "$out"
+            '';
         documentation = pkgs.runCommand "swiss-address-documentation" { } ''
           ${
             pkgs.python3.withPackages (p: [ p.markdown-it-py ])

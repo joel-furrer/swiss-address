@@ -245,7 +245,7 @@ in
         }
       ];
     }
-    (lib.mkIf selected {
+    (lib.mkIf (selected && cfg.backend == "db2") {
       assertions = [
         {
           assertion = !container || ((server.enable or false) && db == "POSTDATA");

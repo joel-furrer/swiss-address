@@ -148,8 +148,14 @@ in
           "Attest acceptance for a project-supplied IBM package. Such a package is pending private qualification.";
     };
   };
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.backend == "db2") {
     assertions = [
+      {
+        assertion = !declared opts.sqlite.path && !lib.any declared (builtins.attrValues opts.postgres);
+        message = "Select backend = \"sqlite\" or \"postgres\" before setting portable database options.";
+      }
+    ]
+    ++ lib.optionals cfg.enable [
       {
         assertion = !managed || database.host != null;
         message = "Managed SwissAddress ODBC requires database.host.";
@@ -197,7 +203,7 @@ in
         message = "Managed Db2 TLS requires database.tls.enable, database.tls.caFile and a certificate-matching DNS hostname.";
       }
     ];
-    systemd.services.swiss-address = {
+    systemd.services.swiss-address = lib.mkIf cfg.enable {
       environment = {
         ODBCSYSINI = toString directory;
         ODBCINI = "${directory}/odbc.ini";
