@@ -35,7 +35,18 @@
       product = import ./nix/product.nix { inherit pkgs; };
       manual = import ./nix/manual.nix { inherit pkgs self product; };
       contract = import ./nix/api-contract.nix { inherit pkgs; };
-      vmTests = useKvm: {
+      # Force drvPath independently so flake check can reclaim each large NixOS
+      # evaluation and still expose the full test interface to consumers.
+      vmTests =
+        useKvm:
+        pkgs.lib.mapAttrs (
+          name: vm:
+          vm
+          // {
+            drvPath = (vmDefinitions useKvm).${name}.drvPath;
+          }
+        ) (vmDefinitions useKvm);
+      vmDefinitions = useKvm: {
         portable-test = import ./nix/tests/portable-vm.nix { inherit pkgs self useKvm; };
         greenfield-test = import ./nix/greenfield-test.nix { inherit pkgs self useKvm; };
         db2-lifecycle-test = import ./nix/tests/db2-lifecycle.nix { inherit self pkgs useKvm; };
