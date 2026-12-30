@@ -63,7 +63,7 @@ impl Connection {
                 } else {
                     Flags::SQLITE_OPEN_READ_WRITE
                 };
-                let db = rusqlite::Connection::open_with_flags(
+                let mut db = rusqlite::Connection::open_with_flags(
                     path,
                     flags | Flags::SQLITE_OPEN_NOFOLLOW,
                 )?;
@@ -72,9 +72,16 @@ impl Connection {
                     "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;",
                 )?;
                 if access == Access::Migrate {
-                    let foreign: bool = db.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*') AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name='directory_migrations' AND type='table')", [], |row| row.get(0))?;
-                    if foreign {
-                        return Err(Error::Schema);
+                    // WAL persists even if a subsequent migration rolls back.
+                    // A table name alone does not establish store ownership.
+                    let occupied: bool = db.query_row(
+                        "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*')",
+                        [],
+                        |row| row.get(0),
+                    )?;
+                    if occupied {
+                        let mut probe = Session::Sqlite(db.transaction()?);
+                        super::checked_prefix(&mut probe)?;
                     }
                 }
                 let pragma = if access == Access::Migrate {

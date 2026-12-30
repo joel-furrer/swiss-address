@@ -108,6 +108,20 @@ pub fn migrate(config: &Config) -> Result<(), Error> {
     apply_migrations(db.begin(Access::Migrate)?)
 }
 
+fn checked_prefix(tx: &mut Session<'_>) -> Result<usize, Error> {
+    let prefix = installed(tx)?;
+    // No released version used the experimental 001/002 schemas. Backfilling
+    // provenance from mutable metadata alone would certify unverified bytes.
+    if (1..3).contains(&prefix)
+        && !tx
+            .rows::<1>("SELECT 'legacy' FROM editions LIMIT 1", &[], 1)?
+            .is_empty()
+    {
+        return Err(Error::Unsealed);
+    }
+    Ok(prefix)
+}
+
 fn apply_migrations(mut tx: Session<'_>) -> Result<(), Error> {
     let probe = match tx {
         #[cfg(feature = "sqlite")]
@@ -133,17 +147,8 @@ fn apply_migrations(mut tx: Session<'_>) -> Result<(), Error> {
         }
         0
     } else {
-        installed(&mut tx)?
+        checked_prefix(&mut tx)?
     };
-    // No released version used the experimental 001/002 schemas. Backfilling
-    // provenance from mutable metadata alone would certify unverified bytes.
-    if (1..3).contains(&prefix)
-        && !tx
-            .rows::<1>("SELECT 'legacy' FROM editions LIMIT 1", &[], 1)?
-            .is_empty()
-    {
-        return Err(Error::Unsealed);
-    }
     for (i, parts) in MIGRATIONS.iter().enumerate().skip(prefix) {
         for sql in *parts {
             tx.batch(sql)?;

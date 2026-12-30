@@ -347,6 +347,12 @@ def verify(binary, backend):
                 site.run("migrate", "--config", invalid, ok=False)
                 assert connection.execute("PRAGMA journal_mode").fetchone() == ("delete",)
                 assert connection.execute("SELECT name FROM sqlite_schema").fetchall() == [("sqliteXarchive",)]
+                connection.execute("CREATE TABLE directory_migrations(version INTEGER, sha256 TEXT)")
+                connection.execute("INSERT INTO directory_migrations VALUES (1, 'foreign')")
+                connection.commit()
+                site.run("migrate", "--config", invalid, ok=False)
+                assert connection.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+                assert connection.execute("SELECT * FROM directory_migrations").fetchall() == [(1, "foreign")]
             finally:
                 connection.close()
 
