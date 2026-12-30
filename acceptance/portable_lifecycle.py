@@ -160,6 +160,15 @@ def check(binary, backend):
                             "--expect-generation", str(generation), *(["--apply"] if command == "prune" else []),
                             ok=ok)
 
+        # Simulate storage damage only on this disposable copy.
+        def corrupt(sql):
+            if backend == "postgres":
+                site.psql("SET search_path=swiss_address; " + sql)
+            else:
+                with closing(sqlite3.connect(site.db)) as db:
+                    db.execute(sql)
+                    db.commit()
+
         initial, update, last, interrupted = [site.root / f"{n}.zip" for n in range(4)]
         first = archive(initial)
         second = archive(update, ["00;20440301;000008", *ROWS[1:]])
@@ -199,6 +208,16 @@ def check(binary, backend):
             backup_restore(site, first)
             load(last)
             assert get("edition")["id"] == third
+            # Generation 5 reselected the first edition, so an existence
+            # check alone cannot detect that the previous pointer was lost.
+            corrupt("CREATE TABLE saved_event AS SELECT * FROM selections WHERE generation=5")
+            corrupt("DELETE FROM selections WHERE generation=5")
+            change("prune", first, third, 6, ok=False)
+            site.run("dataset", "list", "--config", site.owner, ok=False)
+            corrupt("INSERT INTO selections SELECT * FROM saved_event")
+            corrupt("DROP TABLE saved_event")
+            assert catalogue(site)["generation"] == 6
+            change("prune", first, third, 6, ok=False)
             change("prune", second, third, 6)
             change("prune", second, third, 6)
             change("activate", second, third, 6, ok=False)
@@ -232,14 +251,6 @@ def check(binary, backend):
         with site.serve() as get:
             assert get("edition", version=first)["id"] == first
             get("edition", 404, version=second)
-        # Simulate storage damage only on this disposable copy.
-        def corrupt(sql):
-            if backend == "postgres":
-                site.psql("SET search_path=swiss_address; " + sql)
-            else:
-                with closing(sqlite3.connect(site.db)) as db:
-                    db.execute(sql)
-                    db.commit()
         for field, value in [
             ("effective_date", "'19000101'"), ("member_bytes", "1"),
             ("source_name", "'other.zip'"), ("archive_sha256", "'" + "a"*64 + "'"),

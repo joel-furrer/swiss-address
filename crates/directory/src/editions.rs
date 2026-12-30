@@ -12,9 +12,15 @@ pub(super) struct Selection {
 // Administrative decisions (including the maximum date and prune guards)
 // must not rely on a damaged catalogue, even for an inactive edition.
 pub(super) fn check_receipts(tx: &mut Session<'_>) -> Result<(), Error> {
+    // Generations start at 1 and are allocated in the publication transaction.
+    // A missing reselection would otherwise expose the previous edition to prune.
     if !tx
         .rows::<1>(
-            "SELECT 'invalid' FROM editions e
+            "SELECT 'gap' FROM (
+                 SELECT COUNT(*) AS events, COALESCE(MAX(generation),0) AS latest FROM selections
+             ) history WHERE events<>latest
+             UNION ALL
+             SELECT 'invalid' FROM editions e
              WHERE NOT EXISTS (SELECT 1 FROM sealed_editions p WHERE p.attempt_id=e.attempt_id)
                 OR NOT EXISTS (SELECT 1 FROM selections s WHERE s.attempt_id=e.attempt_id)
                 OR NOT EXISTS (
