@@ -8,7 +8,7 @@ Use this [prerelease](https://github.com/joel-furrer/swiss-address/releases/tag/
 
 Ask the administrator for permission, an isolated database and a maintenance window. Leave other instances, databases, aliases, services and grants alone. The worked example assumes x86-64 Rocky 9, Db2 LUW 12.1 in `/opt/ibm/db2/V12.1`, instance `db2inst1`, local database **CHADDRT** and schema **CHADDR**. Stop on a mismatch. The fixed helpers are specific to this layout. Never point them at unrelated school data. No Docker, new Db2 server, license acceptance, or VM recreation is required.
 
-On Rocky check `uname -m`, `cat /etc/rocky-release`, `df -h`, `rpm -q unixODBC sudo acl`, `test -r /opt/ibm/db2/V12.1/lib64/libdb2o.so` and `test -x /opt/ibm/db2/V12.1/bin/db2`. Have the administrator install missing public dependencies with `sudo dnf install unixODBC sudo acl`. Check space for data, logs, private spools, retained editions and a backup. Use the instance owner's Bash login shell for catalog checks.
+On Rocky check `systemctl show swiss-address -p ActiveState -p User -p FragmentPath` for an existing deployment. Check `uname -m`, `cat /etc/rocky-release`, `df -h`, `rpm -q unixODBC sudo acl`, `test -r /opt/ibm/db2/V12.1/lib64/libdb2o.so` and `test -x /opt/ibm/db2/V12.1/bin/db2`. Have the administrator install missing public dependencies with `sudo dnf install unixODBC sudo acl`. Check space for data, logs, private spools, retained editions and a backup. Use the instance owner's Bash login shell for catalog checks.
 
 ```bash
 . "$HOME/sqllib/db2profile"
@@ -52,9 +52,21 @@ bin/swiss-address config check
 sha256sum db/migrations/*.sql
 ```
 
-Keep the executable, helpers and configuration under root control. Do not use the repository's reference-host provisioner or installer on the school VM.
+Expect `OK` for every checksum, `swiss-address 0.3.0` and `Configuration valid`. Retain the ten SQL file hashes. Keep the executable, helpers and configuration under root control. Do not use the repository's reference-host provisioner or installer on the school VM.
 
-**Existing application upgrade on a rehearsal copy only.** Keep the old release, configuration, helpers and grants. Stop the API, timers and other writers across all machines. Require confirmed utility quiescence and a [verified backup](#backup-restore-and-updates) before any schema change. Review the [010 cutover](database-administration.md#check-the-010-cutover). Reconcile earlier attempts and preserve the edition, generation and source receipts. Skip creation of existing identities and storage. Compare each file and policy below with the existing one, adding the verifier if missing. Stage matching helpers and runtime configuration during downtime. For a layout managed by another installer follow its deployment procedure. For this layout, after validating the prior link and staging the new files, replace the fresh `ln` command with `sudo ln -s releases/v0.3.0-rc.1 /opt/swiss-address/next` and `sudo mv -T /opt/swiss-address/next /opt/swiss-address/current`. Require an unused next path. Keep the API stopped through verification of the migration.
+### Upgrade an existing rehearsal copy
+
+1. Retain the old release, configuration, helpers and grants. Stop the API, timers and other writers across all hosts. Confirm native utilities have stopped. Require a [verified backup](#backup-restore-and-updates).
+2. Review the [010 cutover](database-administration.md#check-the-010-cutover). Reconcile earlier attempts and preserve the edition, generation and source receipts.
+3. Compare the files and policies in the fresh installation below with the existing ones. Skip creation of existing identities and storage. Add the verifier if missing. Stage matching helpers and configuration during downtime.
+4. If another installer manages the deployment, use its upgrade procedure. For this layout only, check the prior link and require an unused `next` path. Replace the fresh installation's `ln` command with the following from the administrative Bash shell.
+
+```bash
+sudo ln -s releases/v0.3.0-rc.1 /opt/swiss-address/next &&
+    sudo mv -T /opt/swiss-address/next /opt/swiss-address/current
+```
+
+Keep the API stopped until you verify the migration.
 
 ### Prepare a fresh application installation
 
@@ -118,6 +130,8 @@ export SWISS_ADDRESS_ADMIN_DATABASE=CHADDRT
 bash /opt/swiss-address/current/db/authorize.sh CHADDRT
 ```
 
+### Run the owner migration
+
 In the administrative Bash shell define this local function for operator commands. It uses the caller-selected service identity, a clean environment and the local DSN. Keep the DBA session and passwords out of the service.
 
 ```bash
@@ -134,10 +148,11 @@ swiss_local() {
         /opt/swiss-address/current/bin/swiss-address "$@")
 }
 swiss_local chaddrm migrate CHADDRT
+swiss_local chaddrm migrate CHADDRT
 swiss_local chaddrm dataset list CHADDRT
 ```
 
-Repeat the ledger check. Require all ten exact hashes and the expected edition history. Do not edit applied migrations. An uncertain outcome requires a fresh inspection before retry.
+The second migration must make no changes. Run the [010 cutover checks](database-administration.md#check-the-010-cutover) as CHADDRM. Require all ten exact hashes and the expected edition history. Do not edit applied migrations. An uncertain outcome requires a fresh inspection before retry.
 
 ## Import and verify a delivery
 
@@ -154,11 +169,18 @@ sudo test ! -e "$zip"
 sudo test ! -L "$zip"
 sudo install -o root -g chaddrw -m 0440 -- "$source_zip" "$zip"
 swiss_local chaddrw inspect-archive "$zip"
+```
+
+**Stop if the digest, delivery date or record counts differ from the approved delivery.** The next command imports and can switch the active edition. Use the same shell.
+
+```bash
 swiss_local chaddrw import CHADDRT --archive "$zip" --expected-sha256 "$digest" --work-parent /var/lib/swiss-address/work
 swiss_local chaddrm dataset list CHADDRT
 ```
 
-Confirm the digest, delivery date, generation and active edition. Native IMPORT stages the attempt. The separate verifier compares source fields, then requests verified publication. The writer cannot replace that decision with a receipt. Preserve the original archive, private work directory and receipts. After any failure stop scheduled work, compare the actual active edition and lease in a new session, and confirm native utility quiescence with the DBA. Follow [recovery](database-administration.md#import-and-publish) before considering retry. Never infer failure to commit from a lost reply.
+Confirm the digest, delivery date, generation and active edition. Native IMPORT stages the attempt. The separate verifier compares source fields, then requests verified publication. The writer cannot replace that decision with a receipt. Preserve the original archive, private work directory and receipts. A successful IMPORT removes the DEL files. For a later [independent audit](../../ingest/README.md), stage the unchanged ZIP in a fresh private directory and compare its manifest to the original run.
+
+After any failure stop scheduled work, compare the actual active edition and lease in a new session, and confirm native utility quiescence with the DBA. Follow [recovery](database-administration.md#import-and-publish) before considering retry. Never infer failure to commit from a lost reply.
 
 ## Start and reach the Rocky service
 
@@ -191,9 +213,11 @@ Use `nix profile install "$ref"` for a persistent CLI. Liveness only checks the 
 
 ## Run the API on NixOS instead
 
+These instructions pin both ends to RC1. For the unreleased software use the [development reader guide](first-address.md#install-on-nixos).
+
 Keep migration, import and verification on Rocky. Skip the Rocky API and SSH tunnel. This route needs a private route to the VM, an approved Db2 TLS listener, a trusted CA and matching DNS name. The DBA must provision an authenticated CHADDRR login. No writer, verifier or DBA secret goes on the laptop. Arrange an authorized [full unmodified client and instance](db2-client.md#full-unmodified-installation) first. The tested setup uses the external 12.1.5 client at `/opt/ibm/db2/V12.1` and a dedicated db2cli instance. Do not put the archive, installed tree or passwords in a flake or Nix store.
 
-Copy [rocky-reader.nix](../../examples/nixos/rocky-reader.nix) and its [IBM client runtime module](../../examples/nixos/ibm-client-runtime.nix) beside the laptop flake, adjust the host and TLS port, and add the following to the existing flake, merging existing modules and special arguments. Replace `laptop` with the existing configuration name. Preserve all hardware, boot, disk and other host modules.
+Copy [rocky-reader.nix](../../examples/nixos/rocky-reader.nix) and its [IBM client runtime module](../../examples/nixos/ibm-client-runtime.nix) beside the laptop flake, adjust the host and TLS port, and merge this fragment into the existing flake. Retain the existing `nixpkgs` input, modules and special arguments. Replace `laptop` with the existing configuration name. Preserve all hardware, boot, disk and other host modules.
 
 ```nix
 {
@@ -211,6 +235,8 @@ Copy [rocky-reader.nix](../../examples/nixos/rocky-reader.nix) and its [IBM clie
 The module enables `services.swiss-address`, its demo UI and managed ODBC. It requests CHADDRT over TLS on example port 50001. Verify the profile paths before activation. Install the CA at `/etc/ssl/swiss-address/db2-ca.pem` and supply the reader password alone as a restricted runtime file at `/run/secrets/swiss-address-db` using the site secret manager on every boot. Do not disable certificate checks. In the host configuration directory include the new module in Git if applicable, review `nix flake lock` changes, then run `sudo nixos-rebuild build --flake .#laptop`. Review and activate locally with `sudo nixos-rebuild switch --flake .#laptop` only after permission. Run the same loopback health and browser checks. Verify authenticated recovery after a planned VM restart. The reader module does not configure the server's TLS state.
 
 ## Backup, restore and updates
+
+This procedure covers the Rocky instance. For the standalone NixOS guest use [Db2 backup and restore](operations.md#backup-and-restore).
 
 Before upgrades arrange a maintenance window across all hosts. Pause imports, stop all project readers, close operator connections and confirm no active utility or unrelated sessions. Record versions, ledger, edition, generation, grants and counts. The following is an offline [Db2 backup](https://www.ibm.com/docs/en/db2/12.1.x?topic=commands-backup-database) example from the profiled instance owner. Use a newly reserved protected directory on a verified backup mount. Preserve previous verified sets.
 
