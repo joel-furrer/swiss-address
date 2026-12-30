@@ -4,7 +4,7 @@ Run `swiss-address --version` to identify the installed build and `swiss-address
 
 ## Query an API
 
-These commands need a reachable service. They work without local database software. To try them against the [synthetic directory](guide/try.md), run in Bash
+These commands need a reachable service and the [CLI on your PATH](guide/install.md). They work without local database software. In the [synthetic directory](guide/try.md) shell, substitute `"$app"` for `swiss-address` if you skipped installing the CLI.
 
 ```bash
 export SWISS_ADDRESS_API_URL=http://127.0.0.1:8786/api/v1

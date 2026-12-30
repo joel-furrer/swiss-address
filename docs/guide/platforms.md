@@ -1,6 +1,6 @@
 # Flake outputs and supported environments
 
-These outputs describe the **unreleased** x86_64 Linux build. SQLite and PostgreSQL require this development revision. Use the [stable](https://joel-furrer.github.io/swiss-address/0.2.1/) or [prerelease](https://joel-furrer.github.io/swiss-address/0.3.0-rc.1/) manual for the smaller interfaces of those Db2 releases.
+These outputs describe the **unreleased** x86_64 Linux build. SQLite and PostgreSQL require this development revision. For the smaller Db2 interfaces, choose **0.2.1** (stable) or **0.3.0-rc.1** (prerelease) in the published manual’s version selector.
 
 ## Choose a package
 
