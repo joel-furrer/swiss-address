@@ -59,28 +59,34 @@ An ordinary rebuild or guest reboot uses the same persistent database volume and
 ## Back up, transfer and restore
 
 1. On the guest, reserve an idle window and stop writers. Follow the [offline backup and IBM image check](../../examples/greenfield/README.md#take-a-manual-offline-backup). Keep the printed 14-digit timestamp. Record the current digest and the complete set of migration hashes privately.
-2. Export a copy for an authorized backup operator. In **guest root Bash**, enter the existing non-root SSH account and the timestamp from Db2. The account must be authorized to hold the complete licensed database. The commands create a new mode-0700 directory under that user's home.
+2. Export a copy for an authorized backup operator. In **guest root Bash**, enter the existing non-root SSH account and the timestamp from Db2. The account must be authorized to hold the complete licensed database. Use a dedicated, private primary group for this account. Keep the export directory under root control. Check the group has no other users before continuing.
 
     ```bash
     set -euo pipefail
+    umask 077
     read -rp 'Backup operator login on this guest: ' operator
+    test "$(id -u -- "$operator")" -ne 0
+    group=$(id -g -- "$operator")
+    test "$group" -ne 0
     home_dir=$(getent passwd "$operator" | cut -d: -f6)
-    test -n "$home_dir"
-    test -d "$home_dir"
+    [[ $home_dir == /* && -d $home_dir ]]
     read -rp 'IBM backup timestamp: ' stamp
     [[ $stamp =~ ^[0-9]{14}$ ]]
     image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
-    test -s "/srv/postdata/backup/$image"
-    exchange="$home_dir/swiss-backup-$stamp"
-    test ! -e "$exchange"
-    install -d -m 0700 -o "$operator" "$exchange"
-    install -m 0400 -o "$operator" "/srv/postdata/backup/$image" "$exchange/$image"
-    (cd "$exchange" && sha256sum "$image" > "$image.sha256")
-    chown "$operator" "$exchange/$image.sha256"
-    chmod 0400 "$exchange/$image.sha256"
+    original="/srv/postdata/backup/$image"
+    test -s "$original"
+    exchange=$(mktemp -d /var/tmp/swiss-export.XXXXXXXX)
+    install -m 0440 -o root -g "$group" "$original" "$exchange/$image"
+    cmp "$original" "$exchange/$image"
+    chgrp "$group" "$exchange"
+    chmod 0750 "$exchange"
+    printf 'Export directory: %s\n' "$exchange"
+    sha256sum "$original"
     ```
 
-3. In **workstation Bash** as the backup operator, transfer the image to a separate access-controlled volume with sufficient free space, using your backup encryption policy. For recovery after loss of the hypervisor, choose storage on another physical system or independent backup media. Verify the guest's SSH host key. Keep the verified copy on this separate storage. For a drill, transfer it back to a fresh directory on the guest.
+    Retain the original SHA-256 independently in the protected backup record. Pass it and the export path to the operator over a trusted channel. Keep the original image unchanged during the drill.
+
+3. In **workstation Bash** as the backup operator, verify the SSH host key. Use an encrypted, access-controlled backup volume with enough free space on a separate system or independent medium.
 
     ```bash
     set -euo pipefail
@@ -88,30 +94,40 @@ An ordinary rebuild or guest reboot uses the same persistent database volume and
     read -rp 'Verified guest SSH login: ' guest
     read -rp 'IBM backup timestamp: ' stamp
     [[ $stamp =~ ^[0-9]{14}$ ]]
+    read -rp 'Export directory: ' exchange
+    [[ $exchange =~ ^/var/tmp/swiss-export[.][[:alnum:]]{8}$ ]]
+    read -rp 'Trusted original SHA-256: ' digest
+    [[ $digest =~ ^[0-9a-f]{64}$ ]]
     read -rp 'Existing secured backup volume directory: ' vault
     test -d "$vault"
     image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
-    mkdir "$vault/$stamp"
-    cd "$vault/$stamp"
-    scp -o StrictHostKeyChecking=yes "$guest:swiss-backup-$stamp/$image" .
-    scp -o StrictHostKeyChecking=yes "$guest:swiss-backup-$stamp/$image.sha256" .
-    sha256sum -c "$image.sha256"
-    ssh -o StrictHostKeyChecking=yes "$guest" "umask 077; mkdir swiss-return-$stamp"
-    scp -o StrictHostKeyChecking=yes "$image" "$image.sha256" "$guest:swiss-return-$stamp/"
+    mkdir -- "$vault/$stamp"
+    cd -- "$vault/$stamp"
+    scp -o StrictHostKeyChecking=yes "$guest:$exchange/$image" .
+    printf '%s  %s\n' "$digest" "$image" | sha256sum --check --strict -
     ```
 
-    In the same **guest root Bash** session as step 2, verify the returned pair, place it under the existing private backup mount and validate that copy with IBM's tool.
+    Require `OK`. For the drill, send a copy back as the same operator.
+
+    ```bash
+    ssh -o StrictHostKeyChecking=yes "$guest" "umask 077; mkdir swiss-return-$stamp"
+    scp -o StrictHostKeyChecking=yes "$image" "$guest:swiss-return-$stamp/"
+    ```
+
+    In the **original guest root Bash** session, read the returned image as the unprivileged operator. Compare the private copy byte for byte with the original before handing it to Db2.
 
     ```bash
     returned="$home_dir/swiss-return-$stamp"
-    (cd "$returned" && sha256sum -c "$image.sha256")
-    cmp "$exchange/$image.sha256" "$returned/$image.sha256"
     restored=$(mktemp -d /srv/postdata/backup/drill.XXXXXXXX)
-    install -m 0400 "$returned/$image" "$restored/$image"
+    sudo -u "$operator" -- cat -- "$returned/$image" > "$restored/$image"
+    chmod 0400 "$restored/$image"
+    cmp "$original" "$restored/$image"
     inside=/backup/${restored##*/}
-    docker exec postdata chown -R db2inst1:db2iadm1 "$inside"
+    docker exec postdata chown db2inst1:db2iadm1 "$inside" "$inside/$image"
     docker exec postdata su - db2inst1 -c "db2ckbkp '$inside/$image'"
     ```
+
+    Stop on any mismatch or image check failure. After successful transfer, remove only this temporary export with `unlink "$exchange/$image" && rmdir "$exchange"`. Retain the verified vault copy and the private recovery image.
 
 4. Follow the [same-guest restore procedure](../../examples/greenfield/README.md#restore-a-second-database-on-the-same-guest) with the new target alias and empty paths. In its `restore database` command substitute the verified `$inside` directory for `/backup`. Compare all expected ledger entries, the published digest and counts against the source. Use the isolated reader procedure below to repeat [API verification](../api.md). Retain the original installation until the restore has been checked.
 

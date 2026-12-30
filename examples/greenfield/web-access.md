@@ -1,6 +1,8 @@
 # Web access on a private NixOS VM
 
-SwissAddress serves the demo at `/` and the API at `/api/v1/` from the same Axum listener. Choose the access mode for your deployment. These examples use the greenfield flake, its locked Nixpkgs and its iptables firewall.
+Start with an SSH tunnel for any backend. The API has no built-in authentication. HTTPS protects transport, so enforce authorization separately. A headless reader serves only the API. Enable the demo for the browser at `/`.
+
+The direct HTTP and private HTTPS examples below use the standalone Db2 guest's flake, locked Nixpkgs and iptables firewall. For other deployments see the [loopback proxy module](../../docs/guide/examples.md#network-boundaries).
 
 | Mode | Browser URL in this example | Guest listener |
 | --- | --- | --- |
@@ -10,7 +12,7 @@ SwissAddress serves the demo at `/` and the API at `/api/v1/` from the same Axum
 
 ## Loopback with SSH forwarding
 
-Use the stock `postdata` configuration. Configure key-based SSH for your guest and verify its host key first. The SSH session authenticates the workstation and encrypts HTTP traffic between it and the guest. On the workstation run:
+Use a reader on `127.0.0.1:8786`, including the stock `postdata` configuration. Configure key-based SSH for your guest and verify its host key first. The SSH session authenticates the workstation and encrypts HTTP traffic between it and the guest. On the workstation run:
 
 ```bash
 read -rp 'Verified SSH destination (user@host or configured alias): ' guest
@@ -18,7 +20,7 @@ ssh -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ExitOnForwardFailure=yes 
   -N -L 127.0.0.1:18786:127.0.0.1:8786 "$guest"
 ```
 
-Open <http://127.0.0.1:18786/> while the session is open.
+Open <http://127.0.0.1:18786/api/v1/ready> while the session is open. Expect `ready` and, after import, `published` to be true. For the demo open <http://127.0.0.1:18786/>. Close the tunnel with Ctrl+C.
 
 ## Establish the private address first
 
