@@ -1,5 +1,5 @@
 name: Public qualification
-run-name: "Integrity 769b019 / ${{ inputs.profile }}"
+run-name: "Integrity 05ff4b4 / ${{ inputs.profile }}"
 
 on:
     workflow_dispatch:
@@ -14,7 +14,7 @@ on:
 permissions: {}
 
 concurrency:
-    group: public-qualification-769b019
+    group: public-qualification-05ff4b4
     cancel-in-progress: false
 
 jobs:
@@ -29,9 +29,9 @@ jobs:
               env:
                   PROFILE: ${{ inputs.profile }}
               run: |
-                  vms=(module-test remote-transport-test greenfield-test db2-lifecycle-test)
+                  vms=(module-test remote-transport-test greenfield-test db2-lifecycle-test portable-test)
                   case "$PROFILE" in
-                      standard) tasks=(ci consumers browser reproduce "${vms[@]}" smoke) ;;
+                      standard) tasks=(reproduce ci consumers browser "${vms[@]}" smoke) ;;
                       tcg) tasks=("${vms[@]}") ;;
                       kvm) tasks=("${vms[@]/%/-kvm}") ;;
                       probe|ci|consumers|browser|reproduce|smoke) tasks=("$PROFILE") ;;
@@ -61,7 +61,7 @@ jobs:
             - name: Check out the independent, immutable application input
               uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
               with:
-                  ref: 769b0193bc36a5f51fe8a4023eadea10e8d12c89
+                  ref: 05ff4b41c03fa9a3a6b522015b03d433710b8c49
                   path: candidate
                   fetch-depth: 0
                   persist-credentials: false
