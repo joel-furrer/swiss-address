@@ -144,6 +144,26 @@ def migration_history(binary, backend):
                     with closing(sqlite3.connect(site.db)) as db:
                         db.execute("PRAGMA journal_mode=WAL")
                         db.executescript(sql)
+                if not populated:
+                    # Fail in 003 after 002 has created a view and advanced
+                    # the ledger. Both changes must roll back together.
+                    def fixture_sql(statement):
+                        if backend == "postgres":
+                            site.psql("SET search_path=swiss_address; " + statement, user="directory_owner")
+                        else:
+                            with closing(sqlite3.connect(site.db)) as db:
+                                db.executescript(statement)
+
+                    fixture_sql("CREATE TABLE publication_receipts (sentinel INTEGER);"
+                                "INSERT INTO publication_receipts VALUES (17);")
+                    site.run("migrate", "--config", site.owner, ok=False)
+                    assert site.sql("SELECT version FROM directory_migrations") == [[1]]
+                    assert site.sql("SELECT sentinel FROM publication_receipts") == [[17]]
+                    views = ("SELECT viewname FROM pg_catalog.pg_views WHERE schemaname='swiss_address' "
+                             "AND viewname='directory_index'" if backend == "postgres"
+                             else "SELECT name FROM sqlite_schema WHERE name='directory_index'")
+                    assert site.sql(views) == []
+                    fixture_sql("DROP TABLE publication_receipts;")
                 site.run("migrate", "--config", site.owner, ok=not populated)
                 versions = site.sql("SELECT version FROM directory_migrations ORDER BY version")
                 if populated:
