@@ -29,3 +29,13 @@ The owner authorized these project requirements and delegated reversible design 
 Rust, Nix Flakes, locked dependencies, strict Clippy, formatting, meaningful tests, coverage where available, Rocky Linux and IBM Db2 are binding. Use typed errors and domain identifiers, parameterized SQL and bounded memory/concurrency. Keep credentials, source data and upstream documents outside Git. Run database tests only on a dedicated project/test database. AGENTS.md governs review, rollout and operations.
 
 The first supported input is the supplied sorting directory. Other product variants need distribution-specific evidence and fixtures. The delivery interface is a read-only HTTP JSON API with a same-origin web frontend. The local command handles inspection and import. Authenticated upstream downloads, general-purpose fuzzy address validation and geocoding are outside the approved scope. No latency or throughput target has been supplied.
+
+## Portable storage extension
+
+The owner authorized the following expansion of the Db2 deployment in [work package #13](https://github.com/joel-furrer/swiss-address/issues/13). Existing Db2 requirements and qualification remain in force. REQ-0020 through REQ-0027 belong to the [NixOS work package](proposals/nixos-refactoring-progress.md).
+
+| ID | Required behavior | Acceptance evidence |
+| --- | --- | --- |
+| REQ-0028 | Select Db2, PostgreSQL or SQLite explicitly with typed settings. Preserve existing Db2 defaults and the HTTP v1 directory contract. | Compare all routes and error states on real engines, including pinned editions, literal prefixes, Unicode, aliases and ambiguous entrances. |
+| REQ-0029 | Persist and independently verify all nine families before atomic publication. Preserve provenance, replay, rollback, guarded retirement and recovery on each backend. | Check full authorized deliveries, adverse inputs, competing writers, readers during publication, interruption, migrations, backup and independent restore. |
+| REQ-0030 | Install an open-source runtime without IBM software, with declarative NixOS examples and protected credentials. | Build locked variants, inspect closures, exercise public synthetic CI and clean operator installation, restart, rebuild, reboot and recovery. Record resource measurements and independent review before release. |

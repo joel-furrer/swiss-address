@@ -1,8 +1,9 @@
 use serde::Deserialize;
 use std::ffi::OsString;
-use std::fs::File;
+use std::fs::OpenOptions;
 use std::io::Read;
 use std::net::SocketAddr;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
@@ -21,6 +22,10 @@ pub enum ConfigError {
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Settings {
+    backend: Option<String>,
+    sqlite_path: Option<PathBuf>,
+    postgres_host: Option<String>,
+    postgres_port: Option<u16>,
     listen: Option<SocketAddr>,
     demo: Option<bool>,
     historical_reads: Option<bool>,
@@ -36,7 +41,15 @@ struct Settings {
     import: ImportSettings,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum Backend {
+    Db2,
+    Sqlite(PathBuf),
+    Postgres { host: String, port: u16 },
+}
+
 pub struct Config {
+    pub backend: Backend,
     pub listen: SocketAddr,
     pub demo: bool,
     pub historical_reads: bool,
@@ -54,7 +67,11 @@ pub struct Config {
 }
 
 fn bounded_text(path: &Path, limit: u64) -> Option<String> {
-    let file = File::open(path).ok()?;
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
     if !file.metadata().ok()?.is_file() {
         return None;
     }
@@ -88,7 +105,17 @@ fn read_settings(path: Option<OsString>) -> Result<Settings, ConfigError> {
 }
 
 pub fn import_settings(path: Option<OsString>) -> Result<ImportSettings, ConfigError> {
-    Ok(read_settings(path)?.import)
+    let file = read_settings(path)?;
+    if file.backend.as_deref().is_some_and(|v| v != "db2")
+        || file.sqlite_path.is_some()
+        || file.postgres_host.is_some()
+        || file.postgres_port.is_some()
+    {
+        return Err(ConfigError::Field(
+            "backend for positional Db2 import or recovery",
+        ));
+    }
+    Ok(file.import)
 }
 
 pub fn settings(
@@ -104,33 +131,117 @@ pub fn settings(
             .map(|s| s.into_string().map_err(|_| ConfigError::Field(name)))
             .transpose()
     };
-    let database = string("SWISS_ADDRESS_DATABASE")?
-        .or(file.database)
-        .unwrap_or_else(|| "CHADDR".into());
-    let reader = string("SWISS_ADDRESS_READER")?
-        .or(file.reader)
-        .unwrap_or_else(|| "CHADDRR".into());
-    for (name, value, limit) in [("database", &database, 8), ("reader", &reader, 128)] {
-        if value.is_empty()
-            || value.len() > limit
-            || !value.starts_with(|c: char| c.is_ascii_uppercase())
-            || !value
-                .bytes()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
-        {
-            return Err(ConfigError::Field(name));
+    let database = string("SWISS_ADDRESS_DATABASE")?.or(file.database);
+    let reader = string("SWISS_ADDRESS_READER")?.or(file.reader);
+    let dsn = string("SWISS_ADDRESS_DSN")?.or(file.dsn);
+    let password_path = variable("SWISS_ADDRESS_PASSWORD_FILE")
+        .map(PathBuf::from)
+        .or(file.password_file);
+    let pg = file.postgres_host.is_some() || file.postgres_port.is_some();
+    let (backend, database, reader, dsn) = match file.backend.as_deref().unwrap_or("db2") {
+        "db2" if file.sqlite_path.is_none() && !pg => {
+            let database = database.unwrap_or_else(|| "CHADDR".into());
+            let reader = reader.unwrap_or_else(|| "CHADDRR".into());
+            for (name, value, limit) in [("database", &database, 8), ("reader", &reader, 128)] {
+                if value.is_empty()
+                    || value.len() > limit
+                    || !value.starts_with(|c: char| c.is_ascii_uppercase())
+                    || !value
+                        .bytes()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+                {
+                    return Err(ConfigError::Field(name));
+                }
+            }
+            let dsn = dsn.unwrap_or_else(|| database.clone());
+            if dsn.is_empty()
+                || dsn.len() > 32
+                || !dsn
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            {
+                return Err(ConfigError::Field("dsn"));
+            }
+            (Backend::Db2, database, reader, dsn)
         }
-    }
-    let dsn = string("SWISS_ADDRESS_DSN")?
-        .or(file.dsn)
-        .unwrap_or_else(|| database.clone());
-    if dsn.is_empty()
-        || dsn.len() > 32
-        || !dsn
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        "sqlite"
+            if !pg
+                && dsn.is_none()
+                && reader.is_none()
+                && database.is_none()
+                && password_path.is_none() =>
+        {
+            let path = file
+                .sqlite_path
+                .filter(|p| {
+                    p.is_absolute()
+                        && p.file_name().is_some()
+                        && !p.as_os_str().as_encoded_bytes().contains(&0)
+                })
+                .ok_or(ConfigError::Field(
+                    "sqlite_path (use an absolute file path)",
+                ))?;
+            (
+                Backend::Sqlite(path),
+                "sqlite".into(),
+                String::new(),
+                String::new(),
+            )
+        }
+        "postgres" if file.sqlite_path.is_none() && dsn.is_none() => {
+            let host = file
+                .postgres_host
+                .filter(|h| {
+                    !h.is_empty()
+                        && h.len() <= 255
+                        && !h.chars().any(char::is_control)
+                        && (h.starts_with('/')
+                            || h.bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || b".:-".contains(&b)))
+                })
+                .ok_or(ConfigError::Field(
+                    "postgres_host (socket directory or TLS hostname)",
+                ))?;
+            let port = file.postgres_port.unwrap_or(5432);
+            if port == 0 {
+                return Err(ConfigError::Field("postgres_port"));
+            }
+            if !host.starts_with('/') && password_path.is_none() {
+                return Err(ConfigError::Field(
+                    "password_file (required for PostgreSQL over TLS)",
+                ));
+            }
+            let identifier = |v: &String| {
+                !v.is_empty()
+                    && v.len() <= 63
+                    && v.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+            };
+            let database = database
+                .filter(identifier)
+                .ok_or(ConfigError::Field("database"))?;
+            let reader = reader
+                .filter(identifier)
+                .ok_or(ConfigError::Field("reader"))?;
+            (
+                Backend::Postgres { host, port },
+                database,
+                reader,
+                String::new(),
+            )
+        }
+        _ => {
+            return Err(ConfigError::Field(
+                "backend or conflicting backend settings",
+            ));
+        }
+    };
+    if backend != Backend::Db2
+        && (file.import.work_parent.is_some() || file.import.batch_size.is_some())
     {
-        return Err(ConfigError::Field("dsn"));
+        return Err(ConfigError::Field(
+            "import.work_parent and import.batch_size are Db2-only",
+        ));
     }
     let address = listen.or_else(|| variable("SWISS_ADDRESS_LISTEN"));
     let listen = match address {
@@ -166,9 +277,7 @@ pub fn settings(
     if !(1..=120).contains(&login_seconds) || !(1..=120).contains(&query_seconds) {
         return Err(ConfigError::Field("login_seconds or query_seconds"));
     }
-    let password = variable("SWISS_ADDRESS_PASSWORD_FILE")
-        .map(PathBuf::from)
-        .or(file.password_file)
+    let password = password_path
         .map(|path| {
             let text = bounded_text(&path, 4098).ok_or(ConfigError::Password)?;
             let value = text
@@ -182,6 +291,7 @@ pub fn settings(
         })
         .transpose()?;
     Ok(Config {
+        backend,
         listen,
         demo,
         historical_reads: string("SWISS_ADDRESS_HISTORICAL_READS")?
@@ -238,6 +348,33 @@ mod tests {
         )?;
         assert_eq!(config.listen.port(), 1103);
         assert!(!config.demo);
+        fs::remove_file(path)?;
+        Ok(())
+    }
+
+    #[test]
+    fn backend_selection_is_explicit_and_rejects_mixed_targets()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let path = env::temp_dir().join(format!("backend-{}.toml", std::process::id()));
+        let read = |s: &str| {
+            fs::write(&path, s).unwrap();
+            settings(Some(path.clone().into()), None, None, Mode::Check, |_| None)
+        };
+        for bad in [
+            "backend='other'",
+            "sqlite_path='/db'",
+            "backend='sqlite'\nsqlite_path='relative'",
+            "backend='sqlite'\nsqlite_path='/db'\ndsn='dsn'",
+            "backend='postgres'\npostgres_host='example.org'\nreader='r'\ndatabase='db'",
+            "backend='postgres'\npostgres_host='/run/postgresql'\npostgres_port=0\nreader='r'\ndatabase='db'",
+        ] {
+            assert!(read(bad).is_err());
+        }
+        assert_eq!(
+            read("backend='sqlite'\nsqlite_path='/db'")?.backend,
+            Backend::Sqlite("/db".into())
+        );
+        assert!(matches!(read("backend='postgres'\npostgres_host='/run/postgresql'\nreader='swiss-address'\ndatabase='db'")?.backend, Backend::Postgres{port:5432,..}));
         fs::remove_file(path)?;
         Ok(())
     }

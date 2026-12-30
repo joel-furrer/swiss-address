@@ -1,19 +1,45 @@
 {
   pkgs,
   withDemo ? true,
+  backend ? null,
 }:
 let
   manifest = builtins.fromTOML (builtins.readFile ../Cargo.toml);
   inherit (manifest.workspace.package) version;
   root = ../.;
   members = [ "." ] ++ manifest.workspace.members;
+  # Narrow distributions compile one open-source adapter alongside unixODBC.
+  # The full product exercises the entire workspace.
+  targets =
+    if backend == null then
+      [ "--workspace" ]
+    else
+      [
+        "--package"
+        "swiss-address"
+      ];
+  features =
+    (
+      if backend == null then
+        [
+          "sqlite"
+          "postgres"
+        ]
+      else
+        [ backend ]
+    )
+    ++ pkgs.lib.optional withDemo "demo";
   common = {
     inherit version;
-    cargoBuildFlags = [ "--workspace" ];
-    cargoTestFlags = [ "--workspace" ];
+    cargoBuildFlags = targets;
+    cargoTestFlags = targets;
     cargoLock.lockFile = ../Cargo.lock;
-    buildInputs = [ pkgs.unixodbc ];
+    buildInputs = [
+      pkgs.unixodbc
+      pkgs.openssl
+    ];
     nativeBuildInputs = [
+      pkgs.pkg-config
       pkgs.cmake
       pkgs.perl
     ];
@@ -60,7 +86,10 @@ in
 pkgs.rustPlatform.buildRustPackage (
   common
   // {
-    pname = if withDemo then "swiss-address" else "swiss-address-headless";
+    pname =
+      "swiss-address"
+      + pkgs.lib.optionalString (backend != null) "-${backend}"
+      + pkgs.lib.optionalString (!withDemo) "-headless";
     src = pkgs.lib.fileset.toSource {
       inherit root;
       fileset = pkgs.lib.fileset.unions (
@@ -81,17 +110,15 @@ pkgs.rustPlatform.buildRustPackage (
         ++ pkgs.lib.optional withDemo ../service/web
       );
     };
-    buildNoDefaultFeatures = !withDemo;
-    checkNoDefaultFeatures = !withDemo;
+    buildNoDefaultFeatures = true;
+    buildFeatures = features;
     postConfigure = ''
       mkdir -p target
       ${pkgs.zstd}/bin/zstd -qdc ${deps}/dependencies.tar.zst | tar -xf - -C target
     '';
     preCheck = ''
       cargo fmt --all -- --check
-      cargo clippy --workspace ${
-        pkgs.lib.optionalString (!withDemo) "--no-default-features"
-      } --offline --locked --all-targets -- -D warnings
+      cargo clippy ${pkgs.lib.escapeShellArgs targets} --no-default-features --features ${pkgs.lib.concatStringsSep "," features} --offline --locked --all-targets -- -D warnings
     '';
     postInstall = ''
       test -x "$out/bin/swiss-address"
@@ -102,7 +129,7 @@ pkgs.rustPlatform.buildRustPackage (
       install -Dm644 db/authorize.sh "$out/share/swiss-address/db/authorize.sh"
     '';
     meta = {
-      description = "Self-hosted Swiss postal address search, validation and archive importer for Db2";
+      description = "Self-hosted Swiss postal address search, validation and archive importer";
       license = pkgs.lib.licenses.mit;
       mainProgram = "swiss-address";
       platforms = [ "x86_64-linux" ];

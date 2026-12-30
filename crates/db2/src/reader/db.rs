@@ -141,13 +141,24 @@ pub fn edition(
     })
 }
 
+// Db2's single-argument UPPER leaves both forms of sharp S unchanged.
+// de_CH expands the Windows-1252 source ß. Fold both spellings in user
+// input as well, including the Unicode capital form absent from the ZIP.
+pub(super) fn match_text(value: &str) -> String {
+    value.replace(['ß', 'ẞ'], "ss")
+}
+
 pub(crate) fn prefix(value: &str) -> String {
     let mut pattern = String::new();
     for c in value.chars() {
         if matches!(c, '%' | '_' | '!') {
             pattern.push('!');
         }
-        pattern.push(c);
+        if matches!(c, 'ß' | 'ẞ') {
+            pattern.push_str("ss");
+        } else {
+            pattern.push(c);
+        }
     }
     pattern.push('%');
     pattern
@@ -159,12 +170,16 @@ fn name_match(columns: &[&str], exact: bool, text: &str, args: &mut Vec<String>)
     } else {
         " LIKE UPPER(CAST(? AS VARCHAR(512))) ESCAPE '!'"
     };
-    let pattern = if exact { text.to_owned() } else { prefix(text) };
+    let pattern = if exact {
+        match_text(text)
+    } else {
+        prefix(text)
+    };
     let predicates: Vec<_> = columns
         .iter()
         .map(|column| {
             args.push(pattern.clone());
-            format!("UPPER({column}){comparison}")
+            format!("UPPER({column},'de_CH'){comparison}")
         })
         .collect();
     format!("({})", predicates.join(" OR "))
@@ -184,9 +199,9 @@ pub fn lookup(
     // the house first, then retain at most the global limit for each street.
     if exact || !f.house.is_empty() {
         sql.push_str(
-            " AND UPPER(COALESCE(b.HNR,'')||COALESCE(b.HNRA,''))=UPPER(CAST(? AS VARCHAR(96)))",
+            " AND UPPER(COALESCE(b.HNR,'')||COALESCE(b.HNRA,''),'de_CH')=UPPER(CAST(? AS VARCHAR(96)))",
         );
-        args.push(f.house.clone());
+        args.push(match_text(&f.house));
     }
     sql.push_str(" ORDER BY b.K_HAUSKEY FETCH FIRST 21 ROWS ONLY) b ON 1=1 WHERE l.ATTEMPT_ID=CAST(? AS BIGINT)");
     args.push(edition.attempt.clone());
@@ -272,8 +287,8 @@ pub fn suggest(
         );
         args.push(f.postcode.clone());
         if !f.locality.is_empty() {
-            sql.push_str(" AND UPPER(l.ORTBEZ27)=UPPER(CAST(? AS VARCHAR(512)))");
-            args.push(f.locality.clone());
+            sql.push_str(" AND UPPER(l.ORTBEZ27,'de_CH')=UPPER(CAST(? AS VARCHAR(512)))");
+            args.push(match_text(&f.locality));
         }
         sql.push_str(" AND ");
         sql.push_str(&name_match(&["s.STRBEZL"], false, &f.prefix, &mut args));
@@ -306,6 +321,14 @@ pub fn suggest(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sharp_s_matches_in_prefix_and_exact_parameters() {
+        assert_eq!(prefix("Straße!_"), "Strasse!!!_%");
+        let mut args = Vec::new();
+        name_match(&["s.STRBEZL"], true, "STRAẞE", &mut args);
+        assert_eq!(args, ["STRAssE"]);
+    }
+
     #[test]
     fn prefix_preserves_literals_and_binds_user_text() {
         assert_eq!(prefix("A_%!"), "A!_!%!!%");

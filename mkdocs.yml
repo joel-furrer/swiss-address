@@ -60,7 +60,8 @@ extra_javascript:
 nav:
     - Start here: index.md
     - Tutorials:
-          - First installation and first address: docs/guide/first-address.md
+          - SQLite and PostgreSQL from source: docs/guide/portable.md
+          - First Db2 installation and first address: docs/guide/first-address.md
           - Rocky and NixOS installation commands: docs/guide/rocky-vm.md
           - Standalone NixOS with Db2: examples/greenfield/README.md
     - How-to guides:
@@ -85,10 +86,12 @@ nav:
           - Database objects and privileges: db/README.md
     - Explanation:
           - Architecture and data lifecycle: docs/architecture.md
+          - Backend and publication design: docs/adr/0005-portable-directory.md
           - Deployment, migration and recovery decisions: docs/adr/0004-nixos-deployment.md
     - Contributors and maintainers:
           - Development and manual preview: docs/guide/development.md
           - Contributing and releases: CONTRIBUTING.md
+          - Portable qualification: docs/reviews/portable-results.md
           - Release acceptance: docs/reviews/rc1-results.md
           - Independent installation evidence: docs/qualification.md
           - Security reporting: SECURITY.md

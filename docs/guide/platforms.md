@@ -6,6 +6,8 @@ Use `nix flake show --no-update-lock-file` in the reviewed candidate checkout. T
 | --- | --- |
 | `packages.x86_64-linux.default`, `swiss-address` | CLI, API and optional embedded demo |
 | `swiss-address-headless` | API and CLI with browser assets omitted |
+| `swiss-address-sqlite`, `swiss-address-postgres` | Development CLI and API with one open-source driver and the existing Db2 commands. Append `-headless` to omit demo assets. |
+| `portable-test`, `portable-test-kvm` | Synthetic SQLite, local PostgreSQL and certificate-verified PostgreSQL NixOS tests |
 | `rocky-service` | Native Rocky 9 loader and unixODBC ABI, MIT license and third-party notices |
 | `module-test`, `remote-transport-test`, `db2-lifecycle-test`, `greenfield-test` and each corresponding `-kvm` variant | Disconnected service, transport, synthetic instance and first-boot tests |
 | `manual` | Operator site, checked examples and generated application and server option reference |

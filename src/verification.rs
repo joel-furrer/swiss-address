@@ -56,6 +56,17 @@ pub fn compare_source(
         return Err(invalid().into());
     }
 
+    fingerprint(bytes, archive)
+}
+
+/// Verify a delivery without relying on a Db2 staging manifest.
+pub fn compare_snapshot(name: &OsStr, bytes: &[u8]) -> Result<Comparison, ArchiveError> {
+    let archive = inspect_snapshot(name, bytes, &mut |_| Ok(()))?;
+    fingerprint(bytes, archive)
+}
+
+fn fingerprint(bytes: &[u8], archive: ArchiveInspection) -> Result<Comparison, ArchiveError> {
+    let mut row = Vec::new();
     // Reopen the validated member. Independently split raw source lines without
     // the importer's record projections, field mapping or DEL escaping.
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
@@ -109,7 +120,7 @@ pub fn compare_source(
     })
 }
 
-fn encode_fields<'a>(row: &mut Vec<u8>, fields: impl Iterator<Item = &'a str>) {
+pub fn encode_fields<'a>(row: &mut Vec<u8>, fields: impl Iterator<Item = &'a str>) {
     const HEX: &[u8] = b"0123456789ABCDEF";
     for (i, value) in fields.enumerate() {
         if i != 0 {

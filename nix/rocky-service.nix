@@ -15,7 +15,7 @@ product.overrideAttrs (old: {
     # Provide the public driver-manager ABI at link time. The deployment uses
     # Rocky unixODBC and the separately licensed, operator-installed IBM driver.
     export RUSTFLAGS="-L native=${pkgs.unixodbc}/lib"
-    cargo zigbuild --frozen --release --package swiss-address \
+    cargo zigbuild --frozen --release --package swiss-address --no-default-features --features demo \
       --target x86_64-unknown-linux-gnu.2.34 -j "$NIX_BUILD_CORES"
     runHook postBuild
   '';

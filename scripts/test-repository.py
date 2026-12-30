@@ -73,6 +73,16 @@ class RepositoryTests(unittest.TestCase):
         self.stage("target/debug/output")
         self.commit(fails="prohibited tracked path")
 
+    def test_private_directory_files_are_rejected_even_when_forced(self):
+        self.command("install-repository-hooks")
+        for name in ("delivery.zip", "data.db", "data.sqlite", "data.sqlite3", "data.db-wal",
+                     "data.sqlite-shm", "data-journal", "pg.dump", "copy.backup"):
+            with self.subTest(name=name):
+                path = "private/" + name
+                self.stage(path)
+                self.commit(fails="prohibited tracked path")
+                self.git("rm", "--cached", "--", path)
+
     def test_secret_and_scanner_failure(self):
         self.command("install-repository-hooks")
         self.stage("settings", "token=" + SYNTHETIC_TOKEN + "\n")

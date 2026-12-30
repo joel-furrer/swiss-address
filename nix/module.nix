@@ -28,26 +28,40 @@ let
   setting =
     type: default: description:
     mkOption { inherit type default description; };
-  file = (pkgs.formats.toml { }).generate "swiss-address.toml" (
-    lib.filterAttrs (_: v: v != null) (
-      removeAttrs cfg.settings [
-        "database"
-        "reader"
-        "dsn"
-      ]
-      // {
-        database = cfg.database.name;
-        reader = cfg.database.user;
-        dsn = if cfg.database.tls.enable then dsn else cfg.database.dsn;
-      }
-    )
-  );
+  settings =
+    reader:
+    (pkgs.formats.toml { }).generate "swiss-address.toml" (
+      lib.filterAttrs (_: v: v != null) (
+        removeAttrs cfg.settings [
+          "database"
+          "reader"
+          "dsn"
+        ]
+        // lib.optionalAttrs (cfg.backend == "sqlite") {
+          inherit (cfg) backend;
+          sqlite_path = cfg.sqlite.path;
+        }
+        // lib.optionalAttrs (cfg.backend == "postgres") {
+          inherit (cfg) backend;
+          inherit reader;
+          database = cfg.postgres.database;
+          postgres_host = cfg.postgres.host;
+          postgres_port = cfg.postgres.port;
+        }
+        // lib.optionalAttrs (cfg.backend == "db2") {
+          database = cfg.database.name;
+          reader = cfg.database.user;
+          dsn = if cfg.database.tls.enable then dsn else cfg.database.dsn;
+        }
+      )
+    );
 in
 {
   key = "swiss-address/modules/application";
   imports = [
     (import ./modules/odbc.nix { inherit alias dsn; })
     (import ./modules/admin.nix { inherit self; })
+    (import ./modules/portable.nix { inherit settings; })
     ./modules/listen.nix
   ];
   options.services.swiss-address = {
@@ -57,8 +71,10 @@ in
       default =
         let
           packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+          suffix = lib.optionalString (!cfg.settings.demo) "-headless";
+          backend = lib.optionalString (cfg.backend != "db2") "-${cfg.backend}";
         in
-        if cfg.settings.demo then packages.swiss-address else packages.swiss-address-headless;
+        packages."swiss-address${backend}${suffix}";
       description = "SwissAddress distribution used by the service.";
     };
     settings = {
@@ -66,14 +82,18 @@ in
       historical_reads =
         setting types.bool false
           "Allow requests explicitly pinned to a retained historical edition.";
-      login_seconds = setting (types.ints.between 1 120) 5 "Db2 reader login deadline in seconds.";
-      query_seconds = setting (types.ints.between 1 120) 12 "Db2 reader statement timeout in seconds.";
+      login_seconds =
+        setting (types.ints.between 1 120) 5
+          "Db2 login or PostgreSQL socket connection timeout in seconds.";
+      query_seconds =
+        setting (types.ints.between 1 120) 12
+          "Db2 statement, SQLite lock wait or PostgreSQL lock and reader statement timeout in seconds.";
       workers = setting (types.ints.between 1 64) 8 "Maximum concurrent database requests.";
       connections = setting (types.ints.between 1 512) 32 "Maximum accepted HTTP connections.";
       request_seconds = setting (types.ints.between 1 120) 30 "HTTP connection lifetime in seconds.";
     };
     importer = {
-      enable = lib.mkEnableOption "a manually started Db2 import oneshot on this host";
+      enable = lib.mkEnableOption "a manually started import oneshot on this host";
       archive =
         setting (types.nullOr types.str) null
           "Absolute runtime path to an operator-supplied complete ZIP.";
@@ -100,13 +120,13 @@ in
       after = [ "network.target" ] ++ lib.optional waitForNetwork "network-online.target";
       startLimitIntervalSec = 60;
       startLimitBurst = 5;
-      environment.DB2CODEPAGE = "1208";
+      environment.DB2CODEPAGE = lib.mkIf (cfg.backend == "db2") "1208";
       serviceConfig = {
         Type = "exec";
         TimeoutStartSec = "30s";
         LogRateLimitIntervalSec = "30s";
         LogRateLimitBurst = 60;
-        ExecStart = "${cfg.package}/bin/swiss-address serve --config ${file}";
+        ExecStart = "${cfg.package}/bin/swiss-address serve --config ${settings cfg.postgres.reader}";
         User = "swiss-address";
         Group = "swiss-address";
         RuntimeDirectory = "swiss-address";

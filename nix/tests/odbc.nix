@@ -69,7 +69,7 @@ let
       # Force canonical option types as well as all owning-module assertions.
       cfg = result.services.swiss-address;
       check = builtins.deepSeq cfg.database (
-        builtins.deepSeq [ cfg.odbc.directory cfg.odbc.driverLibrary ] (
+        builtins.deepSeq [ cfg.odbc.directory cfg.odbc.driverLibrary cfg.sqlite cfg.postgres ] (
           lib.all (a: a.assertion) result.assertions
         )
       );
@@ -100,6 +100,8 @@ let
     };
   };
   invalid = [
+    { sqlite.path = "/var/lib/swiss-address/other.db"; }
+    { postgres.database = "mydb"; }
     { migration.enable = true; }
     {
       migration.enable = true;
@@ -180,10 +182,30 @@ let
     { odbc.driverPackage = driver; }
     { odbc.driverLibrary = "/opt/a\nTrace=Yes"; }
   ];
+  sqlite = {
+    backend = "sqlite";
+  };
+  postgres = {
+    backend = "postgres";
+    postgres.host = "db.example.test";
+    database.passwordFile = "/run/secrets/reader";
+  };
+  maintenance = {
+    enable = false;
+    admin.instance = "db2inst1";
+    migration.enable = true;
+  };
   env = settings: (api settings).environment;
   configFile = settings: lib.last (lib.splitString " " (api settings).serviceConfig.ExecStart);
 in
 assert lib.all valid [
+  maintenance
+  sqlite
+  postgres
+  (update postgres {
+    migration.enable = true;
+    postgres.ownerPasswordFile = "/run/secrets/owner";
+  })
   { }
   base
   external
@@ -198,6 +220,24 @@ assert lib.all valid [
   (update base { database.host = "127.0.0.1"; })
 ];
 assert lib.all (settings: !valid settings) invalid;
+assert lib.all (settings: !valid settings) [
+  (update maintenance { sqlite.path = "/var/lib/swiss-address/other.db"; })
+  (update maintenance { postgres.database = "mydb"; })
+  (update sqlite { database.passwordFile = "/run/secrets/reader"; })
+  (update sqlite { sqlite.path = "/var/lib/swiss-address/../outside"; })
+  (update sqlite { odbc.directory = "/etc/odbc"; })
+  (update sqlite {
+    importer.enable = true;
+    importer.archive = "/nix/store/source.zip";
+  })
+  (update sqlite { statistics.enable = true; })
+  (update postgres { database.passwordFile = null; })
+  (update postgres { database.host = "other.example.test"; })
+  (update postgres { migration.enable = true; })
+  (update postgres { postgres.ownerPasswordFile = "/run/secrets/reader"; })
+  (update postgres { postgres.ownerPasswordFile = "/nix/store/owner"; })
+  (update postgres { postgres.owner = "swiss-address"; })
+];
 assert (env { }).ODBCSYSINI == "/etc/swiss-address";
 assert (env external).ODBCINI == "/etc/postal/odbc.ini" && !(env external ? DB2DSDRIVER_CFG_PATH);
 assert api external == api typed;

@@ -1,10 +1,10 @@
 # SwissAddress
 
-**Development status.** `main` contains the schema 010 development candidate. The latest stable release is [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1). [v0.3.0-rc.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) is available for evaluation. DB-05 and the other [stable-release requirements](docs/reviews/rc1-results.md#release-and-site-decisions) remain open.
+**Development status.** This checkout adds [SQLite and PostgreSQL](docs/guide/portable.md) alongside Db2 schema 010. Both published versions below are Db2-only. The latest stable release is [v0.2.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.2.1). [v0.3.0-rc.1](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) is available for evaluation. DB-05 and the other [stable-release requirements](docs/reviews/rc1-results.md#release-and-site-decisions) remain open.
 
 [Documentation versions](https://joel-furrer.github.io/swiss-address/) · [0.2.1 stable manual](https://joel-furrer.github.io/swiss-address/0.2.1/) · [0.3.0-rc.1 prerelease manual](https://joel-furrer.github.io/swiss-address/0.3.0-rc.1/) · [Install RC1 and validate a first address](https://joel-furrer.github.io/swiss-address/0.3.0-rc.1/docs/guide/first-address/) · [Standalone NixOS installation](https://joel-furrer.github.io/swiss-address/0.2.1/examples/greenfield/)
 
-SwissAddress imports the Swiss Post *Street directory with sorting data* into IBM Db2 and serves the published edition through a read-only HTTP API. Use it to add postcode and street suggestions to a form, find a postal entrance, or validate an address against a specific delivery. Validation distinguishes a unique match, several matching entrances and no match.
+SwissAddress imports the Swiss Post *Street directory with sorting data* and serves the published edition through a read-only HTTP API. Use it to add postcode and street suggestions to a form, find a postal entrance, or validate an address against a specific delivery. Validation distinguishes a unique match, several matching entrances and no match.
 
 Operators can inspect an original ZIP, verify its relationships before publication, and switch back to a retained edition. Clients can pin a lookup to the edition's SHA-256 digest. The directory's record count includes nine source record types, including localities, streets and buildings.
 
@@ -29,6 +29,12 @@ curl -fsSG "$SWISS_ADDRESS_API_URL/search" --data-urlencode postcode=8406
 ```
 
 To try the process before configuring a database, run `swiss-address serve` and request `curl -fsS http://127.0.0.1:8786/api/v1/live` from another terminal. A live process returns `{"live":true}`. Use `swiss-address health` to check database readiness.
+
+## Start a local directory
+
+For a private, single-host installation, follow the [SQLite walkthrough](docs/guide/portable.md#start-with-sqlite) from this checkout. Use [PostgreSQL](docs/guide/portable.md#use-an-existing-postgresql-server) for separate writer and reader accounts. Neither needs IBM software or containers. Bring your own licensed sorting ZIP and check its effective date before importing. The API provides no user authentication. Keep it private.
+
+[SQLite NixOS example](examples/nixos/sqlite.nix) · [Local PostgreSQL](examples/nixos/postgres.nix) · [Remote PostgreSQL](examples/nixos/postgres-remote.nix) · [Qualification and limits](docs/reviews/portable-results.md)
 
 ## Release and candidate
 

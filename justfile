@@ -30,8 +30,21 @@ check: lint
     nix flake check --no-update-lock-file
 
 # Run the checks and audit all commits reachable from HEAD.
-ci: check consumer
+ci: check consumer rocky-bundle
     repository-check history
+
+# Verify the release archive layout under a restrictive administrator umask.
+rocky-bundle:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    umask 077
+    bundle=$(mktemp -d)
+    trap 'rm -rf -- "$bundle"' EXIT
+    bash deploy/bundle.sh "$bundle"
+    test "$(stat -c %a "$bundle")" = 700
+    test "$(stat -c %a "$bundle/SHA256SUMS")" = 644
+    test -z "$(find "$bundle" -mindepth 1 -type d ! -perm 0755 -print -quit)"
+    (cd "$bundle" && sha256sum --check --strict --status SHA256SUMS)
 
 # Measure the application with LLVM tools matched to the pinned Rust compiler.
 coverage:

@@ -268,11 +268,16 @@ impl<R: Read> Read for DigestReader<R> {
     }
 }
 
-pub(crate) fn inspect_snapshot(
+/// Visit validated records from the bounded snapshot. Commit no writes until
+/// this call has successfully checked the entire member and its checksum.
+pub fn inspect_snapshot(
     name: &OsStr,
     bytes: &[u8],
     visit: &mut impl FnMut(&DirectoryRecord<'_>) -> io::Result<()>,
 ) -> Result<ArchiveInspection, ArchiveError> {
+    if bytes.len() as u64 > MAX_ARCHIVE_BYTES {
+        return Err(ArchiveError::ArchiveTooLarge);
+    }
     let (start, raw_name) = check_directory(bytes)?;
     let directory = start as u64;
     let mut archive = ZipArchive::with_config(

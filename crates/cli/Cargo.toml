@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+swiss-address-directory = { path = "../directory", default-features = false, optional = true }
 rustix = { version = "1", features = ["process","fs"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt","registry"] }
 swiss-address-db2 = { path = "../db2" }
@@ -19,7 +20,9 @@ swiss-address-client = { path = "../client" }
 workspace = true
 
 [features]
-default = ["demo"]
+postgres = ["swiss-address-directory/postgres", "swiss-address-service/postgres"]
+sqlite = ["swiss-address-directory/sqlite", "swiss-address-service/sqlite"]
+default = ["demo", "sqlite", "postgres"]
 demo = ["swiss-address-service/demo"]
 
 [dev-dependencies]

@@ -31,6 +31,19 @@ These commands require only filesystem access. Preserve original ZIPs, derived f
 
 Flags take precedence over environment variables, file settings and built-in defaults in that order. The [configuration table](product.md#server-configuration) gives every reader setting, its environment override where supported, and its limits. Use `--config FILE` or `SWISS_ADDRESS_CONFIG` to select a TOML file. For example, from a source checkout run `swiss-address config check --config examples/config.toml`.
 
+## Administer SQLite or PostgreSQL
+
+Supply the protected writer configuration and omit the positional Db2 alias. See [import, recovery and backup](guide/portable.md). Use lowercase 64-character SHA-256 values.
+
+| Command | Effect |
+| --- | --- |
+| `migrate --config FILE` | Initialize or verify the ordered schema history. |
+| `import --config FILE --archive ZIP [--expected-sha256 HEX]` | Verify and publish a newer edition or recheck identical retained bytes. Returns a JSON receipt. |
+| `dataset list --config FILE [--after ATTEMPT]` | Inspect the catalogue and current selection. |
+| `dataset verify SHA256 --config FILE` | Recompute retained field fingerprints and check relationships. |
+| `dataset activate SHA256 --config FILE --expect-active CURRENT [--expect-generation NUMBER]` | Verify the target and append a selection. Use both guards. |
+| `dataset prune SHA256 --config FILE [--apply --expect-active CURRENT --expect-generation NUMBER]` | Preview retirement. Applying removes source rows permanently. |
+
 ## Administer a project database
 
 Run these commands with the appropriate local identity and Db2 environment. For an independently named database, set `SWISS_ADDRESS_ADMIN_DATABASE` to its exact uppercase name. The ODBC DSN, Db2 alias and connected server must match. The fallback allows only CHADDR and CHADDRT. Provision the identities and database first. [Database preparation](product.md#independent-database-preparation)
@@ -49,6 +62,6 @@ The schema 010 tools support the generation guard. Pass both the digest and gene
 
 ## Diagnostics and exit status
 
-Every command accepts `--log-level LEVEL`. It overrides `SWISS_ADDRESS_LOG` and defaults to `info`. Supported levels are `off`, `error`, `warn`, `info`, `debug` and `trace`. Application diagnostics go to stderr. HTTP commands and edition administration return JSON on stdout. Inspection, configuration and import commands use text reports. Scripts should check the exit status before consuming stdout.
+Every command accepts `--log-level LEVEL`. It overrides `SWISS_ADDRESS_LOG` and defaults to `info`. Supported levels are `off`, `error`, `warn`, `info`, `debug` and `trace`. Application diagnostics go to stderr. HTTP commands and catalogues return JSON on stdout. SQLite and PostgreSQL verification and activation are silent on success. Inspection, configuration and Db2 import commands use text reports. Scripts should check the exit status before consuming stdout.
 
 Exit 0 indicates successful execution, including a validation with no matches or multiple matches. Exit 1 indicates an execution failure such as a refused connection, rejected database operation or unreadable input. Invalid CLI syntax exits 2. Help and version requests exit 0.

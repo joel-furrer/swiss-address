@@ -1,5 +1,7 @@
 # SwissAddress im Unterricht
 
+Diese Unterrichtsunterlagen beschreiben den Db2-Pfad. Die englische [Architekturentscheidung](../adr/0005-portable-directory.md) erklärt die zusätzlichen SQLite- und PostgreSQL-Varianten im Entwicklungsstand.
+
 **Einstiegsfrage:** Wie lässt sich eine reale Schweizer Postadresse prüfen, wenn eine Postleitzahl mehrere Ortschaften bezeichnen kann und zwei Eingänge dieselbe Hausbezeichnung tragen können? SwissAddress hält dafür die Schlüssel aus dem Verzeichnis der Post auseinander. Die Anwendung liefert zu einem konkreten Datenstand einen oder mehrere Treffer oder meldet, dass sie keinen findet. Die geführte Auswahl setzt die fachlichen Anforderungen REQ-0011 bis REQ-0013 um. REQ-0014 umfasst die Dokumentation und die Unterrichtsunterlagen.
 
 | Situation | Unterlage |
@@ -10,7 +12,7 @@
 | Ich öffne den Quellcode zum ersten Mal. | [Lesepfad mit Symbolen, Fehlerfällen und Tests](lesepfad.md) |
 | Ich bereite mich auf Nachfragen vor. | [56 Prüfungsfragen mit Antworten](fragen.md) |
 | Ich übe selbst oder brauche einen Spickzettel. | [Übungen mit Erfolgskriterien und Kurzkarte](uebungen.md) |
-| Ich möchte die acht Crates einordnen. | [Workspace und Abhängigkeitsgraph](lesepfad.md#die-acht-crates) |
+| Ich möchte die neun Crates einordnen. | [Workspace und Abhängigkeitsgraph](lesepfad.md#die-neun-crates) |
 | Mir fehlt ein Fachbegriff. | [Projektglossar](glossar.md) |
 
 ### Was die Zahlen bedeuten

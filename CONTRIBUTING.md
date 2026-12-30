@@ -1,6 +1,6 @@
 # Contributing to SwissAddress
 
-Open issues and proposed changes on the public GitHub repository. Include the affected release, the behavior you expected and a minimal synthetic example. Maintainers integrate reviewed changes through protected Forgejo CI and publish the verified main revision to GitHub. Contributors can run the same local checks without a Forgejo account or access to the reference installations. [Public issues](https://github.com/joel-furrer/swiss-address/issues) · [Security reports](SECURITY.md)
+Open issues and proposed changes on the public GitHub repository. Include the affected release, the behavior you expected and a minimal synthetic example. Use a GitHub pull request and wait for review and hosted checks. Preserve any required Forgejo checks on installations that use that mirror. Contributors can run the same local checks without a Forgejo account or access to the reference installations. [Public issues](https://github.com/joel-furrer/swiss-address/issues) · [Security reports](SECURITY.md)
 
 ## Development environment
 
@@ -27,6 +27,8 @@ The workspace package version identifies the application. Use Semantic Versionin
 Use the [acceptance matrix](docs/reviews/release-acceptance.md) and keep the product and workflow control commits separate. Historical results apply to their exact inputs. Compare migration bytes, lockfiles and all five evaluated paths before transferring any evidence. Rebuild changed outputs on the desktop and an independent standard hosted runner without substituting the compared candidates. Require the complete restricted event separately. Never put IBM files, private archives, credentials, guest disks or raw protected logs into public artifacts.
 
 Review the actual prospective integration tree. Keep the registered workflow, its immutable actions and its independent pin intact. Coordinate the Pages refresh on main separately from release approval. A version or lockfile edit changes the release inputs and requires renewed checks before publishing.
+
+For the current development packages, run `bash .github/qualification/portable-identities.sh` from the same clean Git tree with Nix and jq installed. Compare both SHA-256 lines with the Portable directory job. The first covers nine output paths and NAR hashes, including all six CLI variants. The second includes every runtime dependency. The script checks the files against their registered hashes. It permits cached builds, so a match alone cannot establish independent reproduction. Preserve the separate forced rebuild and restricted qualification requirements above.
 
 ## Publish a documentation version
 

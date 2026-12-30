@@ -2,7 +2,7 @@
 
 ## Product components
 
-External applications and the optional static demonstration client share the versioned HTTP API. The CLI queries that API over HTTP. Only the service, importer and migration tools connect to Db2. The reader has access to published edition views. The writer stages complete archives. The independent verifier compares each field and requests first publication in the same Db2 transaction. The migration owner manages the schema, retained editions and rollback. The Nix package installs the components together and each runs independently. API-only NixOS installations can omit the demonstration assets entirely. [Product configuration](product.md) · [HTTP contract](openapi.json)
+External applications and the optional static demonstration client share the versioned HTTP API. The CLI queries that API over HTTP. The [SQLite and PostgreSQL adapter](adr/0005-portable-directory.md) owns its own migrations, transactions, verification and read queries. The following diagrams describe the existing Db2 path. Only the service, importer and migration tools connect to Db2. The reader has access to published edition views. The writer stages complete archives. The independent verifier compares each field and requests first publication in the same Db2 transaction. The migration owner manages the schema, retained editions and rollback. The Nix package installs the components together and each runs independently. API-only NixOS installations can omit the demonstration assets entirely. [Product configuration](product.md) · [HTTP contract](openapi.json)
 
 ## Reference deployment
 
@@ -65,16 +65,17 @@ All crate names below omit the common `swiss-address-` prefix. The CLI binary is
 
 | Package | Direct workspace dependencies |
 | --- | --- |
-| CLI | Source, import, client, Db2, service |
+| CLI | Source, import, client, Db2, directory, service |
 | Import | Source, Db2 |
-| Service | Db2, config, protocol |
+| Service | Db2, directory, config, protocol |
+| Directory | Source, config, protocol |
 | Db2 | Config, protocol |
 | Client | Protocol |
 | Config, protocol, source | None |
 
 The import path also invokes the IBM bulk utility. The Db2 adapter uses unixODBC.
 
-Eight production packages share the root Cargo workspace and lockfile. The source crate retains its pure domain module beside the typed record parser. The API and Db2 reader share the typed configuration crate. HTTP clients can depend on the client and protocol without building the server or ODBC. The independent driver probe remains outside the workspace. [Runtime decision](adr/0003-native-workspace.md)
+Nine production packages share the root Cargo workspace and lockfile. The source crate retains its pure domain module beside the typed record parser. The API and Db2 reader share the typed configuration crate. HTTP clients can depend on the client and protocol without building the server or ODBC. The independent driver probe remains outside the workspace. [Runtime decision](adr/0003-native-workspace.md)
 
 - `SortingReader::next_record` lends a row tied to the reader's reusable buffers. A consumer finishes with that row before advancing. ASCII can be borrowed directly. Non-ASCII bytes are decoded strictly from Windows-1252. `DirectoryRecord::fields` preserves the wire values and `projection` exposes typed IDs and relationships. `Option` preserves genuinely absent values. [Reader](../src/lib.rs) · [Projections](../src/record.rs)
 - The archive verifier takes a bounded snapshot of the compressed input (64 MiB) and streams the single member (512 MiB limit). A physical record including CRLF is limited to 4 KiB. The importer streams at most 2 GiB of derived DEL data to private files. CRC, lengths and independent SHA-256 digests have different purposes. Only successful end-of-input verification yields a usable manifest. [Archive](../src/archive.rs) · [Stage](../src/stage.rs)
