@@ -5,8 +5,8 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 work=${1:?private scratch directory}
 revision=$(git rev-parse HEAD)
 tree=$(git rev-parse 'HEAD^{tree}')
-[[ $revision = 769b0193bc36a5f51fe8a4023eadea10e8d12c89 ]]
-[[ $tree = 18595dd587bcd88c2c8089c2775c6112a45595ba ]]
+[[ $revision = 6e970a59883b04601518c8cf62d76d4e3b80a7e0 ]]
+[[ $tree = ba90629c68aabb38f38848ef237d407261743296 ]]
 [[ $(git rev-parse --is-shallow-repository) = false && -z $(git status --porcelain) ]]
 echo "Candidate $revision, tree $tree"
 sha256sum -c "$here/locks.sha256"
@@ -67,13 +67,14 @@ case "$TASK" in
         "$qemu/bin/qemu-system-x86_64" -accel help
         ;;
     ci)
-        # Together with the consumers job, these are all three parts of just ci.
+        # Together with the consumers job, these are all parts of just ci.
         step repository-and-flake nix develop --no-update-lock-file -c just check
         # A warm flake check reports only outstanding builds. Confirm all pinned results.
         step check-outputs "${build[@]}" --offline --no-substitute --impure --expr \
             'builtins.attrValues (builtins.getFlake (builtins.getEnv "PIN")).checks.x86_64-linux'
-        [[ $(sort -u "$work/check-outputs.out" | wc -l) = 20 ]]
-        echo 'All 20 pinned public check outputs are present.'
+        [[ $(sort -u "$work/check-outputs.out" | wc -l) = 21 ]]
+        echo 'All 21 pinned public check outputs are present.'
+        step rocky-bundle nix develop --no-update-lock-file -c just rocky-bundle
         step history nix develop --no-update-lock-file -c repository-check history
         ;;
     consumers)
@@ -93,13 +94,13 @@ case "$TASK" in
         "$node" "$here/browser.cjs" 3>&1 > "$work/browser.out" 2> "$work/browser.log"
         ;;
     reproduce)
-        step five-forced-rebuilds bash "$here/reproduce.sh" "$work/proof" 3>&1
+        step nine-forced-rebuilds bash "$here/reproduce.sh" "$work/proof" 3>&1
         ;;
     smoke)
         step offline-two-boot "${build[@]}" --impure --file infra/runner/pilot-check.nix smoke
         ;;
-    module-test|remote-transport-test|greenfield-test|db2-lifecycle-test|\
-    module-test-kvm|remote-transport-test-kvm|greenfield-test-kvm|db2-lifecycle-test-kvm)
+    module-test|remote-transport-test|greenfield-test|db2-lifecycle-test|portable-test|\
+    module-test-kvm|remote-transport-test-kvm|greenfield-test-kvm|db2-lifecycle-test-kvm|portable-test-kvm)
         step "$TASK" "${build[@]}" "$PIN#$TASK"
         ;;
     *) exit 1 ;;

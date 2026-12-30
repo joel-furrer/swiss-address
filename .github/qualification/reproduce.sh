@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 out=${1:?provide a new directory outside the Git checkout}
 [[ $out = /* && $out != "$PWD"/* ]]
 mkdir -m 700 "$out"
-[[ $(git rev-parse HEAD) = 769b0193bc36a5f51fe8a4023eadea10e8d12c89 ]]
+[[ $(git rev-parse HEAD) = 6e970a59883b04601518c8cf62d76d4e3b80a7e0 ]]
 [[ -z $(git status --porcelain) && -z $(nix config show builders) ]]
 sha256sum -c "$here/locks.sha256"
 PIN="git+file://$PWD?rev=$(git rev-parse HEAD)"
@@ -16,15 +16,17 @@ export PIN
 nix eval --offline --no-update-lock-file --impure --json \
     --expr 'builtins.getFlake (builtins.getEnv "PIN")' \
     --apply 'f: let p = f.packages.x86_64-linux; in map (d: [d.outPath d.drvPath]) [
-        p.default p.swiss-address-headless p.rocky-service
+        p.default p.swiss-address-headless
+        p.swiss-address-sqlite p.swiss-address-sqlite-headless
+        p.swiss-address-postgres p.swiss-address-postgres-headless p.rocky-service
         f.checks.x86_64-linux.rocky-loader p.db2-client-installer
     ]' | jq -r '.[]|@tsv' | sort > "$out/pairs"
 cut -f1,2 "$here/identities.tsv" > "$out/expected"
 cmp "$out/expected" "$out/pairs"
-echo 'All five derivations and output paths match the pin.' >&3
+echo 'All nine derivations and output paths match the pin.' >&3
 mapfile -t drvs < <(cut -f2 "$out/pairs")
 mapfile -t roots < <(cut -f1 "$out/pairs")
-[[ ${#roots[@]} == 5 ]]
+[[ ${#roots[@]} == 9 ]]
 cut -f2 "$out/pairs" > "$out/excluded"
 nix derivation show --offline "${drvs[@]}" |
     jq -r '.derivations[].inputs.drvs|to_entries[]|.key as $k|.value.outputs[]|"/nix/store/"+$k+"^"+.' |
@@ -52,13 +54,13 @@ for drv in "${drvs[@]}"; do
     grep -Fq "checking outputs of '$drv'" "$out/rebuild.log"
     printf "checking outputs of '%s'\n" "$drv"
 done > "$out/events"
-echo 'Five local rebuild events matched. Rehashing the runtime closure.' >&3
+echo 'Nine local rebuild events matched. Rehashing the runtime closure.' >&3
 
 bash "$here/measure.sh" "$out" "$out/pairs"
 cmp "$here/identities.tsv" "$out/identities.tsv"
 (cd "$out" && sha256sum --strict -c "$here/manifests.sha256")
 [[ -z $(git status --porcelain) ]]
-# Publish only the five validated events, identities and matched public manifests.
+# Publish only the nine validated events, identities and matched public manifests.
 {
     echo '### Forced offline comparison with the desktop reference'
     echo '~~~text'

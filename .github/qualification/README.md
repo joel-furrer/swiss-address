@@ -1,19 +1,21 @@
-# Public Phase 8 qualification
+# Public multi-backend qualification
 
-The [manual workflow](../workflows/public-qualification.yml) tests Git commit `769b0193bc36a5f51fe8a4023eadea10e8d12c89`, tree `18595dd587bcd88c2c8089c2775c6112a45595ba`. Its separate control checkout contains the workflow helpers at the dispatched SHA. No branch selector, path or arbitrary command can replace the application input. The job checks both lockfiles, the complete clean checkout and the immutable source before invoking candidate code. Only run reviewed control revisions.
+This is a separate qualification control branch. Install the application from the pinned public commit on main. The historical RC1 control remains unchanged on main.
+
+The [manual workflow](../workflows/public-qualification.yml) tests Git commit `6e970a59883b04601518c8cf62d76d4e3b80a7e0`, tree `ba90629c68aabb38f38848ef237d407261743296`. Its separate control checkout contains the workflow helpers at the dispatched SHA. No branch selector, path or arbitrary command can replace the application input. The job checks both lockfiles, the complete clean checkout and the immutable source before invoking candidate code. Only run reviewed control revisions.
 
 ## Choose a profile
 
 | Dispatch | What runs on fresh standard x64 Ubuntu runners |
 | --- | --- |
 | `probe` (default) | Report resources, attempt an empty KVM VM, check Nix sandbox isolation and inspect QEMU from locked nixpkgs. A missing KVM device is informational here. |
-| `standard` | Nine independent jobs. Includes `ci`, `consumers`, `browser`, `reproduce`, four `tcg` tests and `smoke`. |
-| `ci` | `nix develop --no-update-lock-file -c just check`, confirm all 20 check outputs offline, then `repository-check history` via the same dev shell. |
-| `consumers` | `nix develop --no-update-lock-file -c just consumer` evaluates the independent flake, including the 14 host configurations. Together with `ci` this covers `just ci`. |
+| `standard` | Ten independent jobs. Includes `ci`, `consumers`, `browser`, `reproduce`, five `tcg` tests and `smoke`. |
+| `ci` | `nix develop --no-update-lock-file -c just check`, confirm all 21 check outputs offline, run `just rocky-bundle`, then `repository-check history` via the same dev shell. |
+| `consumers` | `nix develop --no-update-lock-file -c just consumer` evaluates the independent flake, including the 17 host configurations. Together with `ci` this covers `just ci`. |
 | `browser` | Pinned Node, Playwright and sandboxed Chromium. No arguments to `acceptance/browser.cjs` selects the synthetic site. A blocked Chromium sandbox fails the job. |
-| `reproduce` | Five forced local builds after dependency preparation, byte-level NAR and runtime comparisons below. |
-| `tcg` | Separate `module-test`, `remote-transport-test`, `greenfield-test` and `db2-lifecycle-test` jobs with two vCPUs per node. |
-| `kvm` | The same four `-kvm` outputs with one vCPU per node. Requires KVM API 12, successful VM creation and Nix feature `kvm` on each runner. No permission changes or fallback. |
+| `reproduce` | Nine forced local builds after dependency preparation, byte-level NAR and runtime comparisons below. |
+| `tcg` | Separate `module-test`, `remote-transport-test`, `greenfield-test`, `db2-lifecycle-test` and `portable-test` jobs under software emulation. |
+| `kvm` | The same five `-kvm` outputs on accelerated runners. Requires KVM API 12, successful VM creation and Nix feature `kvm` on each runner. No permission changes or fallback. |
 | `smoke` | `nix build --no-link --no-update-lock-file --impure --file infra/runner/pilot-check.nix smoke` exercises the two-boot disconnected fixture. |
 
 The flake already groups formatting, strict Clippy, Rust workspace tests, full and headless builds, repository gates, CLI, synthetic HTTP contracts, Rocky package and loader, documentation, generated manual, administration, ODBC and module checks. Building these again in dedicated Rust, manual and Rocky jobs would duplicate cold dependency installation. Check the individual stages in [check.sh](check.sh). The flake uses public synthetic stand-ins for Db2. No live contract, schema or database test belongs here.
@@ -28,7 +30,7 @@ The browser profile uses a short, private temporary directory for Chromium singl
 
 Run `probe` first. [The image inventory](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md) is mutable. [Nested virtualization](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners) is experimental. QEMU support in the executable alone proves nothing about device access. A future job can land on a different host. Each task records image, kernel, CPU, memory, swap, cgroup limits, disk, KVM access and safe Nix settings. The exit report includes the lowest free disk and available memory and the largest decreases from startup sampled every five seconds on the runner. Short peaks may be missed. A hard kill can lose the exit sample. No hosted observations exist until dispatch.
 
-For sizing, the local recursive NAR totals for the selected direct build inputs were about 4.54 GiB for the 20 checks together, 4.47 GiB for the five reference outputs, 1.83–2.42 GiB per regular TCG test and 2.26 GiB for smoke. These overlap and exclude intermediates, extracted sources, build trees, guest writes and filesystem overhead. They do not establish that the advertised disk will suffice. No deleting runner tools or disabling security controls to make a check fit. Keep resource failures visible.
+For historical sizing on RC1, the local recursive NAR totals for the selected direct build inputs were about 4.54 GiB for the 20 checks together, 4.47 GiB for the five reference outputs, 1.83–2.42 GiB per regular TCG test and 2.26 GiB for smoke. These overlap and exclude intermediates, extracted sources, build trees, guest writes and filesystem overhead. They do not establish that the advertised disk will suffice. No deleting runner tools or disabling security controls to make a check fit. Keep resource failures visible.
 
 Budget roughly 2–10 minutes for the probe, 45–120 minutes elapsed for `standard` and 15–60 minutes for optional KVM if supported. These are planning estimates based on existing local builds and VM times, not hosted measurements or deadlines. Cold caches, access throttling, queue time and emulation can extend them. [Standard public compute is free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Expected incremental Actions charge is $0. No larger runner, cache service or artifact retention is configured.
 
@@ -42,7 +44,7 @@ Only manual dispatch in a public repository is allowed. The plan has no reposito
 
 [hosted.sh](hosted.sh) refuses an existing Nix store or a non-hosted environment. It verifies the official x86_64-linux release archive against the [Nix 2.35.6 installer digest](https://releases.nixos.org/nix/nix-2.35.6/install) before installing a multi-user daemon on the disposable runner only. This avoids putting the GitHub token in Nix configuration or changing KVM access. The daemon requires signed substitutes from the standard Nix cache, strict sandboxing and no remote builders. The probe checks that the builder cannot see a unique host canary and sees only loopback. Never run the bootstrap on an operator host.
 
-[reproduce.sh](reproduce.sh) compares the five Git-derived path pairs with [the public desktop table](identities.tsv) before builds. The roots are the full CLI/API, headless package, Rocky service, Rocky loader check and public installer tooling. It removes all five derivations from substitutable dependencies, checks the dependency graph for indirect inclusion, then builds those dependencies. Both the initial candidate build and forced `--rebuild` use `--offline --no-substitute --builders ''`. Each exact recipe must appear in a Nix checking event. [measure.sh](measure.sh) rehashes the store contents and sorts path/NAR pairs under the C locale. The table, all five individual manifests and the combined manifest must match [the pinned checksums](manifests.sha256). The successful job summary contains the five validated events, paths, derivations, NAR hashes and combined 102-path manifest. Its expected SHA-256 is `1e2cfabf7d8677f938f2c9fba9c1590af4bd9a738fdb8b55a1d44a30a36e38c0`. Stop on differences and compare privately before changing a reference.
+[reproduce.sh](reproduce.sh) compares the nine Git-derived path pairs with [the public desktop table](identities.tsv) before builds. The roots are the full and headless variants for combined, SQLite and PostgreSQL deployments, Rocky service, Rocky loader check and public installer tooling. It removes all nine derivations from substitutable dependencies, checks the dependency graph for indirect inclusion, then builds those dependencies. Both the initial candidate build and forced `--rebuild` use `--offline --no-substitute --builders ''`. Each exact recipe must appear in a Nix checking event. [measure.sh](measure.sh) rehashes the store contents and sorts path/NAR pairs under the C locale. The table, all nine individual manifests and the combined manifest must match [the pinned checksums](manifests.sha256). The successful job summary contains the nine validated events, paths, derivations, NAR hashes and combined 106-path manifest. Its expected SHA-256 is `82c65da4a158afd024d5f4d3071f4291194e2aa74985b40331698586f8e82175`. Stop on differences and compare privately before changing a reference.
 
 Matching forced desktop and standard hosted builds satisfy the amended public reproduction criterion. GitHub does not attest physical machine identity. WSL is optional. Keep handoff bundles, proprietary media, installations, customer data, credentials, backups and protected evidence outside GitHub. Native schema 010 publication, recovery and isolated restore controls remain separate.
 
@@ -53,12 +55,12 @@ The [manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow
 ```bash
 set -euo pipefail
 repo=joel-furrer/swiss-address
-pin=769b0193bc36a5f51fe8a4023eadea10e8d12c89
+pin=6e970a59883b04601518c8cf62d76d4e3b80a7e0
 test "$(gh repo view "$repo" --json visibility,defaultBranchRef --jq '.visibility + "/" + .defaultBranchRef.name')" = PUBLIC/main
 test "$(gh api "repos/$repo/commits/$pin" --jq .sha)" = "$pin"
 workflow=public-qualification.yml
-gh workflow run "$workflow" -R "$repo" --ref main -f profile=probe
-gh run list -R "$repo" --workflow "$workflow" --branch main --event workflow_dispatch \
+gh workflow run "$workflow" -R "$repo" --ref ci/qualify-6e970a5 -f profile=probe
+gh run list -R "$repo" --workflow "$workflow" --branch ci/qualify-6e970a5 --event workflow_dispatch \
     --limit 5 --json databaseId,displayTitle,headSha,status,conclusion,url
 read -r -p 'Reviewed run ID from the dispatch or list: ' run
 gh run watch "$run" -R "$repo" --exit-status
@@ -66,4 +68,4 @@ gh run view "$run" -R "$repo" --log
 gh run view "$run" -R "$repo" --web
 ```
 
-After inspecting probe capacity and sandbox results, dispatch `gh workflow run "$workflow" -R "$repo" --ref main -f profile=standard`. Repeat the listing and monitoring commands for the new ID. Only after inspecting KVM support dispatch `gh workflow run "$workflow" -R "$repo" --ref main -f profile=kvm`. Use `gh run rerun "$run" -R "$repo" --failed` for an approved targeted retry. Record the control SHA, application pin, runner image, profile, per-job measurements and summary comparisons. Distinguish blocked or failed jobs from successes.
+After inspecting probe capacity and sandbox results, dispatch `gh workflow run "$workflow" -R "$repo" --ref ci/qualify-6e970a5 -f profile=standard`. Repeat the listing and monitoring commands for the new ID. Only after inspecting KVM support dispatch `gh workflow run "$workflow" -R "$repo" --ref ci/qualify-6e970a5 -f profile=kvm`. Use `gh run rerun "$run" -R "$repo" --failed` for an approved targeted retry. Record the control SHA, application pin, runner image, profile, per-job measurements and summary comparisons. Distinguish blocked or failed jobs from successes.
