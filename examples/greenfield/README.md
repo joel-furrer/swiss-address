@@ -1,5 +1,7 @@
 # Run Db2 and SwissAddress on a dedicated NixOS guest
 
+<span id="install-swissaddress-on-nixos"></span>
+
 ## Quick start
 
 Use this **unreleased, non-production** example to run a local IBM Community server, client and API together. For an existing server, [install a reader](../../docs/guide/first-address.md). For an existing API, [install just the CLI](../../docs/guide/install.md#install-the-cli). Operators using v0.2.1 must follow the [historical manual](#historical-v021-source).

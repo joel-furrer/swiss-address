@@ -189,6 +189,10 @@ def build(root, options, site, work):
     shutil.copyfile(root / "docs/manual.css", pages / "assets/manual.css")
     shutil.copyfile(root / "docs/diagrams.js", diagram_assets / "init.js")
     shutil.copyfile(root / "docs/diagrams.css", diagram_assets / "diagrams.css")
+    partials = work / "overrides" / "partials"
+    partials.mkdir(parents=True)
+    shutil.copyfile(root / "docs/source.html", partials / "source.html")
+    config["theme"]["custom_dir"] = "overrides"
     theme = distribution("mkdocs-material")
     notices = pages / "assets" / "notices"
     notices.mkdir()
@@ -247,8 +251,10 @@ def build(root, options, site, work):
     index = json.loads((site / "search/search_index.json").read_text())
     indexed = {doc["location"].split("#")[0] for doc in index["docs"]}
     for route in routes:
-        expected = re.sub(r"(?:^|(?<=/))(?:index|README)[.]md$", "", route)
-        if expected.replace(".md", "/") not in indexed:
+        page = Path(route)
+        expected = page.parent if page.stem in {"index", "README"} else page.with_suffix("")
+        location = expected.as_posix() + "/" if expected.parts else ""
+        if location not in indexed:
             raise ValueError(f"Page missing from full-text search: {route}")
 
 

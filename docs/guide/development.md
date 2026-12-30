@@ -40,10 +40,12 @@ The build runs strict MkDocs, checks source and rendered links and fragments, ev
 
 ### Check diagrams and versions
 
-While the server runs, use the [browser test environment](../acceptance.md#reproduce) in a second shell. Check diagram typography, contrast, palette changes and overflow. An optional final directory argument saves screenshots at six widths.
+While the server runs, open a second Bash shell at the repository root. Set up Playwright and Chromium once for both browser checks. Check diagram typography, contrast, palette changes and overflow. An optional final directory argument saves screenshots at six widths.
 
 ```bash
-node acceptance/manual-diagrams.cjs http://127.0.0.1:8000/swiss-address/
+export PLAYWRIGHT_DRIVER=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#playwright-driver)
+export CHROMIUM=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#chromium)/bin/chromium
+nix shell --inputs-from . nixpkgs#nodejs -c node acceptance/manual-diagrams.cjs http://127.0.0.1:8000/swiss-address/
 ```
 
 To rehearse the version selector, stop the preview and run the following from a **committed** checkout with Python 3. It builds development from HEAD and each published manual from its own documentation pin.
@@ -52,6 +54,12 @@ To rehearse the version selector, stop the preview and run the following from a 
 versions=$(mktemp -d)
 python3 scripts/publish-pages.py "$versions/swiss-address"
 python3 -m http.server 8000 --bind 127.0.0.1 --directory "$versions"
+```
+
+Check the assembled site in the browser shell. Expect 12 working entry links at each width, keyboard access to mobile navigation, a version round trip and relevant search results.
+
+```bash
+nix shell --inputs-from . nixpkgs#nodejs -c node acceptance/manual-journeys.cjs http://127.0.0.1:8000/swiss-address/
 ```
 
 Reopen the same URL. Check that stable deep links still work and development is marked unreleased. Development pages exclude search engine indexing. Pull requests build the site with read-only permissions. A successful build on main can deploy through the [Pages workflow](../../.github/workflows/pages.yml). [Publishing a documentation version](../../CONTRIBUTING.md#publish-a-documentation-version)

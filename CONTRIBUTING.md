@@ -32,6 +32,9 @@ For the current development packages, run `bash .github/qualification/portable-i
 
 ## Publish a documentation version
 
-Add the release label and the full reviewed **documentation commit** to [the Pages version list](docs/pages/versions.json). Keep published entries and their pins. Set `stable` to the new version only after the software release is stable. Order entries as they should appear in the selector. The pinned checkout must provide the Nix `manual` output and identify its revision in the footer.
+1. Prepare a release-specific documentation commit. Replace the development site label in `scripts/build-manual.py`, check the backend claims and update executable pins and examples. Its Nix `manual` output must identify the reviewed revision in the footer.
+2. Add the label and full reviewed **documentation commit** to `versions` in [the Pages version list](docs/pages/versions.json). Add a matching `descriptions` entry summarizing the version's backend scope. Preserve all earlier pins.
+3. Change `stable` only after the software release is stable. Review the stable entry links in [the landing page](docs/pages/index.html). The selector always puts current stable and development first, followed by the remaining versions in file order.
+4. [Preview the assembled site](docs/guide/development.md#check-diagrams-and-versions). Check the new label, version-specific commands, search and links from previous versions.
 
 Open a documentation PR against main. CI builds the pinned manuals and assembles their version-specific routes, search indexes and selector. After merge, Pages deploys the result. The [documentation landing page](https://joel-furrer.github.io/swiss-address/) lists every version. Existing unversioned deep links serve the current stable manual.

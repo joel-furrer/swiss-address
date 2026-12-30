@@ -17,7 +17,7 @@
         let panel = sidebar.querySelector(".md-nav--primary");
         for (const toggle of sections) {
             if (toggle.checked && panel.contains(toggle)) {
-                panel = toggle.parentElement.querySelector(":scope > nav");
+                panel = toggle.parentElement.querySelector(":scope > nav") || panel;
             }
         }
         for (const control of controls) {
@@ -48,7 +48,15 @@
     });
     document.addEventListener("keydown", event => {
         if (!mobile.matches) return;
-        if (event.key === "Escape" && drawer.checked) {
+        if (event.key === "Tab" && drawer.checked) {
+            // Keep keyboard focus inside the open panel, above the dimmed page.
+            const items = [...controls].filter(el => !el.inert && el.tabIndex >= 0 && el.getClientRects().length);
+            const edge = event.shiftKey ? items[0] : items.at(-1);
+            if (edge && event.target === edge) {
+                event.preventDefault();
+                (event.shiftKey ? items.at(-1) : items[0]).focus();
+            }
+        } else if (event.key === "Escape" && drawer.checked) {
             event.preventDefault();
             drawer.click();
         } else if (["Enter", " "].includes(event.key) &&
