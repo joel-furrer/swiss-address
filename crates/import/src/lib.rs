@@ -382,9 +382,24 @@ struct Recovery {
     digest: String,
 }
 
+fn recovery_directory(path: &Path) -> Result<File> {
+    // NOFOLLOW applies only to the last component of openat. Walk from
+    // the working directory (or root) so even "alias/run/." cannot
+    // redirect reconciliation. Ancestors need traversal permission only.
+    let mut components = path.components();
+    let run = components.next_back().ok_or("missing import directory")?;
+    let flags = OFlags::DIRECTORY | OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let mut parent = unix::open(".", flags, unix::Mode::empty()).map_err(std::io::Error::from)?;
+    for component in components {
+        parent = unix::openat(&parent, component.as_os_str(), flags, unix::Mode::empty())
+            .map_err(std::io::Error::from)?;
+    }
+    recovery_entry(&parent, run.as_os_str(), OFlags::DIRECTORY)
+}
+
 impl Recovery {
     fn open(database: &str, path: &Path) -> Result<Self> {
-        let run = recovery_entry(unix::CWD, path, OFlags::DIRECTORY)?;
+        let run = recovery_directory(path)?;
         let lock = recovery_entry(&run, "lock", OFlags::RDWR)?;
         locked(&lock)?;
         let receipt = bounded_text(recovery_entry(&run, "attempt", OFlags::RDONLY)?, 128)?;
@@ -486,6 +501,34 @@ mod tests {
             fs::write(run.path().join("attempt"), bad)?;
             assert!(open().is_err());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn recovery_rejects_links_anywhere_in_the_run_path() -> Result<()> {
+        use std::os::unix::fs::symlink;
+        let run = recovery_fixture()?;
+        let parent = tempfile::tempdir()?;
+        let alias = parent.path().join("alias");
+        symlink(run.path(), &alias)?;
+        for path in [alias.clone(), alias.join(""), alias.join(".")] {
+            assert!(Recovery::open("CHADDRT", &path).is_err());
+        }
+        let ancestor = parent.path().join("linked-parent");
+        symlink(run.path().parent().ok_or("no parent")?, &ancestor)?;
+        let indirect = ancestor.join(run.path().file_name().ok_or("no name")?);
+        assert!(Recovery::open("CHADDRT", &indirect).is_err());
+        assert_eq!(Recovery::open("CHADDRT", &run.path().join(""))?.id, 23);
+        assert_eq!(Recovery::open("CHADDRT", &run.path().join("."))?.id, 23);
+        let local = tempfile::Builder::new()
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir_in(".")?;
+        let relative = Path::new(".").join(local.path().file_name().ok_or("no name")?);
+        assert_eq!(
+            recovery_directory(&relative)?.metadata()?.ino(),
+            local.path().metadata()?.ino()
+        );
+        assert!(recovery_directory(Path::new("")).is_err());
         Ok(())
     }
 
