@@ -139,7 +139,11 @@ function highlight(index) {
 }
 
 function note(field, message) {
-    field.popup.classList.toggle("inline-message", !field.options.childElementCount);
+    // Loading, errors and empty results are messages, not expanded listboxes.
+    const expanded = field.options.childElementCount > 0;
+    field.input.setAttribute("aria-expanded", String(expanded));
+    field.options.hidden = !expanded;
+    field.popup.classList.toggle("inline-message", !expanded);
     field.note.textContent = message;
     field.note.hidden = !message;
 }
@@ -155,14 +159,16 @@ function openMenu(stage, { delay = 0, direction = 0, unnumbered = false } = {}) 
     if (stage === "house") parameters.street_id = selected.street.id;
     if (unnumbered) parameters.unnumbered = "true";
 
-    const pending = { stage, controller: new AbortController(), index: -1, items: [], direction, timer: null };
+    const pending = {
+        stage, direction, unnumbered, controller: new AbortController(),
+        index: -1, items: [], timer: null, loading: true,
+    };
     menu = pending;
-    field.input.setAttribute("aria-expanded", "true");
     field.popup.hidden = false;
     const loading = unnumbered ? "Loading unnumbered addresses…" : "Loading suggestions…";
     note(field, loading);
-    announce(loading);
     pending.timer = setTimeout(async () => {
+        announce(loading);
         try {
             const data = await request(definitions[stage].endpoint, parameters, pending.controller);
             if (menu !== pending) return;
@@ -200,6 +206,8 @@ function openMenu(stage, { delay = 0, direction = 0, unnumbered = false } = {}) 
             const message = errorMessage(error);
             note(field, message);
             announce(message);
+        } finally {
+            pending.loading = false;
         }
     }, delay);
 }
@@ -251,7 +259,7 @@ function createField(stage) {
     input.addEventListener("compositionend", () => openMenu(stage, { delay: 180 }));
     input.addEventListener("focus", () => { if (!selected[stage]) openMenu(stage); });
     input.addEventListener("click", () => {
-        if (!menu && (stage !== "locality" || input.value)) openMenu(stage);
+        if (!menu?.loading && !menu?.items.length) openMenu(stage, { unnumbered: menu?.unnumbered });
     });
     input.addEventListener("blur", () => { if (menu?.stage === stage) closeMenu(); });
     input.addEventListener("keydown", (event) => {
@@ -259,8 +267,8 @@ function createField(stage) {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             const direction = event.key === "ArrowDown" ? 1 : -1;
-            if (!menu) openMenu(stage, { direction });
-            else if (!menu.items.length) menu.direction = direction;
+            if (menu?.loading) menu.direction = direction;
+            else if (!menu?.items.length) openMenu(stage, { direction, unnumbered: menu?.unnumbered });
             else highlight(menu.index < 0 ? (direction > 0 ? 0 : menu.items.length - 1) : menu.index + direction);
         } else if (event.key === "Enter") {
             event.preventDefault();
@@ -275,12 +283,19 @@ function createField(stage) {
     });
 }
 
+function resultStatus(message) {
+    byId("status").textContent = message;
+    // The results panel was hidden before submission. Announce through the
+    // persistent live region so even a fast response has a registered target.
+    announce(byId("results-title").textContent + ". " + message);
+}
+
 function renderResults(data, exact) {
     const messages = exact
         ? { none: "Address not found.", unique: "Address verified.", multiple: "Multiple matching addresses." }
         : { none: "No matching addresses.", unique: "One matching address.", multiple: "Multiple matching addresses." };
     const narrow = selected.street ? "Choose a house number to validate a specific address." : "Choose a street to narrow the search.";
-    byId("status").textContent = messages[data.outcome] + (data.truncated ? " Showing the first 20. " + narrow : "");
+    resultStatus(messages[data.outcome] + (data.truncated ? " Showing the first 20. " + narrow : ""));
     const entries = data.addresses.map((row) => {
         const li = document.createElement("li");
         const name = document.createElement("strong");
@@ -310,12 +325,12 @@ byId("lookup").addEventListener("submit", async (event) => {
     if (exact) parameters.house_id = selected.house.id;
     byId("result-panel").hidden = false;
     byId("results-title").textContent = exact ? "Address validation" : "Directory results";
-    byId("status").textContent = "Checking the directory…";
+    resultStatus("Checking the directory…");
     try {
         const data = await request(exact ? "selection" : "search", parameters, pending);
         if (resultRequest === pending) renderResults(data, exact);
     } catch (error) {
-        if (resultRequest === pending) byId("status").textContent = errorMessage(error);
+        if (resultRequest === pending) resultStatus(errorMessage(error));
     }
 });
 
@@ -330,7 +345,9 @@ async function reset(focus) {
     refreshForm();
     byId("edition").textContent = "Loading edition…";
     byId("records").textContent = "";
-    byId("reload").hidden = true;
+    const retry = byId("reload");
+    // Keep a focused retry button in the tab order until recovery succeeds.
+    retry.setAttribute("aria-disabled", "true");
     announce("");
     try {
         const data = await request("edition", {}, pending);
@@ -341,15 +358,21 @@ async function reset(focus) {
         byId("edition").textContent = "Effective " + date.slice(1).join("-");
         byId("records").textContent = new Intl.NumberFormat("en-CH").format(data.records) + " source records";
         refreshForm();
-        if (focus && (document.activeElement === byId("reset") || document.activeElement === byId("reload") || document.activeElement === document.body)) fields.locality.input.focus();
+        if (focus && (document.activeElement === byId("reset") || document.activeElement === retry)) {
+            fields.locality.input.focus();
+        }
+        retry.hidden = true;
     } catch (error) {
         if (editionRequest !== pending) return;
         byId("edition").textContent = errorMessage(error);
-        byId("reload").hidden = false;
+        retry.removeAttribute("aria-disabled");
+        retry.hidden = false;
     }
 }
 
 for (const stage of stages) createField(stage);
 byId("reset").addEventListener("click", () => reset(true));
-byId("reload").addEventListener("click", () => reset(true));
+byId("reload").addEventListener("click", (event) => {
+    if (event.currentTarget.getAttribute("aria-disabled") !== "true") reset(true);
+});
 reset(false);

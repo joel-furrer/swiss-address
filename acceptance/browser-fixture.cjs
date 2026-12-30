@@ -53,7 +53,7 @@ async function exerciseFixture(page, base) {
     const street = page.getByRole("combobox", { name: "Street" });
     const house = page.getByRole("combobox", { name: "House number" });
     const validate = page.getByRole("button", { name: "Validate address" });
-    const oldLookup = deferred(), oldValidation = deferred();
+    const failedRetry = deferred(), oldLookup = deferred(), oldValidation = deferred();
     const calls = [];
     let failEdition = true;
     let stallValidation = false;
@@ -81,6 +81,7 @@ async function exerciseFixture(page, base) {
         let body, status = 200;
         if (endpoint !== "edition") assert.equal(q.version, edition.id);
         if (endpoint === "edition") {
+            if (calls.length === 2) await failedRetry.promise;
             if (failEdition) { status = 503; body = { error: "Test directory temporarily unavailable." }; }
             else body = edition;
         } else if (endpoint === "localities") {
@@ -113,19 +114,42 @@ async function exerciseFixture(page, base) {
     await page.goto(base);
     await page.getByText("Test directory temporarily unavailable.").waitFor();
     assert(await locality.isDisabled());
+    const retry = page.getByRole("button", { name: "Retry connection" });
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    assert(await retry.evaluate((button) => document.activeElement === button));
+    await page.keyboard.press("Enter");
+    await page.getByText("Loading edition…").waitFor();
+    assert(await retry.isDisabled());
+    assert(await retry.evaluate((button) => document.activeElement === button), "pending retry lost focus");
+    await page.keyboard.press("Enter");
+    failedRetry.resolve();
+    await page.getByText("Test directory temporarily unavailable.").waitFor();
+    assert.equal(calls.filter((c) => c.endpoint === "edition").length, 2);
+    assert(await retry.evaluate((button) => document.activeElement === button), "failed retry lost focus");
     failEdition = false;
-    await page.getByRole("button", { name: "Retry connection" }).click();
+    await page.keyboard.press("Enter");
     await page.getByText("Effective 2026-01-02").waitFor();
     assert(await street.isDisabled()); assert(await house.isDisabled()); assert(await validate.isDisabled());
 
+    assert(await locality.evaluate((input) => document.activeElement === input));
     await locality.fill("none");
     await page.locator(".popup-note:visible").getByText("No matches. Try another entry.").waitFor();
+    assert.equal(await locality.getAttribute("aria-expanded"), "false");
+    assert.equal(await page.getByRole("listbox").count(), 0);
     await locality.fill("fail");
+    await page.locator(".popup-note:visible").getByText("Unable to load suggestions.").waitFor();
+    assert.equal(await locality.getAttribute("aria-expanded"), "false");
+    assert.equal(await page.locator("#announcement").textContent(), "Unable to load suggestions.");
+    const retryLookup = page.waitForRequest((r) => new URL(r.url()).searchParams.get("prefix") === "fail");
+    await page.keyboard.press("ArrowDown");
+    await retryLookup;
     await page.locator(".popup-note:visible").getByText("Unable to load suggestions.").waitFor();
     const oldStarted = page.waitForRequest((r) => new URL(r.url()).searchParams.get("prefix") === "late");
     await locality.fill("late");
     await oldStarted;
     await page.locator(".popup-note:visible").getByText("Loading suggestions…").waitFor();
+    assert.equal(await locality.getAttribute("aria-expanded"), "false");
     await locality.fill("");
     await locality.pressSequentially("9000", { delay: 1 });
     await options.first().waitFor();
@@ -141,7 +165,9 @@ async function exerciseFixture(page, base) {
     assert(await street.isDisabled());
 
     await locality.press("ArrowDown");
+    assert.equal(await locality.getAttribute("aria-expanded"), "true");
     assert.equal(await locality.getAttribute("aria-activedescendant"), "locality-option-0");
+    assert.equal(await page.getByRole("option", { selected: true }).getAttribute("id"), "locality-option-0");
     await locality.press("ArrowDown"); await locality.press("ArrowUp"); await locality.press("ArrowDown");
     await locality.press("Enter");
     assert.equal(await locality.getAttribute("aria-expanded"), "false");
@@ -158,7 +184,8 @@ async function exerciseFixture(page, base) {
     await street.fill("Example");
     await options.filter({ hasText: "Street ID 200" }).click();
     await page.getByRole("button", { name: "Search directory" }).click();
-    await page.getByText(/Multiple matching addresses.*first 20/).waitFor();
+    await page.locator("#status").getByText(/Multiple matching addresses.*first 20/).waitFor();
+    assert.match(await page.locator("#announcement").textContent(), /^Directory results\. Multiple matching/);
     assert.equal(await page.locator("#results li").count(), 2);
 
     await house.focus();
@@ -177,11 +204,14 @@ async function exerciseFixture(page, base) {
     await options.filter({ hasText: "Building ID 303" }).click();
     await validate.click(); await page.getByText("Address verified.", { exact: true }).waitFor();
     assert.equal(await page.locator("#results li small").textContent(), "Directory ID 303");
-    validationOutcome = "none"; await validate.click(); await page.getByText("Address not found.").waitFor();
-    validationOutcome = "error"; await validate.click(); await page.getByText("Test validation service unavailable.").waitFor();
+    assert.equal(await page.locator("#announcement").textContent(), "Address validation. Address verified.");
+    validationOutcome = "none"; await validate.click(); await page.getByText("Address not found.", { exact: true }).waitFor();
+    validationOutcome = "error"; await validate.click(); await page.getByText("Test validation service unavailable.", { exact: true }).waitFor();
+    assert.equal(await page.locator("#announcement").textContent(), "Address validation. Test validation service unavailable.");
     validationOutcome = "unique"; stallValidation = true;
     const validationStarted = page.waitForRequest((r) => new URL(r.url()).pathname.endsWith("/selection"));
     await validate.click(); await validationStarted;
+    assert.equal(await page.locator("#announcement").textContent(), "Address validation. Checking the directory…");
     await street.fill("none");
     await page.locator(".popup-note:visible").getByText("No matches. Try another entry.").waitFor();
     assert.equal(await house.inputValue(), ""); assert(await house.isDisabled()); assert(await validate.isDisabled());
@@ -194,6 +224,9 @@ async function exerciseFixture(page, base) {
     await street.fill("Example"); await options.filter({ hasText: "Street ID 201" }).click();
     await noNumber.click();
     await page.locator(".popup-note:visible").getByText("No unnumbered addresses on this street.").waitFor();
+    const retryBlank = page.waitForRequest((r) => new URL(r.url()).pathname.endsWith("/houses"));
+    await page.keyboard.press("ArrowDown");
+    assert.equal(new URL((await retryBlank).url()).searchParams.get("unnumbered"), "true");
     assert(await validate.isDisabled());
 
     await locality.fill("9011");
