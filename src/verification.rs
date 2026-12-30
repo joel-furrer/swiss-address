@@ -66,6 +66,7 @@ pub fn compare_snapshot(name: &OsStr, bytes: &[u8]) -> Result<Comparison, Archiv
 }
 
 fn fingerprint(bytes: &[u8], archive: ArchiveInspection) -> Result<Comparison, ArchiveError> {
+    let mut row = Vec::new();
     // Reopen the validated member. Independently split raw source lines without
     // the importer's record projections, field mapping or DEL escaping.
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
