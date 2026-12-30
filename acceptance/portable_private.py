@@ -1,7 +1,7 @@
 """Local-only qualification for an authorized ZIP. Use private scratch space outside Git."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, nullcontext
 import csv
 import hashlib
 import json
@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from portable import installation
+from portable import http_reader, installation
 from portable_scale import execute
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,7 +62,7 @@ def audit(site, archive):
     return report["archive_sha256"]
 
 
-def workload(site, digest):
+def workload(site, digest, *, db2_port=None):
     # Select examples from the private edition. No query or response leaves this process.
     addresses = site.sql("""
         SELECT l.postleitzahl,l.ortbez27,s.strbezl,coalesce(b.hnr,'')||coalesce(b.hnra,'')
@@ -71,7 +71,10 @@ def workload(site, digest):
         WHERE b.k_hauskey%997=0 AND b.hnr IS NOT NULL ORDER BY b.k_hauskey LIMIT 200""")
     assert len(addresses) == 200
     results = []
-    with site.serve() as get:
+    # Sample identical keys from the reference store. Only send queries to
+    # the designated loopback service after checking the active ZIP digest.
+    backend = "db2" if db2_port else site.backend
+    with (nullcontext(http_reader(f"127.0.0.1:{db2_port}")) if db2_port else site.serve()) as get:
         assert get("edition")["id"] == digest
         for operation in ["search", "validate"]:
             def request(row):
@@ -91,7 +94,7 @@ def workload(site, digest):
                 elapsed = time.perf_counter() - start
             samples = sorted(t for t, _ in responses)
             results.extend(reply for _, reply in responses)
-            print(site.backend, operation, "p50/p95/p99 ms", *(round(samples[i], 2) for i in [99, 189, 197]),
+            print(backend, operation, "p50/p95/p99 ms", *(round(samples[i], 2) for i in [99, 189, 197]),
                   "requests/s", round(len(samples) / elapsed, 1), flush=True)
         for prefix in ("80", "840", "8406", "Winterthur", "Wintertur"):
             reply = get("localities", prefix=prefix)
@@ -147,13 +150,21 @@ def restore(site, digest, results):
     print(site.backend, "restored queries and receipts matched", flush=True)
 
 
-def run(binary, archive):
+def run(binary, archive, db2_port=None):
     if shutil.disk_usage(os.environ.get("TMPDIR", "/tmp")).free < 30 * 1024**3:
         raise RuntimeError("keep at least 30 GiB free for the private rehearsal")
     responses = {}
-    for backend in ("sqlite", "postgres"):
+    for backend in (("sqlite",) if db2_port else ("sqlite", "postgres")):
         with installation(binary, backend) as site:
             digest = site.run("inspect-archive", archive).split("archive_sha256=")[1].splitlines()[0]
+            if db2_port:
+                execute(site, "import", "--archive", archive, "--expected-sha256", digest,
+                        "--config", site.owner)
+                reference = workload(site, digest)
+                actual = workload(site, digest, db2_port=db2_port)
+                assert reference == actual, "Db2 and SQLite HTTP responses differ"
+                print(len(actual), "matching Db2 and SQLite HTTP responses")
+                return
             for step in ("initial", "verify", "replay"):
                 args = (["dataset", "verify", digest] if step == "verify" else
                         ["import", "--archive", archive, "--expected-sha256", digest])
@@ -172,8 +183,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--compare-db2-port", type=int,
+                        help="only compare a loopback Db2 API to a fresh SQLite import")
     args = parser.parse_args()
     if not __debug__:
         parser.error("enable assertions")
+    if args.compare_db2_port is not None and not 1 <= args.compare_db2_port <= 65535:
+        parser.error("invalid Db2 API port")
     os.umask(0o077)
-    run(args.binary, args.archive)
+    run(args.binary, args.archive, args.compare_db2_port)
