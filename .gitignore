@@ -1,6 +1,7 @@
 # Local upstream datasets and documentation
 /data/
 Post_Adressdaten*.zip
+delivery.zip
 Post_Adressdaten*.csv
 v12.1.5_linuxx64_client.tar.gz
 /docs/upstream/*.pdf

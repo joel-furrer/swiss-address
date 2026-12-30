@@ -75,7 +75,7 @@ class RepositoryTests(unittest.TestCase):
 
     def test_private_directory_files_are_rejected_even_when_forced(self):
         self.command("install-repository-hooks")
-        for name in ("data.db", "data.sqlite", "data.sqlite3", "data.db-wal",
+        for name in ("delivery.zip", "data.db", "data.sqlite", "data.sqlite3", "data.db-wal",
                      "data.sqlite-shm", "data-journal", "pg.dump", "copy.backup"):
             with self.subTest(name=name):
                 path = "private/" + name
