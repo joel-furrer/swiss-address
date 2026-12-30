@@ -1,22 +1,54 @@
-# Install and use SwissAddress
+# Search and validate Swiss addresses
 
-SwissAddress searches and validates postal addresses against a complete edition of the Swiss Post street directory. This development manual covers HTTP API v1, [SQLite and PostgreSQL](portable.md) and Db2 schema 010. The tagged Db2 walkthroughs apply to **0.3.0-rc.1**. The executable prints `0.3.0`. [Prerelease downloads and checksums](https://github.com/joel-furrer/swiss-address/releases/tag/v0.3.0-rc.1) · [Release acceptance](../reviews/rc1-results.md)
+<span id="install-and-use-swissaddress"></span>
 
-| What you want to do | Where to start |
-| --- | --- |
-| Start without IBM software | [SQLite or PostgreSQL](portable.md) · [Backup and restore](portable.md#back-up-and-restore) |
-| Install on a NixOS laptop with an existing Db2 server | [First NixOS installation](first-address.md#install-on-nixos), then [direct Db2 TLS](first-address.md#connect-the-remote-reader) or [restricted SSH](ssh-reader.md) |
-| Install where Db2 already runs on Rocky 9 | [First Rocky installation](first-address.md#install-on-rocky-linux) |
-| Set up a database and load the directory | [Prepare the database](first-address.md#prepare-a-dedicated-database), then [import the first delivery](first-address.md#import-the-first-delivery) |
-| Try an existing service | [Validate an address](first-address.md#validate-the-first-address) or [open the browser](first-address.md#use-the-browser) |
-| Recover an installation | [Troubleshoot by symptom](troubleshooting.md) or [restore a backup](operations.md#back-up-transfer-and-restore) |
-| Develop a client or change the code | [HTTP contract](../api.md), [workspace map](../architecture.md#rust-packages-and-ownership), [contributor setup](../../CONTRIBUTING.md) |
-| Assess a deployment | [Architecture](../architecture.md), [platforms and packages](platforms.md), [release gates](../reviews/rc1-results.md#remaining-actions-on-769b019) |
+Use SwissAddress to suggest streets, find entrances and check addresses against a Swiss Post directory. Run it on your own host and query it through the CLI, HTTP API or browser.
+
+[Try sample data](try.md){ .md-button .md-button--primary }
+[Make an API request](../api.md){ .md-button }
+
+## Choose a database
+
+<div class="backend-grid" markdown="1">
+
+<section markdown="1">
+
+### SQLite
+
+**One host, one file.** Start here for a small deployment with a single writer. No database server required.
+
+[Start locally](portable.md#start-with-sqlite) · [SQLite on NixOS](sqlite.md)
+
+</section>
+
+<section markdown="1">
+
+### PostgreSQL
+
+**Separate database roles.** Give the API read access and let a dedicated owner manage imports.
+
+[Local server](postgres.md) · [Existing server](postgres-remote.md)
+
+</section>
+
+<section markdown="1">
+
+### IBM Db2
+
+**Existing IBM infrastructure.** Connect a reader to an authorized server or build an isolated Community test guest.
+
+[Connect to Db2](first-address.md) · [Standalone guest](../../examples/greenfield/README.md)
+
+</section>
+
+</div>
+
+SQLite and PostgreSQL are **unreleased**. Stable 0.2.1 and prerelease 0.3.0-rc.1 use Db2 only.
 
 ## What to obtain
 
-1. **For a CLI or browser**, obtain the URL of an authorized SwissAddress service. Local archive inspection needs only the CLI and the original ZIP.
-2. **For a Db2 reader**, obtain an x86-64 Linux host, the full entitled IBM client, a compatible database with reader grants, and the approved connection and trust settings. [Client installation](db2-client.md#full-unmodified-installation)
-3. **For Db2 imports**, obtain an authorized original **Street directory with sorting data**, its independently recorded digest, and protected space for spools, Db2 logs, retained editions and backups. Keep the ZIP, backups and IBM installation in private custody. [Swiss Post download service](https://www.post.ch/en/customer-center/online-services/zopa/adress-und-geodaten/info) · [Database administration](database-administration.md)
+For [CLI access](install.md#install-the-cli), ask for the private API URL. For real data, [obtain and import the authorized ZIP](datasets.md). Db2 also requires an [entitled IBM client](db2-client.md). Keep the API private. It has no built-in access control.
 
-A new standalone database host has different licensing, storage and network prerequisites. Its measured guest configuration and capacity planning are in the [standalone guide](../../examples/greenfield/README.md). The 0.2.1 host examples explicitly pin the earlier schema 006 release.
+## Already running SwissAddress?
+
+[Configure a reader](../product.md) · [Back up or upgrade](maintenance.md) · [Troubleshoot a failure](troubleshooting.md) · [Contribute](development.md)

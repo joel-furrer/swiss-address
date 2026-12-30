@@ -1,4 +1,8 @@
-# Operate a standalone server
+# Monitor and recover a standalone Db2 server
+
+<span id="operate-a-standalone-server"></span>
+
+Use these procedures for the [dedicated NixOS guest](../../examples/greenfield/README.md). For a shared Rocky instance use the [native backup procedure](rocky-vm.md#backup-restore-and-updates).
 
 Run these checks in guest Bash. Service inspection is read-only. Use a root shell for Docker, systemd changes and private files. The examples assume the standalone configuration, an initialized client and its dedicated POSTDATA instance.
 
@@ -15,6 +19,14 @@ Run these checks in guest Bash. Service inspection is read-only. Use a root shel
 The candidate also provides explicit maintenance units, digest-pinned import scheduling and an optional offline backup timer. [Database administration](database-administration.md)
 
 ## Backup and restore
+
+Choose the workflow that matches your backup **before** creating a restore target. Both require downtime for an offline backup and storage authorized for the licensed data.
+
+| Backup | Restore target | Procedure |
+| --- | --- | --- |
+| Complete `set.XXXXXXXX` with `VERIFIED`, image, snapshot and checksums | Empty isolated instance, new POSTDR | [Backup and restore units](database-administration.md#offline-backup-and-isolated-restore) |
+| Manual IBM image and checksum | Existing isolated test guest, new POSTDR beside POSTDATA | [Transfer and verify](#back-up-transfer-and-restore) below |
+| Manual IBM image for an application upgrade | Empty rehearsal guest, new POSTDATA | [Rehearse the upgrade](../../examples/greenfield/README.md#rehearse-a-software-upgrade-on-a-separate-guest) |
 
 ```mermaid
 flowchart TD
@@ -38,33 +50,45 @@ A physical backup preserves history, generations and verification records. Reimp
 
 ## Restart and maintenance
 
-Record the active digest. In guest root Bash, restart the API with `systemctl restart swiss-address`. To restart Db2, first wait for writers to finish, then restart `docker-postdata`. Readiness can fail during database startup. Repeat the table checks until they pass and compare the digest. An ordinary rebuild or guest reboot uses the same persistent database volume and private credentials. Follow [startup troubleshooting](troubleshooting.md) if readiness fails to recover.
+1. Record the active digest with `swiss-address edition`.
+2. In guest root Bash restart the API with `systemctl restart swiss-address`. For a Db2 restart, first wait for writers to finish, then run `systemctl restart docker-postdata`. Readiness can fail during database startup.
+3. Repeat the checks above and compare the digest. For a site with remote TLS clients, [verify the server transport](db2-client.md#verify-tls-on-the-server) after recreation before admitting traffic.
+
+**Search returns 503 during cutover.** Db2 can hold the publication row while validating the edition. A read can time out even if the write succeeds. Check the selection in a fresh session. Never replay an import based on a read timeout. [Measured availability limits](../api.md#search-during-publication)
+
+An ordinary rebuild or guest reboot uses the same persistent database volume and private credentials. Follow [startup troubleshooting](troubleshooting.md) if readiness fails to recover.
 
 ## Back up, transfer and restore
 
-1. On the guest, reserve an idle window and stop writers. Follow the [offline backup and IBM image check](../../examples/greenfield/README.md#back-up-recover-and-uninstall). Keep the printed 14-digit timestamp. Record the current digest and the complete set of migration hashes privately.
-2. Export a copy for an authorized backup operator. In **guest root Bash**, enter the existing non-root SSH account and the timestamp from Db2. The account must be authorized to hold the complete licensed database. The commands create a new mode-0700 directory under that user's home.
+1. On the guest, reserve an idle window and stop writers. Follow the [offline backup and IBM image check](../../examples/greenfield/README.md#take-a-manual-offline-backup). Keep the printed 14-digit timestamp. Record the current digest and the complete set of migration hashes privately.
+2. Export a copy for an authorized backup operator. In **guest root Bash**, enter the existing non-root SSH account and the timestamp from Db2. The account must be authorized to hold the complete licensed database. Use a dedicated, private primary group for this account. Keep the export directory under root control. Check the group has no other users before continuing.
 
     ```bash
     set -euo pipefail
+    umask 077
     read -rp 'Backup operator login on this guest: ' operator
+    test "$(id -u -- "$operator")" -ne 0
+    group=$(id -g -- "$operator")
+    test "$group" -ne 0
     home_dir=$(getent passwd "$operator" | cut -d: -f6)
-    test -n "$home_dir"
-    test -d "$home_dir"
+    [[ $home_dir == /* && -d $home_dir ]]
     read -rp 'IBM backup timestamp: ' stamp
     [[ $stamp =~ ^[0-9]{14}$ ]]
     image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
-    test -s "/srv/postdata/backup/$image"
-    exchange="$home_dir/swiss-backup-$stamp"
-    test ! -e "$exchange"
-    install -d -m 0700 -o "$operator" "$exchange"
-    install -m 0400 -o "$operator" "/srv/postdata/backup/$image" "$exchange/$image"
-    (cd "$exchange" && sha256sum "$image" > "$image.sha256")
-    chown "$operator" "$exchange/$image.sha256"
-    chmod 0400 "$exchange/$image.sha256"
+    original="/srv/postdata/backup/$image"
+    test -s "$original"
+    exchange=$(mktemp -d /var/tmp/swiss-export.XXXXXXXX)
+    install -m 0440 -o root -g "$group" "$original" "$exchange/$image"
+    cmp "$original" "$exchange/$image"
+    chgrp "$group" "$exchange"
+    chmod 0750 "$exchange"
+    printf 'Export directory: %s\n' "$exchange"
+    sha256sum "$original"
     ```
 
-3. In **workstation Bash** as the backup operator, transfer the image to a separate access-controlled volume with sufficient free space, using your backup encryption policy. For recovery after loss of the hypervisor, choose storage on another physical system or independent backup media. Verify the guest's SSH host key. Keep the verified copy on this separate storage. For a drill, transfer it back to a fresh directory on the guest.
+    Retain the original SHA-256 independently in the protected backup record. Pass it and the export path to the operator over a trusted channel. Keep the original image unchanged during the drill.
+
+3. In **workstation Bash** as the backup operator, verify the SSH host key. Use an encrypted, access-controlled backup volume with enough free space on a separate system or independent medium.
 
     ```bash
     set -euo pipefail
@@ -72,36 +96,46 @@ Record the active digest. In guest root Bash, restart the API with `systemctl re
     read -rp 'Verified guest SSH login: ' guest
     read -rp 'IBM backup timestamp: ' stamp
     [[ $stamp =~ ^[0-9]{14}$ ]]
+    read -rp 'Export directory: ' exchange
+    [[ $exchange =~ ^/var/tmp/swiss-export[.][[:alnum:]]{8}$ ]]
+    read -rp 'Trusted original SHA-256: ' digest
+    [[ $digest =~ ^[0-9a-f]{64}$ ]]
     read -rp 'Existing secured backup volume directory: ' vault
     test -d "$vault"
     image=POSTDATA.0.db2inst1.DBPART000.$stamp.001
-    mkdir "$vault/$stamp"
-    cd "$vault/$stamp"
-    scp -o StrictHostKeyChecking=yes "$guest:swiss-backup-$stamp/$image" .
-    scp -o StrictHostKeyChecking=yes "$guest:swiss-backup-$stamp/$image.sha256" .
-    sha256sum -c "$image.sha256"
-    ssh -o StrictHostKeyChecking=yes "$guest" "umask 077; mkdir swiss-return-$stamp"
-    scp -o StrictHostKeyChecking=yes "$image" "$image.sha256" "$guest:swiss-return-$stamp/"
+    mkdir -- "$vault/$stamp"
+    cd -- "$vault/$stamp"
+    scp -o StrictHostKeyChecking=yes "$guest:$exchange/$image" .
+    printf '%s  %s\n' "$digest" "$image" | sha256sum --check --strict -
     ```
 
-    In the same **guest root Bash** session as step 2, verify the returned pair, place it under the existing private backup mount and validate that copy with IBM's tool.
+    Require `OK`. For the drill, send a copy back as the same operator.
+
+    ```bash
+    ssh -o StrictHostKeyChecking=yes "$guest" "umask 077; mkdir swiss-return-$stamp"
+    scp -o StrictHostKeyChecking=yes "$image" "$guest:swiss-return-$stamp/"
+    ```
+
+    In the **original guest root Bash** session, read the returned image as the unprivileged operator. Compare the private copy byte for byte with the original before handing it to Db2.
 
     ```bash
     returned="$home_dir/swiss-return-$stamp"
-    (cd "$returned" && sha256sum -c "$image.sha256")
-    cmp "$exchange/$image.sha256" "$returned/$image.sha256"
     restored=$(mktemp -d /srv/postdata/backup/drill.XXXXXXXX)
-    install -m 0400 "$returned/$image" "$restored/$image"
+    sudo -u "$operator" -- cat -- "$returned/$image" > "$restored/$image"
+    chmod 0400 "$restored/$image"
+    cmp "$original" "$restored/$image"
     inside=/backup/${restored##*/}
-    docker exec postdata chown -R db2inst1:db2iadm1 "$inside"
+    docker exec postdata chown db2inst1:db2iadm1 "$inside" "$inside/$image"
     docker exec postdata su - db2inst1 -c "db2ckbkp '$inside/$image'"
     ```
 
-4. Follow the [isolated restore procedure](../../examples/greenfield/README.md#back-up-recover-and-uninstall) with the new target alias and empty paths. In its `restore database` command substitute the verified `$inside` directory for `/backup`. Compare all expected ledger entries, the published digest and counts against the source. Use the isolated reader procedure below to repeat [API verification](../api.md). Retain the original installation until the restore has been checked.
+    Stop on any mismatch or image check failure. After successful transfer, remove only this temporary export with `unlink "$exchange/$image" && rmdir "$exchange"`. Retain the verified vault copy and the private recovery image.
+
+4. Follow the [same-guest restore procedure](../../examples/greenfield/README.md#restore-a-second-database-on-the-same-guest) with the new target alias and empty paths. In its `restore database` command substitute the verified `$inside` directory for `/backup`. Compare all expected ledger entries, the published digest and counts against the source. Use the isolated reader procedure below to repeat [API verification](../api.md). Retain the original installation until the restore has been checked.
 
 ## Verify a restored database through an isolated reader
 
-On the standalone guest, enter root Bash after restoring the backup into **POSTDR**. Keep the normal POSTDATA service on its existing port. The restored database contains the same reader grants and uses the same instance identities. Verify in a maintenance window; the verification reads the restore.
+These checks require **POSTDATA and POSTDR in the same instance**. Enter root Bash on the standalone guest after the manual restore. Keep the normal POSTDATA service on its existing port. The restored database contains the same reader grants and uses the same instance identities. Keep both databases under a maintenance fence during verification.
 
 1. Record the source and restored ledgers, active edition and nine view counts. The two files must match. Keep diagnostics in a private directory.
 
@@ -194,6 +228,9 @@ If a comparison fails, keep the private evidence and inspect `journalctl -u swis
 ## Upgrades and retirement
 
 Keep the tested host lockfile, generation, configuration and an independently verified backup. Build before switching. Rehearse schema changes on a restored database. IBM version changes require an IBM-supported upgrade path and a compatible client. [Upgrade and uninstall procedure](../../examples/greenfield/README.md#update-swissaddress-or-db2)
+
+!!! warning "Check schema compatibility before rolling back"
+    [Compare the binary and migration ledger](database-administration.md#check-binary-compatibility). If the previous binary cannot read the current ledger, keep the matching software in place and plan a separate restore. Account for writes since the backup.
 
 To undo the last software or configuration switch on the standalone example, run the following in **guest root Bash**. Use the guest console when a generation changes its IP or SSH settings. Check that the preceding generation is the one you intend to restore. The public flake output is named `postdata` even on a guest with another hostname.
 

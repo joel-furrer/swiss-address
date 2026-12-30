@@ -1,4 +1,8 @@
-# Service isolation and failure recovery
+# Isolate Db2 services and recover from failures
+
+<span id="service-isolation-and-failure-recovery"></span>
+
+For an active incident start with [cancellation and reconciliation](#cancellation-and-reconciliation). For an installation review, check [API restrictions](#api-host), [administrative authority](#administrative-trust-boundaries) and [private test authorization](#authorization-for-the-private-rehearsal).
 
 ## Credential and privilege boundaries
 
@@ -13,7 +17,9 @@ flowchart TD
 
 | Identity | Separate authority |
 | --- | --- |
-| Reader | Select published views. |
+| CHADDRR | Select published views, manifest and directory status. |
+| CHADDRW | Stage data and request independent verification. |
+| CHADDRV | Compare source fields and request verified first publication. |
 | CHADDRM | Apply migrations and perform guarded edition activation. |
 | Db2 instance owner | Administer authorizations and physical backups. |
 
@@ -58,18 +64,39 @@ Administrative systemd units have bounded start/stop deadlines, 0077 umask, zero
 
 ## Cancellation and reconciliation
 
-| Condition | Operational response |
-| --- | --- |
-| Database unavailable, network flaps or login stalls | Check /live and /ready separately. IBM [ConnectTimeout](https://www.ibm.com/docs/en/db2/11.5.x?topic=keywords-connecttimeout) permits one extra timer second. [ReceiveTimeout](https://www.ibm.com/docs/en/db2/11.5.x?topic=cck-receivetimeout) excludes connection establishment. The API and doctor enforce login_seconds plus one second from dispatch to the login acknowledgement or login error. A blocked read-only child is terminated and reaped before its permit returns. HTTP also limits total connection time. The statement timeout still depends on the driver. Use an outer deadline for standalone doctor after login. On systemd stop, KillMode=mixed lets the listener drain requests before closing idle sessions, with up to one second for driver disconnect. The final systemd deadline covers the whole cgroup. |
-| Missing or malformed credentials | For API file sources use a root-owned 0400/0600 file or the secret provider's equally restrictive ACL. LoadCredential isolates its snapshot. Source ACLs remain the provider's responsibility. The local Db2 bootstrap explicitly checks root ownership and rejects any group/other mode bits. Atomically replace file sources. Restart the consuming unit for a new snapshot. Validate readiness. Never grant another role read access to diagnose a credential. |
-| Missing image, mount, storage or engine | Inspect docker.service, the digest, verified mount and ownership receipts. Restore the exact prerequisite. An incomplete initialization requires reconciliation before another attempt. Do not remove receipts or initialize a replacement data directory. |
-| Maintenance contention or lost Docker client | Units take a nonblocking host directory lock. Managed mutating container commands also acquire a nonblocking lock on /run/postdata-maintenance **inside the admitted container**. The directory is 0550, owned by chaddrm with group chaddrw. The reader cannot open it. A missing directory or incorrect owner/mode fails admission. When upgrading an earlier container, drain clients and utilities, verify its image, backed-up storage and receipts, then restart the admitted docker-postdata unit in the agreed maintenance window to run the updated identity hook. Check health before starting administration. The flock parent survives loss of the host client while its command runs. A new command fails admission while the lock is held. After a reboot, container replacement or utility detach, inspect instance utilities, sessions and durable outcomes before resuming. |
-| External DBA, independent hosts or storage | Filesystem locks cover participating processes on the same kernel and inode. Reserve the maintenance window across clients and external operators. Database transactions, import lease, expected-edition checks and Db2's offline utility exclusion protect their specific operations. An uncontrolled restore, DDL, privileged change or storage replacement requires isolation and a fresh compatibility check. |
-| Disk full, bad permissions, backup or transfer failure | Inspect the intended mount, capacity, owner, modes, any new partial set and reader-resume receipt. Keep previous verified backups. Restore the intended service state, repair prerequisites, then take a fresh backup during a new authorized window. |
-| Interrupted import, failed statistics or publication | Preserve work and receipts. Compare current publication, source hash, attempt and native utility status. Use the documented import recovery workflow. If the publication commit outcome is unknown, verify the active edition on a fresh session before retrying. |
-| Interrupted migration or restore | Keep readers and writers drained, retain receipts, inspect ledger, hashes, database identity and storage. Escalate uncertain outcomes to the database operator. A generation rollback changes software. Restore database state only from a verified backup into an approved target. |
-
 For a failed unit, start with `systemctl show swiss-address-import.service -p Result -p InvocationID -p ExecMainStatus` and the private journal for that invocation. On the admitted local server, `docker --host unix:///run/docker.sock inspect --format '{{.Id}} {{.State.Status}} {{.State.Health.Status}}' postdata` reports engine state without dumping the bootstrap environment. Check the target identity and durable receipts before repeating a mutating command.
+
+### Import stopped or publication acknowledgement lost
+
+Preserve work and receipts. Compare current publication, source hash, attempt and native utility status. Follow the [reconciliation table](database-administration.md#resolve-a-failed-or-uncertain-import) using a fresh connection. A later activation can supersede a committed import. The current edition alone cannot settle a lost reply.
+
+### Migration, restore or backup failed
+
+Keep readers and writers drained, retain receipts, inspect ledger, hashes, database identity and storage. Escalate uncertain outcomes to the database operator. A generation rollback changes software. Restore database state only from a verified backup into an approved target. [Check binary compatibility](database-administration.md#check-binary-compatibility).
+
+**Disk full, permissions or transfer failure.** Inspect the intended mount, capacity, owner, modes, any new partial set and reader-resume receipt. Keep previous verified backups. Restore the intended service state, repair prerequisites, then take a fresh backup during a new authorized window. [Verify the backup set](database-administration.md#create-and-protect-a-verified-set).
+
+### Database unavailable or login stalled
+
+Check `/api/v1/live` and `/api/v1/ready` separately. IBM [ConnectTimeout](https://www.ibm.com/docs/en/db2/11.5.x?topic=keywords-connecttimeout) permits one extra timer second. [ReceiveTimeout](https://www.ibm.com/docs/en/db2/11.5.x?topic=cck-receivetimeout) excludes connection establishment. The API and doctor enforce login_seconds plus one second from dispatch to the login acknowledgement or login error. A blocked read-only child is terminated and reaped before its permit returns. HTTP also limits total connection time. The statement timeout still depends on the driver. The [development CLI diagnostic deadline](db2-client.md#diagnostic-timeout) also covers work after login.
+
+On systemd stop, KillMode=mixed lets the listener drain requests before closing idle sessions, with up to one second for driver disconnect. The final systemd deadline covers the whole cgroup.
+
+### Credential absent or rejected
+
+For API file sources use a root-owned 0400/0600 file or the secret provider's equally restrictive ACL. LoadCredential isolates its snapshot. Source ACLs remain the provider's responsibility. The local Db2 bootstrap explicitly checks root ownership and rejects any group/other mode bits. Atomically replace file sources. Restart the consuming unit for a new snapshot. Validate readiness. Never grant another role read access to diagnose a credential. [Rotate a reader password](db2-client.md#rotate-a-reader-password).
+
+### Container missing or maintenance blocked
+
+Inspect docker.service, the digest, verified mount and ownership receipts. Restore the exact prerequisite. An incomplete initialization requires reconciliation before another attempt. Do not remove receipts or initialize a replacement data directory. [Inspect the instance](db2-server.md#initialize-start-and-adopt).
+
+Units take a nonblocking host directory lock. Managed mutating container commands also acquire a nonblocking lock on /run/postdata-maintenance **inside the admitted container**. The directory is 0550, owned by chaddrm with group chaddrw. The reader cannot open it. A missing directory or incorrect owner/mode fails admission.
+
+When upgrading an earlier container, drain clients and utilities, verify its image, backed-up storage and receipts, then restart the admitted docker-postdata unit in the agreed maintenance window to run the updated identity hook. Check health before starting administration.
+
+The flock parent survives loss of the host client while its command runs. A new command fails admission while the lock is held. After a reboot, container replacement or utility detach, inspect instance utilities, sessions and durable outcomes before resuming.
+
+Filesystem locks cover participating processes on the same kernel and inode. Reserve the maintenance window across clients and external operators. Database transactions, import lease, expected-edition checks and Db2's offline utility exclusion protect their specific operations. An uncontrolled restore, DDL, privileged change or storage replacement requires isolation and a fresh compatibility check.
 
 Public VM and synthetic utility tests cover OS boundaries and failure handling. Database outcome, timing, locks and utility interruption require an entitled disposable environment. [Private qualification](database-administration.md#private-qualification)
 
@@ -89,4 +116,6 @@ Supply one approval naming the permitted operations, participating machines and 
 
 A source-only 12.1.5 to 12.1.6 rehearsal does not qualify a restored instance. Obtain site entitlement and explicit approval for the exact image pair before acquiring or running it. Record both immutable digests, original database and backup identities, server settings, client and trust inventory. Keep the recovery source offline and unchanged.
 
-Restore the baseline on an empty isolated target with the original server build. Verify checksums, ledger, publication generation, selected and retained identities, fields, grants, traversal ACLs, authenticated searches and positive and negative validation. Preserve that checkpoint. Rehearse the supported upgrade on a separate authorized copy, repeat those comparisons and restart and TLS checks, then demonstrate recovery from the untouched baseline. Stop on any divergence and discard plans based on the other history. Record recovery time and data loss against site objectives.
+1. **Restore.** Use the original server build on an empty isolated target. Verify checksums, ledger, publication generation, selected and retained identities, fields, grants, traversal ACLs, authenticated searches and positive and negative validation. Preserve that checkpoint.
+2. **Upgrade.** Use a separate authorized copy. Repeat those comparisons after the supported upgrade and restart. [Check TLS after recreation](db2-server.md#check-remote-tls-after-recreation) before admitting remote clients.
+3. **Recover.** Demonstrate recovery from the untouched baseline. Stop on any divergence and discard plans based on the other history. Record recovery time and data loss against site objectives.

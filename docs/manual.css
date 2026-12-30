@@ -1,0 +1,112 @@
+/* Keep Material's navigation, responsive drawers and palette switcher. */
+:root {
+    --md-text-font: system-ui;
+    --md-code-font: ui-monospace, "Cascadia Code", monospace;
+}
+body[data-md-color-scheme="default"] {
+    --md-typeset-color: #1e2e3f;
+    --md-default-fg-color--light: #45596c;
+    --md-typeset-a-color: #00665f;
+    --md-accent-fg-color: #00564e;
+    --manual-focus: #8d3800;
+    --manual-rule: #d4dee4;
+    --manual-panel: #f5f8f9;
+    --manual-mark: #c52d38;
+}
+body[data-md-color-scheme="slate"] {
+    --md-typeset-color: #e1e9f1;
+    --md-default-fg-color--light: #b7c5d5;
+    --md-typeset-a-color: #73dfcc;
+    --md-accent-fg-color: #a2f4e4;
+    --manual-focus: #ffcc83;
+    --manual-rule: #445062;
+    --manual-panel: #262d39;
+    --manual-mark: #ff8389;
+}
+.md-header__button.md-logo { color: var(--manual-mark); }
+.md-header__title { font-weight: 650; }
+.md-header__source .md-source__repository { font-size: .72rem; }
+.md-tabs { border-bottom: 1px solid var(--manual-rule); }
+.md-tabs__link { opacity: 1; font-weight: 520; }
+.md-tabs__item--active { box-shadow: inset 0 -3px var(--manual-mark); }
+.md-tabs__item--active .md-tabs__link { font-weight: 720; }
+.md-sidebar .md-nav__link { line-height: 1.45; }
+.md-sidebar .md-nav__link--active { font-weight: 720; }
+.md-typeset { line-height: 1.65; }
+.md-typeset h1, .md-typeset h2, .md-typeset h3 {
+    color: var(--md-typeset-color);
+    letter-spacing: -.025em;
+    font-weight: 650;
+    line-height: 1.24;
+    text-wrap: balance;
+}
+.md-typeset h1 { margin-bottom: .65em; font-size: clamp(1.4rem, 3.2vw, 1.82rem); }
+.md-typeset h2 { margin: 1.75em 0 .5em; font-size: 1.44em; }
+.md-typeset h3 { margin: 1.4em 0 .45em; font-size: 1.16em; }
+.md-typeset :is(p, li, td, th, dd) a:not(.md-button, .headerlink) {
+    text-decoration: underline;
+    text-decoration-thickness: .065em;
+    text-underline-offset: .17em;
+}
+.md-typeset :is(p, li, td) a:hover { text-decoration-thickness: .13em; }
+.md-typeset .md-button {
+    font-size: .76rem;
+    color: var(--md-typeset-a-color);
+    border: 1px solid var(--md-typeset-a-color);
+    border-radius: .32rem;
+    padding: .57em 1.1em;
+    margin: .25em .4em .25em 0;
+}
+.md-typeset .md-button--primary, .md-typeset .md-button:is(:hover, :focus) {
+    background: var(--md-typeset-a-color);
+    color: var(--md-default-bg-color);
+}
+.md-typeset .md-button--primary:hover { background: var(--md-accent-fg-color); }
+.md-typeset pre > code { border: 1px solid var(--manual-rule); border-radius: .3rem; }
+.md-typeset table:not([class]) { font-size: .72rem; line-height: 1.48; }
+.md-typeset table:not([class]) th { background: var(--manual-panel); }
+.md-typeset table:not([class]) :is(th, td) { padding: .72em .85em; }
+.md-typeset table:not([class]) code { font-size: 1em; overflow-wrap: anywhere; }
+.md-typeset .md-typeset__scrollwrap { overscroll-behavior-inline: contain; }
+.md-typeset .backend-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: .9rem;
+    margin: .85rem 0 1.1rem;
+}
+.backend-grid section {
+    padding: 1rem;
+    border: 1px solid var(--manual-rule);
+    border-radius: .45rem;
+    display: flex;
+    flex-direction: column;
+}
+.md-typeset .backend-grid h3 { margin: 0; font-size: 1.3em; }
+.md-typeset .backend-grid p { font-size: .75rem; }
+.md-typeset .backend-grid p:last-child { margin: auto 0 0; font-weight: 600; }
+.md-typeset:has(.backend-grid) > p:first-of-type { max-width: 68ch; font-size: .9rem; }
+.md-typeset:has(.backend-grid) h2 { margin-top: 1.1em; }
+body :is(a, button, summary, input, label):focus-visible {
+    outline: 3px solid var(--manual-focus);
+    outline-offset: 3px;
+}
+@media (max-width: 40em) {
+    .md-typeset .backend-grid { gap: .6rem; }
+    .backend-grid section { padding: .8rem; }
+    .md-typeset .backend-grid p { margin-block: .5em .75em; }
+    .md-typeset table:not([class]) :is(th, td) { padding: .65em; }
+}
+/* The results viewport is focusable even after closing search with Escape. */
+#__search:not(:checked) ~ .md-header .md-search__scrollwrap { visibility: hidden; }
+.md-copyright { color: #c7cbd1; }
+body[data-md-color-scheme="slate"] {
+    --md-code-hl-number-color: #ff9786;
+    --md-code-hl-function-color: #bbaaff;
+    --md-code-hl-constant-color: #bbaaff;
+}
+.md-typeset .highlight .nb { color: var(--md-code-hl-function-color); }
+@media (max-width: 76.234375em) {
+    /* Avoid snapping to a heading while its contents panel moves to the side rail. */
+    .md-sidebar--primary .md-nav--primary .md-nav__title ~ .md-nav__list { scroll-snap-type: none; }
+    .md-sidebar--primary label:focus-visible { outline-offset: -3px; }
+}

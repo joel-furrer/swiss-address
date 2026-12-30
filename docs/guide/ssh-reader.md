@@ -21,7 +21,9 @@ flowchart TD
 from="192.0.2.20",restrict,port-forwarding,permitopen="127.0.0.1:25010" ssh-ed25519 PUBLIC_KEY
 ```
 
-4. Restrict the SSH account itself to local forwarding. OpenSSH's permission to forward a port also allows remote forwarding unless the server restricts the direction. Put this scoped block **after** the existing global settings and applicable Match blocks. Keep an authenticated administrator session open. Compare `sshd -T -C user=NAME,host=localhost,addr=192.0.2.20` for this account and existing administrators before reloading.
+### Restrict SSH forwarding
+
+Restrict the SSH account itself to local forwarding. OpenSSH's permission to forward a port also allows remote forwarding unless the server restricts the direction. Put this scoped block **after** the existing global settings and applicable Match blocks. Keep an authenticated administrator session open. Compare `sshd -T -C user=NAME,host=localhost,addr=192.0.2.20` for this account and existing administrators before reloading.
 
 ```text
 Match User sarcfwd
@@ -56,8 +58,13 @@ sudo sshd -t &&
 | `forward_key` | Private key matching the restricted authorized key | Tunnel |
 | `reader-password` | One line containing the dedicated Db2 reader password | API |
 
-3. Copy the complete [SSH reader module](../../examples/nixos/rocky-ssh-reader.nix) and [external IBM runtime module](../../examples/nixos/ibm-client-runtime.nix) beside the host configuration. Pass the flake inputs through `specialArgs` and add `./rocky-ssh-reader.nix` to the host's module list. Replace the sample host, ports, database and reader. The managed DSN is longer than a Db2 catalog alias. The API and forward bind to loopback. No firewall rule is added.
-4. Build, review, then activate the [existing host flake](first-address.md#connect-the-remote-reader). Both units start at boot. The reader wants the tunnel and starts after the SSH process. Readiness exercises the complete connection. The tunnel reconnects after SSH exits, with keepalives to detect a lost peer.
+### Activate and test the tunnel
+
+Use this profile in place of the direct TLS reader. Do not expose a plaintext Db2 port across the network.
+
+Copy the complete [SSH reader module](../../examples/nixos/rocky-ssh-reader.nix) and [external IBM runtime module](../../examples/nixos/ibm-client-runtime.nix) beside the host configuration. Pass the flake inputs through `specialArgs` and add `./rocky-ssh-reader.nix` to the host's module list. Replace the sample host, ports, database and reader. The managed DSN is longer than a Db2 catalog alias. The API and forward bind to loopback. No firewall rule is added.
+
+Build, review, then activate the [existing host flake](first-address.md#build-and-activate). Apply the SSH checks below in place of the direct TLS checks. Both units start at boot. The reader wants the tunnel and starts after the SSH process. Readiness exercises the complete connection. The tunnel reconnects after SSH exits, with keepalives to detect a lost peer.
 
 ```bash
 systemctl is-active \

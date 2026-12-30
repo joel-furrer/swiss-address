@@ -1,27 +1,17 @@
 # SwissAddress documentation
 
-Start a [SQLite or PostgreSQL directory](guide/portable.md) from the development checkout. See the [storage decision](adr/0005-portable-directory.md) and [qualification evidence](reviews/portable-results.md) before deployment.
+[Choose a manual version](https://joel-furrer.github.io/swiss-address/) or [start with the development guide](guide/index.md). Stable 0.2.1 and prerelease 0.3.0-rc.1 support Db2. SQLite and PostgreSQL are available in the unreleased development version.
 
-For the schema 010 release candidate, start with the [operator manual](guide/index.md), [first installation](guide/first-address.md) or [architecture and data lifecycle](architecture.md). The historical release links below identify their own versions.
-
-[Public operator manual](https://joel-furrer.github.io/swiss-address/) · [Independent installation qualification](qualification.md) · [Build and preview the site](guide/development.md#build-and-preview-the-manual)
-
-| Task | Start here |
-| --- | --- |
-| Install the CLI and make a first request | [Release quick start](../README.md#install-the-cli) |
-| Add the CLI or read-only API to a NixOS host | [Host Flake input and package](../examples/greenfield/README.md#quick-start), [existing Db2 configuration](../examples/nixos.nix) |
-| Install an independent NixOS system | [Greenfield installation](../examples/greenfield/README.md), [private network and TLS proxy options](../examples/greenfield/web-access.md) |
-| Connect to an existing Db2 server | [Managed ODBC and private IBM media](guide/db2-client.md), [external DSN](product.md#configure-a-reader), [database provisioning and migration](product.md#independent-database-preparation), [settings and defaults](product.md#server-configuration) |
-| Import an authorized edition | [Obtain and inspect the complete ZIP](product.md#initial-import-and-update), [writer configuration and publication](product.md#edition-management) |
-| Update, roll back or recover | [Edition management](product.md#edition-management), [upgrade procedure](product.md#upgrades-and-recovery), [offline backup and isolated restore](../examples/greenfield/README.md#back-up-recover-and-uninstall) |
-| Query or integrate | [CLI reference](cli.md), [HTTP API](api.md), [OpenAPI schemas](openapi.json), [Rust client](product.md#native-rust-integration) |
-| Understand the implementation | [Architecture and workspace map](architecture.md), [source format and routing rules](data/discovery.md), [design decisions](adr/) |
-| Contribute and verify changes | [Contributor guide](../CONTRIBUTING.md), [functional requirements](requirements.md), [release qualification](acceptance.md) |
-| Use the German teaching material | [Präsentation, Live-Demo und Übungen](presentation/README.md) |
+- [Try the sample directory](guide/try.md) or [install the CLI](guide/install.md).
+- Deploy [SQLite](guide/sqlite.md), [local PostgreSQL](guide/postgres.md), [remote PostgreSQL](guide/postgres-remote.md) or [IBM Db2](guide/first-address.md).
+- [Import a delivery](guide/datasets.md), [back up and restore](guide/maintenance.md) or [diagnose a failure](guide/troubleshooting.md).
+- [Use the HTTP API](api.md), [inspect OpenAPI](openapi.json) or [read the CLI reference](cli.md).
+- [Preview the manual](guide/development.md#build-and-preview-the-manual), [edit a guide](guide/style.md) or [contribute](../CONTRIBUTING.md).
+- [German teaching material](presentation/README.md) remains separate from the operator manual.
 
 ## Development release review
 
-Use the [release acceptance matrix and upgrade notes](reviews/release-acceptance.md) for the frozen product and the proposed forward correction. The [development manual](https://joel-furrer.github.io/swiss-address/development/) follows main. The release selector preserves the pinned stable and prerelease manuals. Use the [independent acceptance checklist](reviews/final-acceptance.md) for the next decision.
+[Release acceptance matrix](reviews/release-acceptance.md) · [Independent acceptance](reviews/final-acceptance.md) · [Architecture](architecture.md) · [Requirements](requirements.md) · [Data and routing](data/discovery.md)
 
 ## Repository map
 

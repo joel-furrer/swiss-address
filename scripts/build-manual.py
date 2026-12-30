@@ -53,7 +53,69 @@ def command_reference(cli_guide):
             pending.extend((*args, name) for name in names if name != "help")
         elif not re.search(r"`" + re.escape(" ".join(args)) + r"(?:`| )", cli_guide):
             raise ValueError(f"Missing operator CLI reference for {args}")
-    return "# Executable command help\n\n" + "\n\n".join(sections)
+    return (
+        "# Executable command help\n\n"
+        "Use the [CLI examples](../docs/cli.md) for complete tasks. "
+        "Find a subcommand below for its exact arguments, defaults and flags. "
+        "This page comes from the full executable in this build.\n\n"
+        + "\n\n".join(sections)
+    )
+
+
+def option_reference(options):
+    groups = {
+        "Reader and listener": ("enable", "backend", "package", "listen", "openFirewall", "settings"),
+        "SQLite": ("sqlite",),
+        "PostgreSQL": ("postgres",),
+        "Database credentials and Db2 connection": ("database",),
+        "Db2 ODBC driver": ("odbc",),
+        "Migration and import": ("migration", "importer"),
+        "Db2 administration and restore": ("admin", "provisioning", "backup", "statistics", "recovery"),
+        "Db2 Community server": (),
+    }
+    rows = {title: [] for title in groups}
+    for opt in sorted(options, key=lambda o: o["name"]):
+        name = opt["name"]
+        module, field = name.split(".", 2)[1:]
+        if module == "swiss-address-db2":
+            title = "Db2 Community server"
+        else:
+            section = field.split(".")[0]
+            title = next((key for key, prefixes in groups.items() if section in prefixes), None)
+            if title is None:
+                raise ValueError(f"Missing guide section for {name}")
+        default = json.dumps(opt["default"])
+        rows[title].append(
+            f'| `{field}`<br>{opt["type"]} | Default `{default}`<br>{opt["description"]} |'
+        )
+    lines = [
+        "# NixOS module options", "",
+        "Use the prefix above each table with the option in the first column. "
+        'For example, set `services.swiss-address.backend = "sqlite";` in the host module. '
+        "Defaults reflect an unconfigured module. A backend or demo selection can change "
+        "the package. A `null` default means unset. "
+        "Check the [deployment examples](../docs/guide/examples.md) for required combinations.",
+    ]
+    for title, records in rows.items():
+        prefix = "swiss-address-db2" if title == "Db2 Community server" else "swiss-address"
+        lines.extend([
+            "", f"## {title}", "", f"Prefix `services.{prefix}.`", "",
+            "| Option and type | Default and purpose |", "| --- | --- |", *records,
+        ])
+    return "\n".join(lines) + "\n"
+
+
+def include_examples(content, root, assets):
+    def include(match):
+        path = match[1]
+        if path not in assets or not path.endswith(".nix"):
+            raise ValueError(f"Expected a published Nix example, got {path}")
+        return "```nix\n" + (root / path).read_text().rstrip() + "\n```"
+
+    content = re.sub(r"^<!-- include: (.+?) -->$", include, content, flags=re.M)
+    if re.search(r"^ *<!-- include:", content, re.M):
+        raise ValueError("Example include must occupy its own unindented line")
+    return content
 
 
 class References(HTMLParser):
@@ -96,7 +158,10 @@ def check_rendered(site, base):
 def build(root, options, site, work):
     config = yaml.safe_load((root / "mkdocs.yml").read_text())
     pages = work / "pages"
-    sources = {name: name for name in navigation(config["nav"])}
+    routes = list(navigation(config["nav"]))
+    if len(set(routes)) != len(routes):
+        raise ValueError("Each manual page must appear exactly once in navigation")
+    sources = {name: name for name in routes}
     sources["docs/guide/index.md"] = "index.md"
     del sources["index.md"]
     assets = ["LICENSE", "docs/mermaid-LICENSE.txt", "docs/openapi.json", "examples/config.toml", "examples/nixos.nix", "examples/nixos-importer.nix"]
@@ -108,7 +173,7 @@ def build(root, options, site, work):
         raise ValueError("Standalone example archive must match the locked public release")
     version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     assert subprocess.check_output(["swiss-address", "--version"], text=True).strip() == f"swiss-address {version}"
-    config["site_name"] += " " + version
+    config["site_name"] += " · Development"
     revision = os.environ["documentationRevision"]
     source_ref = "main"
     if re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -120,8 +185,14 @@ def build(root, options, site, work):
     diagram_assets = pages / "assets" / "diagrams"
     diagram_assets.mkdir(parents=True)
     shutil.copyfile(os.environ["mermaidBundle"], diagram_assets / "mermaid.min.js")
+    shutil.copyfile(root / "docs/navigation.js", pages / "assets/navigation.js")
+    shutil.copyfile(root / "docs/manual.css", pages / "assets/manual.css")
     shutil.copyfile(root / "docs/diagrams.js", diagram_assets / "init.js")
     shutil.copyfile(root / "docs/diagrams.css", diagram_assets / "diagrams.css")
+    partials = work / "overrides" / "partials"
+    partials.mkdir(parents=True)
+    shutil.copyfile(root / "docs/source.html", partials / "source.html")
+    config["theme"]["custom_dir"] = "overrides"
     theme = distribution("mkdocs-material")
     notices = pages / "assets" / "notices"
     notices.mkdir()
@@ -143,11 +214,7 @@ def build(root, options, site, work):
             dst.write_text(command_reference((root / "docs/cli.md").read_text()))
             continue
         if dest == "reference/options.md":
-            lines = ["# NixOS module options", "Options from the application and optional database modules in this checkout.", "| Option | Type | Default | Purpose |", "| --- | --- | --- | --- |"]
-            for opt in sorted(json.loads(options.read_text()), key=lambda o: o["name"]):
-                name = opt["name"]
-                lines.append(f'| `{name}` | {opt["type"]} | `{json.dumps(opt["default"])}` | {opt["description"]} |')
-            dst.write_text("\n\n".join(lines[:2]) + "\n\n" + "\n".join(lines[2:]) + "\n")
+            dst.write_text(option_reference(json.loads(options.read_text())))
             continue
         def link(match):
             raw = match[1]
@@ -171,13 +238,24 @@ def build(root, options, site, work):
         )
         # Adjacent diagrams share a row when the article has room for both.
         content = content.replace('</figure></div>\n\n<div class="diagram-grid"><figure', '</figure><figure')
+        content = include_examples(content, root, assets)
+        if dest == "index.md":
+            content = "---\nhide: [navigation, toc]\n---\n" + content
+        elif dest.startswith(("docs/reviews/", "docs/adr/")) or dest == "docs/qualification.md":
+            # Keep evidence searchable without crowding out operational procedures.
+            content = "---\nsearch:\n    boost: 0.15\n---\n" + content
         dst.write_text(content)
     (work / "mkdocs.yml").write_text(yaml.safe_dump(config, sort_keys=False))
     subprocess.run(["mkdocs", "build", "--strict", "--site-dir", str(site)], cwd=work, check=True)
     check_rendered(site, config["site_url"])
     index = json.loads((site / "search/search_index.json").read_text())
-    if not index["docs"]:
-        raise ValueError("Empty full-text index")
+    indexed = {doc["location"].split("#")[0] for doc in index["docs"]}
+    for route in routes:
+        page = Path(route)
+        expected = page.parent if page.stem in {"index", "README"} else page.with_suffix("")
+        location = expected.as_posix() + "/" if expected.parts else ""
+        if location not in indexed:
+            raise ValueError(f"Page missing from full-text search: {route}")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ site_name: SwissAddress
 site_url: https://joel-furrer.github.io/swiss-address/
 site_description: Install and operate a self-hosted Swiss postal address service.
 repo_url: https://github.com/joel-furrer/swiss-address
-repo_name: SwissAddress on GitHub
+repo_name: Source on GitHub
 docs_dir: pages
 strict: true
 theme:
@@ -14,7 +14,9 @@ theme:
     features:
         - content.code.copy
         - navigation.footer
-        - navigation.sections
+        - navigation.tabs
+        - navigation.path
+        - search.suggest
         - search.highlight
     palette:
         - media: "(prefers-color-scheme)"
@@ -40,6 +42,7 @@ plugins:
 markdown_extensions:
     - admonition
     - attr_list
+    - md_in_html
     - pymdownx.highlight
     - pymdownx.superfences
     - tables
@@ -54,47 +57,57 @@ validation:
         anchors: warn
 extra_css:
     - assets/diagrams/diagrams.css
+    - assets/manual.css
 extra_javascript:
+    - assets/navigation.js
     - assets/diagrams/mermaid.min.js
     - assets/diagrams/init.js
 nav:
-    - Start here: index.md
-    - Tutorials:
-          - SQLite and PostgreSQL from source: docs/guide/portable.md
-          - First Db2 installation and first address: docs/guide/first-address.md
-          - Rocky and NixOS installation commands: docs/guide/rocky-vm.md
-          - Standalone NixOS with Db2: examples/greenfield/README.md
-    - How-to guides:
-          - Install and update the CLI or API: docs/guide/install.md
-          - Configure the IBM client, ODBC and TLS: docs/guide/db2-client.md
-          - Connect through restricted SSH: docs/guide/ssh-reader.md
-          - Run a local Db2 server: docs/guide/db2-server.md
-          - Select a deployment profile: docs/guide/examples.md
-          - Configure private HTTP and HTTPS: examples/greenfield/web-access.md
-          - Import and reconcile a delivery: docs/guide/datasets.md
-          - Provision, migrate or roll back: docs/guide/database-administration.md
-          - Monitor, back up and restore: docs/guide/operations.md
-          - Manage credentials and recover a service: docs/guide/security-and-recovery.md
-          - Troubleshoot a failure: docs/guide/troubleshooting.md
+    - Get started: index.md
+    - Installation:
+          - Try the sample directory: docs/guide/try.md
+          - CLI and NixOS setup: docs/guide/install.md
+          - SQLite quick start: docs/guide/portable.md
+          - SQLite on NixOS: docs/guide/sqlite.md
+          - Local PostgreSQL: docs/guide/postgres.md
+          - Remote PostgreSQL: docs/guide/postgres-remote.md
+          - Existing Db2 server: docs/guide/first-address.md
+          - Db2 on Rocky Linux: docs/guide/rocky-vm.md
+          - Standalone Db2 guest: examples/greenfield/README.md
+    - Configuration:
+          - Application settings: docs/product.md
+          - NixOS examples: docs/guide/examples.md
+          - Private HTTP and HTTPS: examples/greenfield/web-access.md
+          - IBM client and TLS: docs/guide/db2-client.md
+          - Db2 over SSH: docs/guide/ssh-reader.md
+          - Local Db2 instance: docs/guide/db2-server.md
+    - Operations:
+          - Import and update data: docs/guide/datasets.md
+          - Backup and upgrades: docs/guide/maintenance.md
+          - Troubleshooting: docs/guide/troubleshooting.md
+          - SQLite and PostgreSQL: docs/guide/portable-operations.md
+          - Db2 administration: docs/guide/database-administration.md
+          - Standalone Db2 recovery: docs/guide/operations.md
+          - Security and credentials: docs/guide/security-and-recovery.md
     - Reference:
-          - Configuration files and environment: docs/product.md
-          - NixOS module options: reference/options.md
-          - CLI commands: docs/cli.md
-          - Executable help: reference/commands.md
           - HTTP API and OpenAPI: docs/api.md
-          - Flake outputs and runtime requirements: docs/guide/platforms.md
-          - Database objects and privileges: db/README.md
-    - Explanation:
-          - Architecture and data lifecycle: docs/architecture.md
-          - Backend and publication design: docs/adr/0005-portable-directory.md
-          - Deployment, migration and recovery decisions: docs/adr/0004-nixos-deployment.md
-    - Contributors and maintainers:
-          - Development and manual preview: docs/guide/development.md
-          - Contributing and releases: CONTRIBUTING.md
-          - Candidate acceptance: docs/reviews/final-acceptance.md
-          - Accessibility walkthrough: docs/reviews/accessibility.md
-          - Rust coverage: docs/reviews/coverage.md
-          - Portable qualification: docs/reviews/portable-results.md
-          - Release acceptance: docs/reviews/rc1-results.md
-          - Independent installation evidence: docs/qualification.md
-          - Security reporting: SECURITY.md
+          - CLI examples: docs/cli.md
+          - Command flags: reference/commands.md
+          - NixOS options: reference/options.md
+          - Packages and platforms: docs/guide/platforms.md
+          - Db2 objects and grants: db/README.md
+    - Development:
+          - Build and preview: docs/guide/development.md
+          - Contributing: CONTRIBUTING.md
+          - Writing guides: docs/guide/style.md
+          - Report a vulnerability: SECURITY.md
+          - Architecture: docs/architecture.md
+          - Storage design: docs/adr/0005-portable-directory.md
+          - Deployment design: docs/adr/0004-nixos-deployment.md
+          - Qualification:
+                - Candidate acceptance: docs/reviews/final-acceptance.md
+                - Accessibility: docs/reviews/accessibility.md
+                - Test coverage: docs/reviews/coverage.md
+                - Portable results: docs/reviews/portable-results.md
+                - RC1 results: docs/reviews/rc1-results.md
+                - Installation evidence: docs/qualification.md

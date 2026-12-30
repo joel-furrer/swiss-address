@@ -1,21 +1,34 @@
-# First installation and first address
+# Connect a NixOS reader to an existing Db2 server
 
-Choose the NixOS or Rocky reader path. Complete database administration on a dedicated rehearsal target. Shell examples use Bash. Use a terminal on the named machine for each step.
+<span id="first-installation-and-first-address"></span>
+
+Run the API and optional browser on a NixOS host. Keep the database, writer, verifier, migrations and backups on the Db2 host. The reader needs no Docker daemon or database administrator credentials.
+
+| Your starting point | Follow |
+| --- | --- |
+| Existing Db2 server with a TLS listener | [Install on NixOS](#install-on-nixos) below |
+| Existing server reachable only through SSH | [Restricted SSH reader](ssh-reader.md) |
+| API on the Rocky database host | [Rocky installation](#install-on-rocky-linux) |
+| New non-production instance and API on one VM | [Standalone Db2 guest](../../examples/greenfield/README.md) |
+| Existing API URL | [Validate the first address](#validate-the-first-address) |
 
 ## Install on NixOS
 
-**Goal.** Run the candidate CLI on the laptop. You need x86-64 NixOS, flakes and access to the published source. These checks work before connecting to Db2.
+Use x86-64 NixOS with flakes and Bash. Ask the DBA for a dedicated UTF-8 database with a [compatible ledger](database-administration.md#create-and-upgrade), reader grants, TLS hostname, port and issuing CA. The example uses database `CHADDRT`, reader `CHADDRR` and port `50001`. Substitute the DBA's values. A shared server stays under DBA control.
+
+### Check the software and host
+
+From an ordinary user shell, check the unreleased development build. For the tagged Rocky package use its [matching RC1 reader](rocky-vm.md#run-the-api-on-nixos-instead) instead.
 
 ```bash
-ref=github:joel-furrer/swiss-address/769b0193bc36a5f51fe8a4023eadea10e8d12c89
+ref=github:joel-furrer/swiss-address/6e970a59883b04601518c8cf62d76d4e3b80a7e0
 nix build --no-link --print-out-paths "$ref"
-nix run "$ref" -- --version
-nix run "$ref" -- config check
+nix shell "$ref" -c bash
 ```
 
-Expect a store path, `swiss-address 0.3.0` and `Configuration valid`. If your normal shell reports an older version, run `type -a swiss-address` to locate the profile taking precedence. For a persistent independent installation use `nix profile add --profile "$HOME/.local/state/swiss-rc1" "$ref"`; invoke its `bin/swiss-address` explicitly.
+In that shell run `swiss-address --version` and `swiss-address config check`. Expect `swiss-address 0.3.0` and `Configuration valid`. This checks the CLI defaults before connecting. Keep this shell for later queries or [install the CLI](install.md#install-the-cli). If an older binary runs, inspect `type -a swiss-address`.
 
-For system integration, identify the host flake that built the running generation. A laptop can retain an older recovery configuration under `/etc/nixos`. In the existing host checkout, supply its real configuration name and compare these paths **before editing**.
+In a separate Bash terminal, change to the configuration directory that built the running host. Compare the evaluated and running systems **before editing**.
 
 ```bash
 read -rp 'Host flake configuration name: ' host
@@ -23,86 +36,76 @@ nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.outPath
 readlink -f /run/current-system
 ```
 
-Resolve any difference with the host owner. Keep hardware and unrelated inputs pinned. Next, [connect the remote reader](#connect-the-remote-reader).
+Resolve any difference with the host owner. Keep the hardware configuration and unrelated inputs pinned. Use the [host flake declaration](install.md#configure-a-declarative-host) with the development revision above and `specialArgs = { inherit inputs; };`.
+
+### Prepare the IBM runtime
+
+Use a separately entitled, verified IBM client. For a new, dedicated guest, [install the full client and create the instance](db2-client.md#explicit-offline-installer) **before** activating the reader. The example expects the IBM 12.1 installation under `/opt/ibm/db2/V12.1` and the `db2cli` instance under `/var/lib/db2cli`.
+
+If the host already has a qualified external DSN, follow the [external ODBC settings](db2-client.md#external-dsn) instead of creating a second profile.
 
 ## Connect the remote reader
 
-**Goal.** Serve a verified database through a loopback HTTP API on NixOS. For an existing SSH-only site follow the [restricted forwarding procedure](ssh-reader.md). For direct Db2 TLS obtain the approved private TLS hostname, port, issuing CA, database name and reader account from the DBA. Use the [complete typed host module and flake declaration](rocky-vm.md#run-the-api-on-nixos-instead). It scopes the IBM libraries to the service.
+### Configure TLS and the reader identity
 
-1. Reserve the client and service identities, then complete the [full IBM client installation and verification](db2-client.md#explicit-offline-installer). Prepare the accounts before enabling a unit that binds files from the client instance.
-2. Configure the endpoint and public CA. Supply the reader password through a root-restricted runtime file provisioned on every boot. Verify its metadata privately with `sudo stat -c '%a %U:%G' /run/secrets/swiss-address-db`.
-3. From the host flake directory, after reviewing its diff, run the following with the host name from the previous step.
+Save [rocky-reader.nix](../../examples/nixos/rocky-reader.nix) and its sibling [ibm-client-runtime.nix](../../examples/nixos/ibm-client-runtime.nix) beside the host flake. Change `database.host`, `port`, `name` and `user` in the reader file. The hostname must match the certificate. Set `settings.demo = false;` for a headless API.
+
+<!-- include: examples/nixos/rocky-reader.nix -->
+
+1. Use `./rocky-reader.nix` in place of `./swiss-address.nix` in the host template. If you used `./client-setup.nix`, keep it alongside the reader for repeat verification and restore the `config.services.swiss-address.package` line. It imports both the public service module and the IBM runtime settings.
+2. Install the public CA at `/etc/ssl/swiss-address/db2-ca.pem`. Deliver the reader password as a root-owned mode 0400 or 0600 file at `/run/secrets/swiss-address-db` **before service startup on every boot**. Keep password bytes outside Git and the Nix store.
+3. Check file metadata with `sudo stat -c '%a %U:%G' /run/secrets/swiss-address-db`. Track the new public module files if using Git. Run `nix flake lock` and review the lockfile and host changes.
+
+### Build and activate
+
+In the same host configuration shell, build first and compare the proposed generation with the running one.
 
 ```bash
 nix build --no-update-lock-file ".#nixosConfigurations.$host.config.system.build.toplevel"
 nix store diff-closures /run/current-system ./result
+```
+
+After approval, activate the generation and test loopback access. Wait for the HTTP listener if systemd reports active before the socket opens.
+
+```bash
 sudo nixos-rebuild switch --no-update-lock-file --flake ".#$host"
 systemctl is-active swiss-address
 curl -fsS http://127.0.0.1:8786/api/v1/live
 curl -fsS http://127.0.0.1:8786/api/v1/ready
 ```
 
-Expect `active`, `{"live":true}` and a readiness response naming the intended database. Verify the authenticated identity and SSL session on Db2. A live process can still return 503 for readiness. An existing TCP listener alone does not supply the TLS certificate or listener. If the server is shared, leave its instance configuration under the DBA's control. See [ODBC and TLS diagnostics](db2-client.md#configure-the-reader). Continue to [first validation](#validate-the-first-address) once an edition is published.
+Expect `active`, `{"live":true}` and readiness naming the intended database. An empty compatible database can be ready with `published=false`.
+
+!!! warning "Verify the transport on the server"
+    Have the DBA check the actual reader identity and TLS session. A client catalog alias can bypass the intended endpoint even when readiness succeeds. [Check the session and reject plaintext](db2-client.md#verify-tls-on-the-server) before admitting users.
+
+If readiness returns 503, check the [client profile, credentials and timeouts](db2-client.md#boot-outages-and-credential-rotation). If the database has no edition, the database operator must [import the first delivery](#import-the-first-delivery). Otherwise [validate an address](#validate-the-first-address).
 
 ## Install on Rocky Linux
 
-**Goal.** Run the published native bundle beside an existing x86-64 Db2 installation. Check the server version, architecture, disk, IBM adapter and unixODBC first. A system already serving addresses needs a parallel release directory and a backup before upgrade.
-
-```bash
-cat /etc/rocky-release
-uname -m
-rpm -q unixODBC
-test -r /opt/ibm/db2/V12.1/lib64/libdb2o.so
-systemctl show swiss-address -p ActiveState -p User -p FragmentPath
-```
-
-Follow [verify and install the Rocky bundle](rocky-vm.md#verify-and-install-the-rocky-bundle) for the exact release checksum and install commands. Verify the installed executable independently.
-
-```bash
-cd /opt/swiss-address/releases/v0.3.0-rc.1
-sha256sum -c SHA256SUMS
-bin/swiss-address --version
-bin/swiss-address config check
-```
-
-Expect all entries to report `OK`. If `db2level` reports missing message files in an ordinary SSH shell, run it in the profiled instance owner's Bash environment. Continue to [database preparation](#prepare-a-dedicated-database).
+For a local API on the existing database host use the [RC1 Rocky installation](rocky-vm.md). It includes the release archive checksum, isolated accounts, service and SSH access. The example requires x86-64 Rocky 9 with Db2 LUW 12.1. Check the [host and catalog](rocky-vm.md#check-the-environment-first) before installing. Keep an existing deployment intact while rehearsing an upgrade.
 
 ## Prepare a dedicated database
 
-**Goal.** Establish a compatible schema and four application identities. The DBA needs a dedicated restrictive UTF-8 database or a reserved fresh name, verified storage, and a recovery copy for existing data. From the instance owner's Bash shell inspect the catalog first.
+This step belongs to the DBA. A reader host never provisions a database.
 
-```bash
-. "$HOME/sqllib/db2profile"
-db2level
-db2 list db directory
-```
+- On Rocky, [create or upgrade CHADDRT](rocky-vm.md#prepare-or-upgrade-the-schema) only after verifying the dedicated target. If `db2level` cannot find its messages, use the instance owner's profiled Bash login shell.
+- On a new standalone guest, [initialize POSTDATA](../../examples/greenfield/README.md#initialize-the-server-client-and-empty-database) once. An existing database requires the [upgrade procedure](database-administration.md#create-and-upgrade).
 
-1. Match the database name and storage location to the project inventory. If the name already exists, inspect the owner and ordered ledger using [the preflight queries](rocky-vm.md#check-the-environment-first).
-2. For a new database use the [creation, authorization and migration commands](rocky-vm.md#prepare-or-upgrade-the-schema). For an upgrade rehearse on a restored copy. Preserve the original edition, attempts, selection and source archives.
-3. As the schema owner repeat `swiss_local chaddrm migrate CHADDRT` in the shell prepared by that guide. Expect a successful no-op. Compare **both** ordered hash lists with all ten package files and require `matched = 10`. [Cutover queries](database-administration.md#check-the-010-cutover)
-
-Stop on any differing hash. Reconcile against the exact backup and package before continuing. Next, [import a delivery](#import-the-first-delivery).
+For schema 010 compare both ordered lists to all ten package files and require `matched = 10`. [Cutover queries](database-administration.md#check-the-010-cutover)
 
 ## Import the first delivery
 
-**Goal.** Make one authorized edition readable. You need the original ZIP, its approved digest, adequate work space and the restricted writer, statistics and verifier launchers on the database host.
+Use one procedure on the database host. Each includes inspection and publication of the authorized Swiss Post sorting ZIP.
 
-1. Stage the immutable input with the [protected inbox commands](rocky-vm.md#import-and-verify-a-delivery). Keep the publisher's original filename for provenance. The prepared shell defines `swiss_local`, `zip` and `digest`.
-2. Inspect, import and read the catalogue as separate identities.
+- [Native Rocky import into CHADDRT](rocky-vm.md#import-and-verify-a-delivery)
+- [Standalone guest import into POSTDATA](../../examples/greenfield/README.md#import-or-update-a-dataset)
 
-```bash
-swiss_local chaddrw inspect-archive "$zip"
-swiss_local chaddrw import CHADDRT --archive "$zip" --expected-sha256 "$digest" --work-parent /var/lib/swiss-address/work
-swiss_local chaddrm dataset list CHADDRT
-```
-
-Match the active digest, date, counts and generation. Native IMPORT stages nine families. A separate verifier compares the original fields with Db2 before first publication. Successful IMPORT removes the DEL files. For a later independent audit, stage the unchanged ZIP into a new protected directory and compare its manifest with the original run. [Post-publication field checks](../../ingest/README.md)
-
-A failed command or lost reply requires a fresh catalogue and lease check before another import. [Reconciliation and recovery](database-administration.md#import-and-publish)
+Compare the digest, date, counts and generation. After a failure or lost reply, [reconcile the outcome](database-administration.md#import-and-publish) before retrying.
 
 ## Validate the first address
 
-**Goal.** Check an address against a published edition. Use the CLI from the first step and an API address supplied by the operator. Choose a known example from your authorized edition.
+From the CLI shell choose a known address in the active edition. For another authorized API, replace the loopback URL and retain `/api/v1`.
 
 ```bash
 export SWISS_ADDRESS_API_URL=http://127.0.0.1:8786/api/v1
@@ -115,15 +118,21 @@ read -rp 'House designation: ' house
 swiss-address validate --postcode "$postcode" --locality "$locality" --street "$street" --house "$house"
 ```
 
-Read the JSON `outcome`. A known single entrance gives `unique`; `multiple` requires choosing an entrance; `none` is a successful lookup with no match. Compare the edition digest before investigating spelling or locality. For a 503, check readiness and the reader profile. Next, [use the browser](#use-the-browser).
+| JSON `outcome` | Next action |
+| --- | --- |
+| `unique` | Compare the returned entrance to the expected one. |
+| `multiple` | Ask the user to choose an entrance. |
+| `none` | The lookup succeeded without a match. Check the edition digest, locality and spelling. |
 
 ## Use the browser
 
-**Goal.** Select a real entrance without typing its database identifiers. Use the full package with the demo enabled and a ready, published API. For a Rocky-local reader, first open the [loopback SSH port forward](rocky-vm.md#start-and-reach-the-rocky-service).
+Use the full package with the demo enabled and a published edition. For a Rocky-local reader, first open the [loopback SSH forward](rocky-vm.md#start-and-reach-the-rocky-service).
 
 ```bash
 curl -fsS http://127.0.0.1:8786/api/v1/edition
 xdg-open http://127.0.0.1:8786/
 ```
 
-Choose a postal locality, then a street and house. Use arrow keys and Enter to select a suggestion, Escape to dismiss it, and Tab to advance. Validate the selection. Expect the matching canonical entrance. Editing a parent clears its dependent selections. A 404 at the root with working readiness can indicate a headless package or disabled demo. If an edition changes, refresh and repeat the selection. [Guided selection API](../api.md#guided-selection)
+Choose a postal locality, street and house. Use arrows and Enter to select, Escape to dismiss and Tab to advance. Validate the selection. Expect the matching canonical entrance. Editing a parent clears its dependent selections.
+
+If the root returns 404 while readiness works, check for a headless package or disabled demo. If the edition changes, refresh and repeat the selection. [Guided selection API](../api.md#guided-selection)

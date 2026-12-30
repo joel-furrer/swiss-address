@@ -1,48 +1,55 @@
 # Db2 client and managed ODBC on NixOS
 
-The candidate module generates private ODBC configuration for the native reader. The [full unmodified installation](#full-unmodified-installation) passed local and remote TLS tests against the isolated 12.1.5 Community server. This evidence covers the external driver path only. Existing installations can continue using their qualified external DSN and runtime. The Rocky service, writer CLP and released flake inputs have their own existing setup.
+Start with the [existing Db2 installation guide](first-address.md) if you need an API host. Use this page to install the IBM client, configure a DSN or diagnose a connection. The managed reader uses unixODBC. The writer needs a separate local CLP installation.
+
+| Task | Procedure |
+| --- | --- |
+| New client on a dedicated NixOS guest | [Obtain the authorized archive](#obtain-the-private-qualification-input), then [install offline](#explicit-offline-installer) |
+| Client and instance already installed | [Managed TLS](#configure-the-reader) or [external DSN](#external-dsn) |
+| Connection opens but transport is uncertain | [Verify TLS on the server](#verify-tls-on-the-server) |
+| Password change or failed startup | [Credential rotation](#rotate-a-reader-password) |
 
 ## Configure the reader
 
-Import `inputs.swiss-address.nixosModules.default` in the host flake. This example assumes the operator has already qualified the adapter at the named path, installed its dependencies and supplied a readable public CA certificate.
-
-```nix
-{
-    services.swiss-address = {
-        enable = true;
-        database = {
-            host = "db2.internal.example.ch";
-            port = 50001;
-            name = "POSTDATA";
-            user = "CHADDRR";
-            passwordFile = "/run/secrets/swiss-address-db";
-            tls.enable = true;
-            tls.caFile = "/etc/ssl/swiss-address/db2-ca.pem";
-        };
-        odbc.driverLibrary = "/opt/ibm/db2/V12.1/lib64/libdb2o.so";
-    };
-}
-```
+The [complete NixOS reader](first-address.md#configure-tls-and-the-reader-identity) includes the IBM runtime. For a host that already supplies the full adapter, client instance and library environment, the [minimal TLS module](../../examples/nixos/remote-tls.nix) extends [remote.nix](../../examples/nixos/remote.nix). This second example uses database `POSTDATA`. Set the database name, hostname, port, user, password path and CA for the actual site.
 
 A host selects managed mode by specifying `database.host`. Set `database.dsn` for a custom alias. Supply one adapter using `odbc.driverLibrary` or `odbc.driverPackage`. A package must provide `lib/libdb2o.so` and its qualified runtime dependencies. A package reference retains its closure. An external library path needs an independently maintained runtime. IBM registry, cache, profile or diagnostic requirements depend on the actual client.
 
 The API unit selects generated odbc.ini, odbcinst.ini and db2dsdriver.cfg through its own environment. unixODBC resolves the registered driver name to the absolute adapter. The IBM file describes the endpoint and, for TLS, explicitly selects SSL, the CA file and Basic hostname validation. Select the server's TLS port and a DNS name on its certificate. There is one configured endpoint. The reader passes its expected authorization ID and credential through SQLConnect. Real-driver tests must demonstrate rejection of a wrong CA, wrong name and plaintext listener before production use. [IBM TLS keywords](https://www.ibm.com/docs/en/db2/12.1.x?topic=clients-configuring-tls-using-keystore-non-java-client) · [IBM hostname validation](https://www.ibm.com/docs/en/db2/12.1.x?topic=validation-configuring-db2-clients)
 
-IBM gives database, node and DCS catalog entries precedence over XML in the full client. With TLS enabled, the module prefixes a DSN of eight bytes or fewer with `SwissTLS_` in the generated TOML, unixODBC registration and IBM XML. For example POSTDATA becomes SwissTLS_POSTDATA. The database name stays POSTDATA. [Db2 catalog aliases are limited to eight bytes](https://www.ibm.com/docs/en/db2/12.1.x?topic=rules-db2-object-naming). Longer DSNs and external registrations keep their names. Do not override SWISS_ADDRESS_DSN in a managed TLS service.
+### Verify TLS on the server
 
-A local catalog entry actually bypassed the requested TLS endpoint during the Community test. Verify the connected session on the server using MON_GET_CONNECTION, including CLIENT_PROTOCOL, SSL_SRV_CERT_LABEL and TOTAL_TLS_CONNECTS. Reject a local or plaintext session even when readiness succeeds. The server adapter also took 181s to fail a TLS handshake against a plaintext Db2 listener despite the five-second login setting. Budget for blocked workers and test the real driver's deadlines before deployment.
+IBM gives database, node and DCS catalog entries precedence over XML in the full client. For managed TLS, the module prefixes a DSN of eight bytes or fewer with `SwissTLS_` in the generated TOML, unixODBC registration and IBM XML. For example, `POSTDATA` becomes `SwissTLS_POSTDATA`. The database name stays `POSTDATA`. [Db2 catalog aliases are limited to eight bytes](https://www.ibm.com/docs/en/db2/12.1.x?topic=rules-db2-object-naming). Longer DSNs and external registrations keep their names. Do not override `SWISS_ADDRESS_DSN` in a managed TLS service.
 
-Use an isolated, reviewed client profile for managed mode. Include a conflicting catalog alias and a plaintext listener in private rejection tests. Confirm the actual server and TLS session from the server side before admitting traffic. [IBM connection information precedence](https://www.ibm.com/docs/en/db2/12.1.x?topic=file-order-precedence-obtaining-database-information)
+Ask the DBA to inspect a fresh API connection on the **intended server** during a readiness request. In a monitoring session on that database run the following, replacing the reader name if needed.
+
+```sql
+SELECT application_handle, session_auth_id, client_protocol
+FROM TABLE(mon_get_connection(NULL, -2)) AS c
+WHERE session_auth_id = 'CHADDRR';
+```
+
+Match the session to the reader and verify its protocol. Where available, compare `SSL_SRV_CERT_LABEL` and `TOTAL_TLS_CONNECTS` to site expectations. The tested IPv4 TLS session reported `SSL4`. Reject local and plaintext connections even if readiness succeeds.
+
+!!! warning "A successful query can use the wrong transport"
+    A local catalog alias bypassed the requested TLS endpoint in a Community test. In another test the server adapter took 181 seconds to reject a TLS handshake on a plaintext port despite a five-second login setting. Budget for blocked workers and measure actual deadlines.
+
+Use a dedicated client profile. Include a conflicting catalog alias, wrong CA, wrong hostname and plaintext listener in isolated rejection tests. [IBM connection information precedence](https://www.ibm.com/docs/en/db2/12.1.x?topic=file-order-precedence-obtaining-database-information)
+
+### External DSN
 
 With no host, external ODBC remains the default. Set `odbc.directory` (default `/etc/swiss-address`) and supply the DSN and applicable IBM environment as before. Use ordinary systemd unit overrides for an existing external profile. The importer continues to use externally administered ODBC and local writer authentication. Existing `settings.database`, `settings.reader`, `settings.dsn`, `passwordFile` and `odbcDirectory` are readable compatibility aliases. Their replacements are `database.name`, `database.user`, `database.dsn`, `database.passwordFile` and `odbc.directory`. Normal Nix option priorities apply. TOML and CLI names stay the same.
 
-Supply the reader password as an absolute runtime string path. systemd loads it under the credential name `db-password`. Alternatively set `database.useSystemdCredential = true` and supply that credential through the service's LoadCredential or LoadCredentialEncrypted directive. Use a normalized filename without control characters or systemd percent specifiers. Rotate the protected source atomically, coordinate the database password change, restart the reader and check readiness. The running process reads the credential at startup. The API requires only the reader identity.
+### Reader credentials
+
+Supply the reader password as an absolute runtime string path. systemd loads it under the credential name `db-password`. Alternatively set `database.useSystemdCredential = true` and supply that credential through the service's LoadCredential or LoadCredentialEncrypted directive. Use a normalized filename without control characters or systemd percent specifiers. The API needs only the reader identity. [Rotate a reader password](#rotate-a-reader-password)
 
 ## Listen socket and firewall
 
 The candidate API module adds these options to the existing flake input. Pin a revision that contains them. The released v0.2.1 interface uses `settings.listen`.
 
 ```nix
+{ inputs, ... }:
 {
     imports = [ inputs.swiss-address.nixosModules.default ];
     services.swiss-address = {
@@ -54,7 +61,7 @@ The candidate API module adds these options to the existing flake input. Pin a r
 }
 ```
 
-These are the defaults. Supply a numeric IPv4 or unbracketed IPv6 address. A numeric IPv6 scope ID is accepted, for example `fe80::1%3`. The generated Rust TOML contains one socket string such as `[::1]:8786`. Port zero requests a kernel-assigned port, which the API reports at startup. The legacy combined option accepts Rust IPv4:port and [IPv6]:port syntax and reads back the effective socket.
+The socket and firewall settings above are the defaults. The API itself is disabled until you set `enable = true;`. Supply a numeric IPv4 or unbracketed IPv6 address. A numeric IPv6 scope ID is accepted, for example `fe80::1%3`. The generated Rust TOML contains one socket string such as `[::1]:8786`. Port zero requests a kernel-assigned port, which the API reports at startup. The legacy combined option accepts Rust IPv4:port and [IPv6]:port syntax and reads back the effective socket.
 
 Nix resolves address and port separately. A stronger option definition supplies that component (including mkForce over a normal definition and a normal definition over mkDefault). A component omitted from the split interface inherits the legacy value. At equal priority, values must describe the same IP, scope and port. Explicitly setting the default counts as a definition. For example, with `settings.listen = lib.mkDefault "[::1]:9000"`, setting only `listen.port = 8786` yields `[::1]:8786`.
 
@@ -66,15 +73,25 @@ Each read worker is a reusable process with one private ODBC session. The HTTP p
 
 On Rocky, `deploy/swiss-address.service` sets `TasksMax=64`. Parent threads, children, driver threads and helpers all consume that budget. Measure task peaks and memory under the intended service unit before choosing concurrency. For mutable installations drain and restart the API after replacing the executable, client or configuration. Otherwise a running parent can retain old code while a replacement child loads new files.
 
-The candidate CLI `doctor` command uses the existing `request_seconds` setting for its entire worker operation (default 30 seconds, range 1–120). The budget starts before worker acquisition and covers login, queries, transaction completion, the complete reply and graceful disconnect. The existing shorter login limit still applies. Timeout, SIGINT and SIGTERM cancel the operation and return a nonzero status after terminating and reaping the child. No flag or configuration key changed. A short request budget can now end a slow diagnostic. This deadline does not cover loading configuration before the worker starts or an uninterruptible kernel wait. HTTP request deadlines are unchanged.
+### Diagnostic timeout
+
+The CLI `doctor` command uses the existing `request_seconds` setting for its entire worker operation (default 30 seconds, range 1–120). The budget starts before worker acquisition and covers login, queries, transaction completion, the complete reply and graceful disconnect. The existing shorter login limit still applies. Timeout, SIGINT and SIGTERM cancel the operation and return a nonzero status after terminating and reaping the child. No flag or configuration key changed. A short request budget can now end a slow diagnostic. This deadline does not cover loading configuration before the worker starts or an uninterruptible kernel wait. HTTP request deadlines are unchanged.
+
+### Service startup and readiness
 
 The enabled reader is wanted by multi-user.target. It binds loopback or wildcard addresses after network.target. A specific non-loopback bind also requests network-online.target to allow the host's configured address to appear. Boot never probes a remote database. With Type=exec, systemd bounds the unit start operation to 30 seconds and can mark the unit active before its listening socket is available. Use the HTTP liveness endpoint to verify that it accepts requests. systemd restarts a failed process after three seconds, subject to five starts per minute. systemd sends SIGTERM on stop. The server stops admitting sockets and drains accepted requests within its configured request lifetime. The unit's stop timeout adds ten seconds to that lifetime.
 
 Use `/api/v1/live` to check the running HTTP process and `/api/v1/ready` to exercise the reader. An unavailable Db2 connection yields HTTP 503. The next request can open a fresh connection. Bounded reader workers, login and statement deadlines and the HTTP request lifetime apply separately. The reader discards handles on ODBC, unexpected-result, commit or rollback errors. The API performs no background reconnection loop. The unit requests journal rate limiting during sustained failures. Confirm effective driver deadlines with the installed IBM client.
 
-The candidate verifies the ordered version/checksum manifest in each read transaction. On exact 008 and 009 (also 010 with the forward correction) it also checks directory consistency. It accepts exact 007 through the restricted projection and exact 006 only with separately authorized ledger access. The released 006 reader checked the editions view without this protocol. Qualify locking, privileges and recovery with the actual driver before rollout. [Upgrade matrix](database-administration.md#create-and-upgrade)
+The reader verifies the ordered version and checksum pairs in each read transaction. On exact 008, 009 and 010 it also checks directory consistency. It accepts exact 007 through the restricted projection and exact 006 only with separately authorized ledger access. The released 006 reader checked the editions view without this protocol. Qualify locking, privileges and recovery with the actual driver before rollout. [Upgrade matrix](database-administration.md#create-and-upgrade)
 
-For file-based rotation, provision a new protected file on the same filesystem, then atomically rename it over the configured source. Coordinate the timing with the Db2 account change. A running unit retains its systemd credential snapshot and the reader retains its startup value. Restart `swiss-address.service`, then verify a fresh readiness request and lookup. If the source is missing, correct unit ordering and restore the file. If its contents are invalid, supply one nonempty UTF-8 line of at most 4096 bytes. After hitting the startup rate limit, run `systemctl reset-failed swiss-address` and start the service after correction. Use `stat` and unit status for diagnosis. Keep credential bytes out of commands and logs.
+### Rotate a reader password
+
+1. Prepare a new protected file on the same filesystem. Use one nonempty UTF-8 line of at most 4096 bytes. Keep credential bytes out of commands and logs.
+2. Coordinate the Db2 password change and atomically rename the new file over the source. A running unit retains its systemd credential snapshot.
+3. Restart `swiss-address.service`. Verify fresh readiness and a known lookup.
+
+If the source is missing, restore the file and correct unit ordering. Use `stat` and unit status for diagnosis. After correcting a startup rate-limit failure, run `systemctl reset-failed swiss-address` and start the service again.
 
 ## Obtain the private qualification input
 
@@ -110,43 +127,9 @@ IBM identifies Linux x86-64 PTF DYN2606181600AMD64 and build s2606181600 in the 
 
 For an entitled full client, preserve the installer and vendor tree. Use [IBM db2_install](https://www.ibm.com/docs/en/db2/12.1.x?topic=commands-db2-install-install-db2-database-product) in a private compatible environment. Check the client prerequisites with `./db2prereqcheck -c -v 12.1.5.0`. Noninteractive installation requires confirmation of the holder's existing acceptance with `-y`. Select CLIENT and the full path /opt/ibm/db2/V12.1. Keep the client profile and registry separate from the application package. Use the external driverLibrary setting in the managed example and supply the dependency search path only to the reader unit. Verify actual CLI and GSKit loading, the client instance, writable caches, credentials and TLS before admitting requests. The private qualification record tracks what has run on NixOS. This approach requires its own installation and access rights. It requires neither a changed RUNPATH nor the candidate subset.
 
-For the [tested guest profile](../proposals/nixos-refactoring-progress.md#standalone-client-on-both-nixos-guests), use the external path above and add these definitions to the host module with arguments `lib` and `pkgs`. The public closure contains the loader dependencies. The IBM tree and registry remain private local state. Reserve the dedicated account and its empty home before client installation. Apply the service bindings only after the vendor instance exists.
+For the [tested guest profile](../proposals/nixos-refactoring-progress.md#standalone-client-on-both-nixos-guests), the [IBM runtime module](../../examples/nixos/ibm-client-runtime.nix) supplies the dependencies, restricts cache writes and binds a service-private diagnostic directory. Apply these service bindings **after** creating the vendor instance. Both reader examples import this file.
 
-```nix
-{
-    users.groups.db2cli = {};
-    users.users.db2cli = {
-        isSystemUser = true;
-        group = "db2cli";
-        home = "/var/lib/db2cli";
-        createHome = true;
-        homeMode = "0710";
-        shell = pkgs.bashInteractive;
-    };
-    systemd.tmpfiles.rules = [
-        "a /var/lib/db2cli - - - - u::rwx,u:swiss-address:--x,g::---,m::--x,o::---"
-    ];
-    systemd.services.swiss-address.serviceConfig = {
-        RuntimeDirectory = [ "swiss-address-db2dump" ];
-        BindPaths = [ "/run/swiss-address-db2dump:/var/lib/db2cli/sqllib/db2dump" ];
-        ReadWritePaths = [ "/var/lib/db2cli/sqllib/cfgcache/conlic.bin" ];
-    };
-    systemd.services.swiss-address.environment = {
-        DB2INSTANCE = "db2cli";
-        LD_LIBRARY_PATH =
-            "/opt/ibm/db2/V12.1/lib64:/opt/ibm/db2/V12.1/lib64/icc:"
-            + lib.makeLibraryPath [
-                pkgs.libxcrypt-legacy
-                pkgs.linux-pam
-                pkgs.libxml2_13
-                pkgs.stdenv.cc.cc.lib
-                pkgs.libaio
-                pkgs.krb5
-                pkgs.numactl
-            ];
-    };
-}
-```
+<!-- include: examples/nixos/ibm-client-runtime.nix -->
 
 Keep media outside the flake source and verify the full SHA-256 before running the installer. Use a dedicated private installation step and record the installer version, input digest, public prerequisites, product path and [client instance creation](https://www.ibm.com/docs/en/db2/12.1.x?topic=clients-data-server) separately. A managed account alone does not create the IBM instance. Confirm runtime access as the service identity. Limit profile writes to the observed cache file and service-private diagnostics. Verify the executable and library inventory before and after service use. Do not rerun the installer on ordinary activation or automatically replace an existing copy. A NixOS rollback changes the declared service and dependencies independently of this installation.
 
@@ -154,7 +137,36 @@ The tested installer ran inside each guest in a private mount namespace with the
 
 ### Explicit offline installer
 
-On a dedicated private x86-64 NixOS guest, include `inputs.swiss-address.packages.x86_64-linux.db2-client-installer` in `environment.systemPackages` using the locked public input. The public package contains the command and references the pinned installation tools. Preload its closure before disconnecting. The application has no dependency on the installer. Prepare the accounts above including swiss-address, stop the reader and restrict guest access to authorized users. Use a fresh installation root, empty /var/db2 and empty /var/lib/db2cli. Reserve space for the archive, temporary copies, Rocky root and final tree.
+#### Prepare the guest
+
+On a dedicated x86-64 NixOS guest, [configure the locked flake input](install.md#configure-a-declarative-host). Reserve unused `db2cli` and `swiss-address` accounts, a fresh IBM installation root, empty `/var/db2` and empty `/var/lib/db2cli`. Budget for the archive, temporary copies, Rocky root and final tree. Restrict guest access to authorized users.
+
+For the first generation save this file as `client-setup.nix` beside the host flake. In the host template replace `./swiss-address.nix` with `./client-setup.nix`, omit `config.services.swiss-address.package` and skip the reader checks. Build and switch that generation before disconnecting. It provides both accounts and the installer. No IBM files enter the store.
+
+```nix
+{ inputs, lib, pkgs, ... }:
+{
+    environment.systemPackages = [
+        inputs.swiss-address.packages.x86_64-linux.db2-client-installer
+    ];
+    users.groups.swiss-address = {};
+    users.users.swiss-address = {
+        isSystemUser = true;
+        group = "swiss-address";
+    };
+    users.groups.db2cli = {};
+    users.users.db2cli = {
+        isSystemUser = true;
+        group = "db2cli";
+        home = "/var/lib/db2cli";
+        createHome = true;
+        homeMode = "0710";
+        shell = lib.mkDefault pkgs.bashInteractive;
+    };
+}
+```
+
+#### Install and verify
 
 Acquire the authorized archive once per version and keep it in private custody. Transfer the unchanged bytes only to entitled guests over a protected channel. Use a private root-owned directory and a root-owned 0400 or 0600 regular file. Keep it out of the Nix store, flake, caches and service environment. Verify the [rights and provenance](#verify-the-input-and-scope) first. **Only a holder who has already read and accepted the applicable terms** may record that decision. The following explicit guest command passes IBM's -y flag on first installation. There is no activation hook.
 
@@ -163,9 +175,15 @@ sudo swiss-address-install-client install --record-existing-acceptance /var/lib/
 sudo swiss-address-install-client verify
 ```
 
+Expect `Verified full IBM Client 12.1.5.0 installation.` The reader does not depend on this installer at runtime. Keep the setup module if you want to repeat verification. Continue with [TLS](first-address.md#connect-the-remote-reader) or [SSH](ssh-reader.md#configure-the-nixos-host).
+
 The command locks /var/lib/swiss-address-client and checks SHA-256 `422126f21d76cf3d92717981927644e316101fb4480b4fc67694a79ad50ee526` on a private copy before unpacking. It validates the signed RPMs, runs db2prereqcheck, db2_install for CLIENT and db2icrt for the db2cli client instance. Setup uses private mounts and loopback-only networking. This is privileged installation of trusted software. The temporary root exposes guest devices, proc and sys, and the guest store read-only. No vendor path is a Nix build input.
 
+#### Diagnose an interrupted installation
+
 A repeat checks the archive and existing installation without reinstalling. Standalone verify needs no archive. Both check required registry and instance paths and compare the versioned product tree against the private manifest of content hashes, paths, links, modes and numeric ownership. This local baseline detects drift. It does not authenticate the first install or hash mutable instance state. Preserve setup.log and any pending marker under /var/lib/swiss-address-client on failure. Reconcile with the registry, inventory and instance before proceeding. Never adopt an unknown installation by regenerating the manifest.
+
+#### Check the running reader
 
 After installation check db2level under the client profile, the traversal ACL and the service mounts. Provide the protected reader credential and CA, start the unit, check live, ready, expected edition, known addresses and CHADDRR over SSL4 and repeat verify. For an upgrade prepare a separate authorized installation with its own reviewed media pin, registry, instance and receipt. Qualify and switch the reader explicitly. Retain the old environment for rollback. V12.1 alone does not identify a fix pack. The versioned tree is read-only to the service. Vendor-created state remains outside Nix generation rollback and there is no byte-reproducibility claim for this installation.
 
@@ -190,9 +208,9 @@ Read `client/db2/license/en_US.iso88591/client_LI_en` from the original archive.
 | Operation | Evidence required from the operator |
 | --- | --- |
 | Authenticate | Record the authenticated Fix Central order or the holder's acquisition statement and local hash. Check the exact order for verification files. IBM describes [detached signatures for Linux installation images](https://www.ibm.com/docs/en/db2/12.1.x?topic=installing-requirements-db2-products). If supplied, authenticate the key separately and use the [verification method matching the actual signature and key](https://www.ibm.com/docs/en/db2/11.5.x?topic=installing-code-signing-db2-images-post-02282023). Record the verified key fingerprint, command, outcome and archive digest privately. Local byte agreement alone cannot prove origin. |
-| Extract, install and run | IPLA §1(a–g) addresses partial copies, installation supporting authorized use, a backup copy, notices, users acting for the licensee and limits on separate use. The LI limits use to Db2 12.1 or successors. Supporting programs including GSKit and ODBC/CLI must support the principal program. Confirm entitlement covers the selected subset, each guest and builder and every operator. |
+| Extract, install and run | IPLA `1(a–g) addresses partial copies, installation supporting authorized use, a backup copy, notices, users acting for the licensee and limits on separate use. The LI limits use to Db2 12.1 or successors. Supporting programs including GSKit and ODBC/CLI must support the principal program. Confirm entitlement covers the selected subset, each guest and builder and every operator. |
 | Change ELF files | The LI's Modifiable Third Party Code section concerns specifically identified third-party code. Review NOTICES and NON_IBM_LICENSE and obtain an applicable basis for changing IBM RUNPATHs. The excluded prototype changes vendor files. Stop before building if that basis is absent. |
-| Private Nix propagation | Inventory store readers, build accounts, logs, mirrors, backups and downstream closures. Confirm copying and access rights for every destination and organizational boundary under §1(c–g). Isolate the store and disable upload hooks, external builders and substitution. A trusted cache signature authenticates a build without granting deployment rights. |
+| Private Nix propagation | Inventory store readers, build accounts, logs, mirrors, backups and downstream closures. Confirm copying and access rights for every destination and organizational boundary under `1(c–g). Isolate the store and disable upload hooks, external builders and substitution. A trusted cache signature authenticates a build without granting deployment rights. |
 | Automate acquisition | IBM describes [secure Fix Central transfer methods](https://www.ibm.com/support/pages/changes-fix-central-bulkftp-download-method). Confirm product-specific access, service-account permission, order and signature handling before automating. No stable authenticated unattended URL was established. Prefer one verified acquisition per version with explicitly permitted private transfers. The external installer requires no store intake. |
 | Distribute externally | The LI Redistributables section lists Unix libdb2o.so and libdb2o.so.1. Check each object against the list, the value-added application condition, purpose, notices, trademark restrictions and protective end-user agreement. No blanket right for the archive, modified subset or system closure was established. Keep the public flake free of these bytes. |
 
