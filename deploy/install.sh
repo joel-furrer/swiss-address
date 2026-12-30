@@ -10,7 +10,7 @@ bash deploy/bundle.sh "$bundle"
 release=$(sha256sum "$bundle/SHA256SUMS" | cut -d' ' -f1)
 incoming=$(ssh "${opts[@]}" "$target" 'mktemp -d /tmp/swiss-address-release.XXXXXXXX')
 [[ $incoming =~ ^/tmp/swiss-address-release\.[[:alnum:]]{8}$ ]]
-scp -q -r "${opts[@]}" "$bundle/." "$target:$incoming/"
+scp -q -p -r "${opts[@]}" "$bundle/." "$target:$incoming/"
 ssh "${opts[@]}" "$target" sudo -n bash -s -- "$incoming" "$release" <<'REMOTE'
 set -euo pipefail
 incoming=$1
@@ -27,7 +27,9 @@ exec 9<"$base/releases"
 flock -n 9 || { echo "Another SwissAddress deployment is running" >&2; exit 1; }
 stage=$(mktemp -d "$base/releases/.incoming.XXXXXXXX")
 trap 'rm -rf -- "$stage"; rm -f -- "$stage.link" "${helper_tmp:-}" "${policy_tmp:-}"' EXIT
-cp -R --no-preserve=ownership "$incoming/." "$stage"
+# Preserve service access even if the remote administrator uses umask 077.
+# Keep the staging root private until the checksum check succeeds.
+(umask 022; cp -R --no-preserve=ownership "$incoming/." "$stage")
 cd "$stage"
 test -z "$(find . -type l -print -quit)"
 test "$(sha256sum SHA256SUMS | cut -d' ' -f1)" = "$release"
@@ -39,6 +41,9 @@ else
     mv -T "$stage" "$base/releases/$release"
 fi
 cd "$base/releases/$release"
+# Checksums alone cannot detect an inaccessible previously installed tree.
+runuser -u chaddrr -- test -x "$PWD/bin/swiss-address" ||
+    { echo "Release executable is inaccessible to chaddrr" >&2; exit 1; }
 old=$(readlink "$base/current" || true)
 [[ -z $old || $old =~ ^releases/[0-9a-f]{64}$ ]]
 if [[ -n $old ]]; then
