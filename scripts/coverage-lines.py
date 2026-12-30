@@ -29,7 +29,12 @@ def report(stream):
     import tomllib
     root = Path.cwd()
     members = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["members"]
-    expected = {p for member in [".", *members] for p in (root / member / "src").rglob("*.rs")}
+    application = {
+        path: member for member in [".", *members] for path in (root / member / "src").rglob("*.rs")
+    }
+    expected = set(application)
+    modules = {path: [0, 0] for path in expected}
+    crates = {member: [0, 0] for member in application.values()}
     seen = set()
     counts = {"Production": [0, 0], "Inline tests": [0, 0]}
     path = None
@@ -44,10 +49,21 @@ def report(stream):
         elif line.startswith("DA:") and path in expected:
             number, hits, *_ = line[3:].split(",")
             category = "Inline tests" if int(number) in excluded else "Production"
-            counts[category][0] += int(hits) > 0
-            counts[category][1] += 1
+            groups = [counts[category]]
+            if category == "Production":
+                groups.extend((modules[path], crates[application[path]]))
+            for group in groups:
+                group[0] += int(hits) > 0
+                group[1] += 1
     if not seen or seen != expected:
         raise ValueError(f"incomplete application coverage export: {expected - seen}")
+    for path, (hits, total) in sorted(modules.items()):
+        if total:
+            print(f"{str(path.relative_to(root)):45} {hits:5}/{total:<5} {hits / total:7.2%}")
+    for member, (hits, total) in sorted(crates.items()):
+        if total:
+            name = tomllib.loads((root / member / "Cargo.toml").read_text())["package"]["name"]
+            print(f"Crate {name:39} {hits:5}/{total:<5} {hits / total:7.2%}")
     for label, (hits, total) in counts.items():
         if total:
             print(f"{label}: {hits}/{total} mapped lines ({hits / total:.2%})")

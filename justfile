@@ -46,17 +46,9 @@ rocky-bundle:
     test -z "$(find "$bundle" -mindepth 1 -type d ! -perm 0755 -print -quit)"
     (cd "$bundle" && sha256sum --check --strict --status SHA256SUMS)
 
-# Measure the application with LLVM tools matched to the pinned Rust compiler.
+# Combine workspace tests with the installed-command and database contracts.
 coverage:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    out=$(mktemp)
-    trap 'rm -f "$out"' EXIT
-    export SWISS_COVERAGE_SCRIPT="$PWD/scripts/coverage-lines.py"
-    nix shell --no-update-lock-file --inputs-from . nixpkgs#cargo-llvm-cov nixpkgs#llvmPackages_21.llvm nixpkgs#python3 -c bash -ec 'export LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)"
-        cargo llvm-cov --workspace --locked --all-targets --lcov --output-path "$1"
-        cargo llvm-cov report --summary-only
-        python3 "$SWISS_COVERAGE_SCRIPT" < "$1"' _ "$out"
+    nix shell --no-update-lock-file --inputs-from . nixpkgs#cargo-llvm-cov nixpkgs#llvmPackages_21.llvm nixpkgs#python3 nixpkgs#postgresql -c bash scripts/coverage.sh
 
 # Evaluate a separate flake with the working tree as its sole application input.
 consumer:

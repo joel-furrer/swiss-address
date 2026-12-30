@@ -96,8 +96,13 @@ def sqlite_write_failure(site, path):
         signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
         resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
 
+    # The 64 KiB cap also truncates the LLVM profile. Keep this deliberately
+    # incomplete file inside the fixture and out of the merged profile set.
+    env = site.env.copy()
+    if "LLVM_PROFILE_FILE" in env:
+        env["LLVM_PROFILE_FILE"] = str(site.root / "limited.profraw")
     result = subprocess.run([site.binary, "import", "--config", site.owner, "--archive", path],
-                            env=site.env, capture_output=True, timeout=30, preexec_fn=limit_file)
+                            env=env, capture_output=True, timeout=30, preexec_fn=limit_file)
     assert result.returncode > 0 and result.stderr
     with closing(sqlite3.connect(site.db)) as db:
         assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
