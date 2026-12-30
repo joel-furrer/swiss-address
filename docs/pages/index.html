@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SwissAddress documentation</title>
+    <meta name="description" content="Install SwissAddress, import an authorized Swiss Post directory and integrate address search and validation into your application.">
+    <link rel="canonical" href="$base">
+    <link rel="stylesheet" href="versions.css">
+</head>
+<body class="version-home">
+    <header>
+        <div class="frame">
+            <strong><svg width="25" height="30" viewBox="0 0 24 30" aria-hidden="true">
+                <path fill="#cd303c" d="M12 0C5 0 0 5.4 0 12c0 6.3 7.7 14.5 12 18 4.3-3.5 12-11.7 12-18C24 5.4 19 0 12 0Z"/>
+                <path fill="white" d="M10 5h4v5h5v4h-5v5h-4v-5H5v-4h5Z"/>
+            </svg>SwissAddress</strong>
+            <a href="https://github.com/joel-furrer/swiss-address">GitHub repository</a>
+        </div>
+    </header>
+    <main class="frame">
+        <h1>SwissAddress documentation</h1>
+        <p>Host a Swiss postal directory and use it to suggest streets, find entrances and validate addresses through the CLI, browser or HTTP API.</p>
+        <div class="editions">
+            <section>
+                <p class="status">Current stable</p>
+                <h2><a href="$stable/">SwissAddress $stable</a></h2>
+                <p>$stable_description</p>
+                <nav aria-label="Stable guides">
+                    <a href="$stable/docs/guide/install/">Install the CLI or API</a>
+                    <a href="$stable/docs/api/">HTTP API reference</a>
+                    <a href="$stable/docs/guide/operations/">Operate a Db2 service</a>
+                </nav>
+            </section>
+            <section>
+                <p class="status">Unreleased</p>
+                <h2><a href="development/">Development manual</a></h2>
+                <p>Start with SQLite on one host, use PostgreSQL for separate database roles or connect to IBM Db2.</p>
+                <nav aria-label="Development guides">
+                    <a href="development/docs/guide/try/">Try the sample directory</a>
+                    <a href="development/docs/guide/sqlite/">Install SQLite on NixOS</a>
+                    <a href="development/docs/guide/postgres/">Set up PostgreSQL</a>
+                </nav>
+            </section>
+        </div>
+        <nav class="archive" aria-label="Other versions">
+            <h2>Other versions</h2>
+            <ul>$archive</ul>
+        </nav>
+        <p class="rights">For real addresses, obtain the licensed Swiss Post sorting directory. IBM software requires separate entitlement.</p>
+    </main>
+</body>
+</html>

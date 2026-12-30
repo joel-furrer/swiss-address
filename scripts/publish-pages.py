@@ -1,10 +1,12 @@
 """Assemble GitHub Pages from the Nix manuals at reviewed Git revisions."""
 import gzip
+from html import escape
 import json
 import re
 import shutil
 import subprocess
 import sys
+from string import Template
 from pathlib import Path
 
 BASE = "https://joel-furrer.github.io/swiss-address/"
@@ -35,6 +37,9 @@ def publish(destination):
     stable, versions = config["stable"], config["versions"]
     if stable not in versions or "-" in stable:
         raise ValueError("Select one listed stable version")
+    descriptions = config["descriptions"]
+    if set(descriptions) != set(versions):
+        raise ValueError("Describe the backend scope of each published version")
     manuals = {}
     for version, revision in versions.items():
         if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?", version) or not re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -76,12 +81,17 @@ def publish(destination):
                 html = html.replace('"' + PREFIX, '"' + PREFIX + version + '/')
             html = html.replace(f'rel="canonical" href="{BASE}', f'rel="canonical" href="{BASE}{version}/')
             options = []
-            for other, manual in manuals.items():
+            for other in [stable, "development", *(v for v in versions if v != stable)]:
+                manual = manuals[other]
                 route = relative.as_posix() if (manual / relative).is_file() and relative.name != "404.html" else "index.html"
                 href = f"{PREFIX}{other}/" + route.removesuffix("index.html")
                 current = ' aria-current="true"' if other == version else ""
                 options.append(f'<a href="{href}"{current}>{label(other)}</a>')
-            nav = '<nav class="version-nav" aria-label="Documentation versions"><span>Documentation version</span>' + "".join(options) + "</nav>"
+            nav = (
+                '<nav class="version-nav" aria-label="Documentation versions">'
+                f'<details><summary>Manual · {label(version)}</summary>'
+                f'<div>{"".join(options)}<a href="{PREFIX}">All versions</a></div></details></nav>'
+            )
             if "</header>" not in html or "</head>" not in html:
                 raise ValueError(f"Missing MkDocs Material navigation in {relative}")
             header, body = html.split("</header>", 1)
@@ -95,13 +105,20 @@ def publish(destination):
 
     # Serve the stable deep links and assets at their original addresses too.
     shutil.copytree(destination / stable, destination, dirs_exist_ok=True)
-    order = [stable] + [v for v in manuals if v != stable]
-    choices = "".join(f'<li><a href="{PREFIX}{v}/">{label(v)}</a></li>' for v in order)
-    (destination / "index.html").write_text(f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SwissAddress documentation</title><link rel="canonical" href="{BASE}">{style}</head>
-<body class="version-home"><main><h1>SwissAddress documentation</h1>
-<nav aria-label="Documentation versions"><ul>{choices}</ul></nav></main></body></html>""")
+    archive = "".join(
+        f'<li><a href="{v}/">{label(v)}</a> · {escape(descriptions[v])}</li>'
+        for v in versions if v != stable
+    )
+    home = Template((ASSETS / "index.html").read_text()).substitute(
+        base=BASE, stable=stable, stable_description=escape(descriptions[stable]), archive=archive,
+    )
+    for route in re.findall(r'href="([^"]+)"', home):
+        if route.startswith("https://"):
+            continue
+        path = destination / route
+        if not (path / "index.html" if route.endswith("/") else path).is_file():
+            raise ValueError(f"Missing manual entry point: {route}")
+    (destination / "index.html").write_text(home)
     entries = "".join(f"<sitemap><loc>{BASE}{v}/sitemap.xml</loc></sitemap>" for v in versions)
     sitemap(destination, f'<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{entries}</sitemapindex>')
 
