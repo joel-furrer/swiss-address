@@ -32,6 +32,7 @@ jobs:
             - name: Check formatting, strict Clippy, locked tests, API and native packages
               run: |
                   nix build --no-update-lock-file --no-link \
+                    .#checks.x86_64-linux.formatting .#checks.x86_64-linux.odbc \
                     .#checks.x86_64-linux.workspace .#checks.x86_64-linux.distribution \
                     .#checks.x86_64-linux.documentation .#checks.x86_64-linux.portable
             - name: Compare SQLite and PostgreSQL responses on synthetic data

@@ -82,8 +82,12 @@ in
       historical_reads =
         setting types.bool false
           "Allow requests explicitly pinned to a retained historical edition.";
-      login_seconds = setting (types.ints.between 1 120) 5 "Database login deadline in seconds.";
-      query_seconds = setting (types.ints.between 1 120) 12 "Database statement timeout in seconds.";
+      login_seconds =
+        setting (types.ints.between 1 120) 5
+          "Db2 login or PostgreSQL socket connection timeout in seconds.";
+      query_seconds =
+        setting (types.ints.between 1 120) 12
+          "Db2 statement, SQLite lock wait or PostgreSQL lock and reader statement timeout in seconds.";
       workers = setting (types.ints.between 1 64) 8 "Maximum concurrent database requests.";
       connections = setting (types.ints.between 1 512) 32 "Maximum accepted HTTP connections.";
       request_seconds = setting (types.ints.between 1 120) 30 "HTTP connection lifetime in seconds.";
