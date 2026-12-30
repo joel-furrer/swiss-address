@@ -8,9 +8,9 @@ WITH names AS (
          TABLE(VALUES (a.ORTBEZ27,2),(a.ORTBEZ18,3)) n(label,priority)
     WHERE a.BEZTYP='2'
 ), candidates AS (
-    SELECT K_ONRP, label, CASE WHEN UPPER(label)=UPPER(CAST(? AS VARCHAR(512))) THEN 0 ELSE 1 END AS distance,
+    SELECT K_ONRP, label, CASE WHEN UPPER(label,'de_CH')=UPPER(CAST(? AS VARCHAR(512))) THEN 0 ELSE 1 END AS distance,
            priority
-    FROM names WHERE ATTEMPT_ID=CAST(? AS BIGINT) AND UPPER(label) LIKE UPPER(CAST(? AS VARCHAR(512))) ESCAPE '!'
+    FROM names WHERE ATTEMPT_ID=CAST(? AS BIGINT) AND UPPER(label,'de_CH') LIKE UPPER(CAST(? AS VARCHAR(512))) ESCAPE '!'
 ), ranked AS (
     SELECT K_ONRP, label, distance,
            ROW_NUMBER() OVER (PARTITION BY K_ONRP ORDER BY distance,priority,label) AS choice

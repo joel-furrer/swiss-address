@@ -141,21 +141,7 @@ class Site:
                 time.sleep(0.025)
             else:
                 raise RuntimeError("server did not bind: " + log.read_text()[-500:])
-            opener = build_opener(ProxyHandler({}))
-
-            def get(route, expected=200, **query):
-                url = f"http://{address[1]}/api/v1/{route}?" + urlencode(query)
-                try:
-                    reply = opener.open(url, timeout=10)
-                except HTTPError as error:
-                    reply = error
-                with reply:
-                    assert reply.status == expected, (route, reply.status, reply.read(512))
-                    assert reply.headers.get_content_type() == "application/json"
-                    assert reply.headers.get("Cache-Control") == "no-store"
-                    return json.load(reply)
-
-            yield get
+            yield http_reader(address[1])
         finally:
             server.terminate()
             try:
@@ -164,6 +150,24 @@ class Site:
                 os.killpg(server.pid, signal.SIGKILL)
                 server.wait(timeout=5)
                 raise
+
+
+def http_reader(address):
+    opener = build_opener(ProxyHandler({}))
+
+    def get(route, expected=200, **query):
+        url = f"http://{address}/api/v1/{route}?" + urlencode(query)
+        try:
+            reply = opener.open(url, timeout=10)
+        except HTTPError as error:
+            reply = error
+        with reply:
+            assert reply.status == expected, (route, reply.status, reply.read(512))
+            assert reply.headers.get_content_type() == "application/json"
+            assert reply.headers.get("Cache-Control") == "no-store"
+            return json.load(reply)
+
+    return get
 
 
 @contextmanager
@@ -239,9 +243,9 @@ def verify_source(site, path, digest):
     assert site.sql("SELECT generation FROM selections") == [[1]]
 
 
-def verify_api(get, digest):
+def verify_api(get, digest, *, date="20440229", code="000007"):
     assert get("ready")["published"]
-    edition = {"id": digest, "code": "000007", "effective_date": "20440229", "records": len(ROWS)}
+    edition = {"id": digest, "code": code, "effective_date": date, "records": len(ROWS)}
     assert get("edition") == edition
     get("edition", 404, version="f" * 64)
     get("selection", 400)

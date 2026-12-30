@@ -55,7 +55,12 @@ pub fn localities(
         query(
             db,
             include_str!("cascade/locality_name.sql"),
-            &[text.clone(), attempt.clone(), prefix(text), attempt.clone()],
+            &[
+                db::match_text(text),
+                attempt.clone(),
+                prefix(text),
+                attempt.clone(),
+            ],
             LIST_LIMIT + 1,
         )?
     };
@@ -104,7 +109,7 @@ pub fn streets(
     let statement = if f.prefix.is_empty() {
         include_str!("cascade/street_browse.sql")
     } else {
-        args.push(f.prefix.clone());
+        args.push(db::match_text(&f.prefix));
         args.push(prefix(&f.prefix));
         include_str!("cascade/street_name.sql")
     };
@@ -170,7 +175,7 @@ pub fn addresses(
         statement.push_str(" AND b.K_HAUSKEY=CAST(? AS BIGINT)");
         args.push(id.as_str().to_owned());
     }
-    statement.push_str(" ORDER BY s.STRBEZL,s.K_STRID,INTEGER(b.HNR) NULLS LAST,UPPER(COALESCE(b.HNRA,'')),b.K_HAUSKEY FETCH FIRST 21 ROWS ONLY");
+    statement.push_str(" ORDER BY s.STRBEZL,s.K_STRID,INTEGER(b.HNR) NULLS LAST,UPPER(COALESCE(b.HNRA,''),'de_CH'),b.K_HAUSKEY FETCH FIRST 21 ROWS ONLY");
     Ok(db::matches(edition, query(db, &statement, &args, 21)?))
 }
 

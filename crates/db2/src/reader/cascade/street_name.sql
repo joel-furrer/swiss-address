@@ -10,8 +10,8 @@ WITH parent AS (
          TABLE(VALUES (a.STRBEZAL,4),(a.STRBEZAK,5),(a.STRBEZA2L,6),(a.STRBEZA2K,7)) n(label,priority)
 ), candidates AS (
     SELECT K_STRID, STRBEZL, label, priority,
-           CASE WHEN UPPER(label)=UPPER(CAST(? AS VARCHAR(512))) THEN 0 ELSE 1 END AS distance
-    FROM names WHERE UPPER(label) LIKE UPPER(CAST(? AS VARCHAR(512))) ESCAPE '!'
+           CASE WHEN UPPER(label,'de_CH')=UPPER(CAST(? AS VARCHAR(512))) THEN 0 ELSE 1 END AS distance
+    FROM names WHERE UPPER(label,'de_CH') LIKE UPPER(CAST(? AS VARCHAR(512))) ESCAPE '!'
 ), ranked AS (
     SELECT K_STRID, STRBEZL, label, distance,
            ROW_NUMBER() OVER (PARTITION BY K_STRID ORDER BY distance,priority,label) AS choice
