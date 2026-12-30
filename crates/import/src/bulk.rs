@@ -181,6 +181,30 @@ mod tests {
         assert!(check_messages(&b" SQL3148W invalid row"[..]).is_err());
     }
     #[test]
+    fn reject_truncated_or_oversized_del_rows_even_if_the_hash_matches() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source");
+        for (n, mut row) in [b"unclosed".to_vec(), vec![b'x'; 16384], vec![b'x'; 16385]]
+            .into_iter()
+            .enumerate()
+        {
+            if n > 0 {
+                *row.last_mut().unwrap() = b'\n';
+            }
+            std::fs::write(&source, &row).unwrap();
+            let result = prefix(
+                &source,
+                &dir.path().join(n.to_string()),
+                1,
+                1,
+                Sha256Digest(Sha256::digest(&row).into()),
+            );
+            assert_eq!(result.is_ok(), row.len() == 16384);
+        }
+        assert!(check_messages(&vec![b'x'; 16385][..]).is_err());
+    }
+
+    #[test]
     fn prefix_preserves_bytes_and_checks_digest() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("source");
