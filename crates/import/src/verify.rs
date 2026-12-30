@@ -66,7 +66,7 @@ fn frame(input: &mut impl Read, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn attempt(database: &str, receipt: &[u8]) -> Result<i64> {
+pub(super) fn attempt(database: &str, receipt: &[u8]) -> Result<i64> {
     let id = std::str::from_utf8(receipt)
         .ok()
         .and_then(|s| s.strip_prefix(database))
@@ -74,7 +74,7 @@ fn attempt(database: &str, receipt: &[u8]) -> Result<i64> {
         .and_then(|s| s.strip_suffix('\n'))
         .and_then(|s| s.parse::<i64>().ok())
         .filter(|&id| id > 0 && receipt == format!("{database} {id}\n").as_bytes())
-        .ok_or("invalid verification receipt")?;
+        .ok_or("invalid attempt receipt for this database")?;
     Ok(id)
 }
 
