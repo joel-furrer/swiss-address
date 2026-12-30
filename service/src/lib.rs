@@ -140,6 +140,15 @@ fn router(app: Arc<Directory>) -> Router {
 }
 
 pub fn serve(config: config::Config) -> Result<(), Box<dyn std::error::Error>> {
+    match config.backend {
+        config::Backend::Sqlite(_) if !cfg!(feature = "sqlite") => {
+            return Err("This package excludes SQLite.".into());
+        }
+        config::Backend::Postgres { .. } if !cfg!(feature = "postgres") => {
+            return Err("This package excludes PostgreSQL.".into());
+        }
+        _ => (),
+    }
     if std::env::var_os(worker::CHILD).is_some() {
         return worker::run(config);
     }

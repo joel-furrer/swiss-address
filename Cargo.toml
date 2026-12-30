@@ -1,5 +1,5 @@
 [workspace]
-members = ["service", "crates/client", "crates/cli", "crates/import", "crates/db2", "crates/config", "crates/protocol"]
+members = ["crates/directory", "service", "crates/client", "crates/cli", "crates/import", "crates/db2", "crates/config", "crates/protocol"]
 exclude = ["research/db2"]
 resolver = "3"
 

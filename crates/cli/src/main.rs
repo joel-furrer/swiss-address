@@ -21,10 +21,16 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Apply or verify immutable application migrations as the schema owner.
-    Migrate { database: String },
+    Migrate {
+        #[arg(required_unless_present = "config", conflicts_with = "config")]
+        database: Option<String>,
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
     /// Publish a complete local archive or reconcile an interrupted run.
     Import {
-        database: String,
+        #[arg(required_unless_present = "config")]
+        database: Option<String>,
         #[arg(long, required_unless_present = "recover", conflicts_with = "recover")]
         archive: Option<PathBuf>,
         /// Require this digest on the validated archive before opening a writer session.
@@ -88,14 +94,28 @@ enum Dataset {
     Status(Remote),
     /// List at most 100 editions after the given attempt.
     List {
-        database: String,
+        #[arg(required_unless_present = "config", conflicts_with = "config")]
+        database: Option<String>,
+        #[arg(long)]
+        config: Option<PathBuf>,
         #[arg(long, default_value_t=0, value_parser=clap::value_parser!(i64).range(0..))]
         after: i64,
     },
+    /// Verify every retained field against its publication receipt.
+    #[cfg(any(feature = "sqlite", feature = "postgres"))]
+    Verify {
+        sha256: String,
+        #[arg(long)]
+        config: PathBuf,
+    },
     /// Activate a retained edition if the expected digest is still active.
     Activate {
-        database: String,
-        sha256: String,
+        #[arg(value_name = "DATABASE_OR_SHA256")]
+        first: String,
+        #[arg(required_unless_present = "config", conflicts_with = "config")]
+        sha256: Option<String>,
+        #[arg(long)]
+        config: Option<PathBuf>,
         #[arg(long)]
         expect_active: String,
         /// Also reject intervening selections, including a return to the same digest.
@@ -104,8 +124,12 @@ enum Dataset {
     },
     /// Inspect an edition for pruning. Applying requires the current active digest.
     Prune {
-        database: String,
-        sha256: String,
+        #[arg(value_name = "DATABASE_OR_SHA256")]
+        first: String,
+        #[arg(required_unless_present = "config", conflicts_with = "config")]
+        sha256: Option<String>,
+        #[arg(long)]
+        config: Option<PathBuf>,
         #[arg(long, requires = "expect_active")]
         apply: bool,
         #[arg(long, requires = "apply")]
@@ -210,17 +234,52 @@ impl Remote {
     }
 }
 
+#[cfg(any(feature = "sqlite", feature = "postgres"))]
+fn portable(path: PathBuf) -> Result<config::Config, Box<dyn Error>> {
+    let settings = config::settings(Some(path.into()), None, None, config::Mode::Check, |key| {
+        std::env::var_os(key)
+    })?;
+    if matches!(settings.backend, config::Backend::Db2) {
+        return Err("Use the positional database name for Db2 administration.".into());
+    }
+    Ok(settings)
+}
+
 fn run(command: Command) -> Result<(), Box<dyn Error>> {
     match command {
-        Command::Migrate { database } => {
-            Ok(swiss_address_db2::Owner::connect(&database)?.migrate()?)
-        }
+        #[cfg(any(feature = "sqlite", feature = "postgres"))]
+        Command::Migrate {
+            config: Some(path),
+            database: None,
+        } => Ok(swiss_address_directory::migrate(&portable(path)?)?),
+        Command::Migrate {
+            database: Some(database),
+            ..
+        } => Ok(swiss_address_db2::Owner::connect(&database)?.migrate()?),
+        Command::Migrate { .. } => Err("Select a supported backend and database.".into()),
         Command::VerifyPublish { database } => Ok(swiss_address_import::verify_publish(&database)?),
         Command::RefreshStats { database } => {
             Ok(swiss_address_import::refresh_statistics(&database)?)
         }
+        #[cfg(any(feature = "sqlite", feature = "postgres"))]
         Command::Import {
-            database,
+            database: None,
+            config: Some(file),
+            archive: Some(path),
+            expected_sha256,
+            work_parent: None,
+            batch_size: None,
+            recover: None,
+        } => {
+            let result = swiss_address_directory::import(
+                &portable(file)?,
+                &path,
+                expected_sha256.as_deref(),
+            )?;
+            Ok(writeln!(io::stdout().lock(), "{result}")?)
+        }
+        Command::Import {
+            database: Some(database),
             archive: Some(path),
             expected_sha256,
             work_parent,
@@ -244,23 +303,70 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
             )?)
         }
         Command::Import {
-            database,
+            database: Some(database),
             recover: Some(run),
             ..
         } => Ok(swiss_address_import::recover(&database, &run)?),
-        Command::Import { .. } => {
-            Err("select an archive and work parent or a recovery directory".into())
-        }
+        Command::Import { .. } => Err(
+            "select a supported backend. Work parent, batch size and recovery are Db2-only".into(),
+        ),
         Command::Dataset { action } => {
             use swiss_address_db2::{EditionAction, Owner};
             match action {
                 Dataset::Status(remote) => remote.get(Endpoint::Edition, &[]),
-                Dataset::List { database, after } => {
-                    Ok(Owner::connect(&database)?.edition(EditionAction::List(after))?)
+                #[cfg(any(feature = "sqlite", feature = "postgres"))]
+                Dataset::List {
+                    database: None,
+                    config: Some(path),
+                    after,
+                } => {
+                    let result = swiss_address_directory::list(&portable(path)?, after)?;
+                    Ok(writeln!(io::stdout().lock(), "{result}")?)
                 }
+                #[cfg(any(feature = "sqlite", feature = "postgres"))]
+                Dataset::Verify { sha256, config } => Ok(swiss_address_directory::verify(
+                    &portable(config)?,
+                    &sha256,
+                )?),
+                #[cfg(any(feature = "sqlite", feature = "postgres"))]
                 Dataset::Activate {
-                    database,
-                    sha256,
+                    first,
+                    sha256: None,
+                    config: Some(path),
+                    expect_active,
+                    expect_generation,
+                } => Ok(swiss_address_directory::activate(
+                    &portable(path)?,
+                    &first,
+                    &expect_active,
+                    expect_generation,
+                )?),
+                #[cfg(any(feature = "sqlite", feature = "postgres"))]
+                Dataset::Prune {
+                    first,
+                    sha256: None,
+                    config: Some(path),
+                    expect_active,
+                    expect_generation,
+                    ..
+                } => {
+                    let result = swiss_address_directory::prune(
+                        &portable(path)?,
+                        &first,
+                        expect_active.as_deref(),
+                        expect_generation,
+                    )?;
+                    Ok(writeln!(io::stdout().lock(), "{result}")?)
+                }
+                Dataset::List {
+                    database: Some(database),
+                    after,
+                    ..
+                } => Ok(Owner::connect(&database)?.edition(EditionAction::List(after))?),
+                Dataset::Activate {
+                    first: database,
+                    sha256: Some(sha256),
+                    config: None,
                     expect_active,
                     expect_generation,
                 } => Ok(Owner::connect(&database)?.edition(EditionAction::Activate {
@@ -269,8 +375,9 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
                     expected: &expect_active,
                 })?),
                 Dataset::Prune {
-                    database,
-                    sha256,
+                    first: database,
+                    sha256: Some(sha256),
+                    config: None,
                     expect_active,
                     expect_generation,
                     ..
@@ -279,6 +386,7 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
                     generation: expect_generation,
                     expected: expect_active.as_deref(),
                 })?),
+                _ => Err("Select a supported backend and database.".into()),
             }
         }
         Command::Serve(s) => s.run(config::Mode::Serve),

@@ -24,27 +24,92 @@ fn doctor(result: Result<Value, ReadError>) -> Result<Value, String> {
     }
 }
 
-pub(super) fn run(config: config::Config) -> Result<(), Box<dyn std::error::Error>> {
-    let diagnostic = config.doctor;
-    let reader = Reader::new(config)?;
-    let mut output = io::stdout().lock();
-    for line in io::stdin().lock().lines() {
-        let (mut filters, op): (Filters, Operation) = serde_json::from_str(&line?)?;
-        filters.validate(op)?;
-        let result = reader.query_with_login(&filters, op, || {
-            output
-                .write_all(b"+")
-                .and_then(|()| output.flush())
-                .map_err(|_| ReadError::Result)
-        });
-        let reply: Reply = if diagnostic {
+/// One bounded, read-only request in a worker process. The acknowledgement
+/// separates connection setup from the query deadline for every driver.
+trait DirectoryReader {
+    fn read(
+        &mut self,
+        filters: &Filters,
+        op: Operation,
+        diagnostic: bool,
+        connected: impl FnOnce() -> io::Result<()>,
+    ) -> Reply;
+}
+
+impl DirectoryReader for Reader {
+    fn read(
+        &mut self,
+        filters: &Filters,
+        op: Operation,
+        diagnostic: bool,
+        connected: impl FnOnce() -> io::Result<()>,
+    ) -> Reply {
+        let result =
+            self.query_with_login(filters, op, || connected().map_err(|_| ReadError::Result));
+        if diagnostic {
             doctor(result).map_err(|reason| (503, reason))
         } else {
             result.map_err(|error| {
                 let error = ApiError::Read(error);
                 (error.status().as_u16(), error.to_string())
             })
-        };
+        }
+    }
+}
+
+#[cfg(any(feature = "sqlite", feature = "postgres"))]
+impl DirectoryReader for swiss_address_directory::Reader {
+    fn read(
+        &mut self,
+        filters: &Filters,
+        op: Operation,
+        diagnostic: bool,
+        connected: impl FnOnce() -> io::Result<()>,
+    ) -> Reply {
+        use swiss_address_directory::Error;
+        let result = self.query(filters, op, connected);
+        if diagnostic {
+            return match result {
+                Ok(_) => Ok("Verified schema and active edition".into()),
+                Err(Error::Unavailable) => Ok("Verified schema. Import the first edition.".into()),
+                Err(error) => Err((503, error.to_string())),
+            };
+        }
+        result.map_err(|error| match error {
+            Error::Edition => (404, "This edition is unavailable.".into()),
+            Error::Unavailable => (503, "No published directory is available.".into()),
+            Error::Invalid => (500, "Unexpected directory result.".into()),
+            _ => (
+                503,
+                "The directory database could not complete the request.".into(),
+            ),
+        })
+    }
+}
+
+pub(super) fn run(config: config::Config) -> Result<(), Box<dyn std::error::Error>> {
+    let diagnostic = config.doctor;
+    match config.backend {
+        config::Backend::Db2 => serve(Reader::new(config)?, diagnostic),
+        #[cfg(any(feature = "sqlite", feature = "postgres"))]
+        _ => serve(swiss_address_directory::Reader::new(config), diagnostic),
+        #[cfg(not(any(feature = "sqlite", feature = "postgres")))]
+        _ => Err("This build includes only Db2.".into()),
+    }
+}
+
+fn serve(
+    mut reader: impl DirectoryReader,
+    diagnostic: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut output = io::stdout().lock();
+    for line in io::stdin().lock().lines() {
+        let (mut filters, op): (Filters, Operation) = serde_json::from_str(&line?)?;
+        filters.validate(op)?;
+        let reply = reader.read(&filters, op, diagnostic, || {
+            output.write_all(b"+")?;
+            output.flush()
+        });
         serde_json::to_writer(&mut output, &reply)?;
         writeln!(output)?;
         output.flush()?;
@@ -246,7 +311,7 @@ impl Pool {
             .request(filters, op, self.login)
             .await
             .map_err(|error| {
-                tracing::warn!(kind = ?error.kind(), "Db2 reader worker unavailable");
+                tracing::warn!(kind = ?error.kind(), "Directory reader worker unavailable");
                 ApiError::Worker(
                     StatusCode::SERVICE_UNAVAILABLE,
                     "The directory database could not complete the request.".into(),

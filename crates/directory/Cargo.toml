@@ -1,0 +1,26 @@
+[package]
+name = "swiss-address-directory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["sqlite", "postgres"]
+sqlite = ["dep:rusqlite"]
+postgres = ["dep:postgres", "dep:postgres-native-tls", "dep:native-tls"]
+
+[dependencies]
+swiss-address-source = { path = "../.." }
+swiss-address-config = { path = "../config" }
+swiss-address-protocol = { path = "../protocol" }
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+rusqlite = { version = "0.44", features = ["bundled", "functions"], optional = true }
+postgres = { version = "0.19", optional = true }
+postgres-native-tls = { version = "0.5", optional = true }
+native-tls = { version = "0.2", optional = true }
+
+[lints]
+workspace = true
