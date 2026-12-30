@@ -14,7 +14,7 @@ The [line reporter](../../scripts/coverage-lines.py) requires every Rust source 
 
 ## Engineering measurement on 30 December 2026
 
-The baseline at `974029b` reproduced **2,193/4,880 (44.94%)** with workspace tests alone. The follow-up includes stricter recovery input validation and 93 Rust tests. The two columns separate the effect of adding tests from measuring previously uncounted processes. Retain the exact candidate's output alongside its Git revision for release review.
+The baseline at `974029b` reproduced **2,193/4,880 (44.94%)** with workspace tests alone. The follow-up includes stricter recovery input validation and 94 Rust tests at `8c23e33`. The two columns separate the effect of adding tests from measuring previously uncounted processes. Retain the exact candidate's output alongside its Git revision for release review.
 
 | Crate | Workspace tests | With synthetic acceptance |
 | --- | ---: | ---: |
@@ -24,10 +24,10 @@ The baseline at `974029b` reproduced **2,193/4,880 (44.94%)** with workspace tes
 | Configuration | 204/213 | 205/213 (96.24%) |
 | Db2 | 147/1,142 | 180/1,142 (15.76%) |
 | SQLite and PostgreSQL directory | 300/1,053 | 1,006/1,053 (95.54%) |
-| Db2 import | 336/708 | 336/708 (47.46%) |
+| Db2 import | 346/718 | 346/718 (48.19%) |
 | Protocol | 97/116 | 110/116 (94.83%) |
 | HTTP service | 141/398 | 365/398 (91.71%) |
-| **All production code** | **2,309/4,892 (47.20%)** | **3,385/4,892 (69.19%)** |
+| **All production code** | **2,319/4,902 (47.31%)** | **3,395/4,902 (69.26%)** |
 
 The new controls cover every strict prefix of stored and deflated fixtures, scoped identifier combinations, credential byte limits, mismatched administrator targets, incomplete receipts, links and FIFOs, import row size and late migration failures. The latter collide with migration 003, prove rollback of the 002 view and ledger entry on both engines, then retry. The PostgreSQL test separately checks rollback and a committed selection without client acknowledgement.
 

@@ -59,6 +59,10 @@ The reader resolves the edition and its rows in a single transaction. A search c
 
 During one licensed delivery cutover, 252 of 254 sampled postcode searches succeeded. The two 503 responses arrived after 12.0 and 13.1 seconds with a 12-second statement timeout. In a [separate Db2 rehearsal](reviews/portable-results.md#full-delivery-on-db2), the reader waited on the verifier’s exclusive lock on the publication row. A site that needs continuous search availability should measure its own cutover window. [Qualification and availability decision](reviews/rc1-results.md#release-and-site-decisions)
 
+On Db2 the verifier compares the source fields before calling the publication procedure. The procedure holds the publication row exclusively while validating the directory and writing the audit, selection and history. Readers retain shared locks to keep their results consistent. A timed-out read can occupy a worker until cancellation. Do not retry a write because a reader timed out.
+
+Schedule large imports in a low-traffic window. Measure the statement and end-to-end durations separately. In the TOML configuration, `query_seconds` defaults to 12 and `request_seconds` to 30. If your latency budget permits longer waits, test both limits together with the proxy and client deadlines. Raising one limit can simply move the failure to another layer. Keep retries bounded and monitor saturation, readiness and HTTP 503 counts. Use a fresh catalogue and generation before re-planning an interrupted activation.
+
 ## Integration examples
 
 The [Python example](../examples/validate.py) validates a supplied address and distinguishes ambiguity from transport failure. The [JavaScript module](../examples/cascade.mjs) accepts an asynchronous choice function for each step of a guided lookup. The [Rust client example](../crates/client/examples/validate.rs) decodes typed responses and handles all three outcomes. [Run the Rust example](product.md#native-rust-integration)

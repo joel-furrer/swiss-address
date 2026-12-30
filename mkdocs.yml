@@ -91,6 +91,9 @@ nav:
     - Contributors and maintainers:
           - Development and manual preview: docs/guide/development.md
           - Contributing and releases: CONTRIBUTING.md
+          - Candidate acceptance: docs/reviews/final-acceptance.md
+          - Accessibility walkthrough: docs/reviews/accessibility.md
+          - Rust coverage: docs/reviews/coverage.md
           - Portable qualification: docs/reviews/portable-results.md
           - Release acceptance: docs/reviews/rc1-results.md
           - Independent installation evidence: docs/qualification.md
