@@ -181,7 +181,7 @@ def installation(binary, backend):
                 site.psql("""
                     SET search_path=swiss_address;
                     GRANT USAGE ON SCHEMA swiss_address TO directory_reader;
-                    GRANT SELECT ON directory_migrations, selections, available_editions,
+                    GRANT SELECT ON directory_migrations, selections, directory_index,
                         r01, r02, r04, r05, r06 TO directory_reader;
                 """)
             yield site
@@ -284,6 +284,7 @@ def verify(binary, backend):
         site.run("migrate", "--config", site.owner)
         site.run("doctor", "--config", site.reader)
         if backend == "postgres":
+            site.psql("SELECT source_name FROM swiss_address.available_editions;", user="directory_reader", denied=True)
             site.psql("DELETE FROM swiss_address.r01;", user="directory_reader", denied=True)
             site.psql("CREATE TABLE swiss_address.forbidden (id integer);", user="directory_reader", denied=True)
         else:
@@ -297,6 +298,28 @@ def verify(binary, backend):
             site.db.chmod(0o644)
             site.run("doctor", "--config", site.reader, ok=False)
             site.db.chmod(0o600)
+            nested = site.root / "nested"
+            nested.mkdir(mode=0o700)
+            alias = site.root / "alias"
+            alias.symlink_to(site.root, target_is_directory=True)
+            invalid.write_text(site.reader.read_text().replace(str(site.db), str(alias / "nested" / "new.db")))
+            site.run("migrate", "--config", invalid, ok=False)
+            assert not (nested / "new.db").exists()
+            fifo = site.root / "config-pipe"
+            os.mkfifo(fifo)
+            site.run("config", "check", "--config", fifo, ok=False)
+            other = site.root / "unrelated.db"
+            other.touch(mode=0o600)
+            connection = sqlite3.connect(other)
+            try:
+                connection.execute("CREATE TABLE sqliteXarchive(legacy TEXT)")
+                connection.commit()
+                invalid.write_text(site.reader.read_text().replace(site.db.name, other.name))
+                site.run("migrate", "--config", invalid, ok=False)
+                assert connection.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+                assert connection.execute("SELECT name FROM sqlite_schema").fetchall() == [("sqliteXarchive",)]
+            finally:
+                connection.close()
 
         path = site.root / "initial.zip"
         digest = archive(path)

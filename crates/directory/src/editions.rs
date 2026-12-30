@@ -9,10 +9,18 @@ pub(super) struct Selection {
 }
 
 pub(super) fn current(tx: &mut Session<'_>) -> Result<Option<Selection>, Error> {
-    let Some([generation,digest]) = tx.rows(
-        "SELECT CAST(s.generation AS TEXT), COALESCE(e.archive_sha256,'') FROM selections s
-         LEFT JOIN available_editions e ON e.attempt_id=s.attempt_id ORDER BY s.generation DESC LIMIT 1",
-         &[],1)?.pop() else {return Ok(None)};
+    let Some([generation, digest]) = tx
+        .rows(
+            "SELECT CAST(s.generation AS TEXT), COALESCE(e.archive_sha256,'') FROM selections s
+         LEFT JOIN directory_index e ON e.attempt_id=s.attempt_id
+         ORDER BY s.generation DESC LIMIT 1",
+            &[],
+            1,
+        )?
+        .pop()
+    else {
+        return Ok(None);
+    };
     if digest.is_empty() {
         return Err(Error::Integrity("invalid publication history"));
     }
@@ -60,7 +68,7 @@ pub fn list(config: &Config, after: i64) -> Result<Value, Error> {
 pub(super) fn checked(tx: &mut Session<'_>, target: &str) -> Result<i64, Error> {
     let [id] = tx
         .rows(
-            "SELECT CAST(attempt_id AS TEXT) FROM available_editions WHERE archive_sha256=$1",
+            "SELECT CAST(attempt_id AS TEXT) FROM directory_index WHERE archive_sha256=$1",
             &[target.to_owned()],
             1,
         )?
@@ -73,7 +81,7 @@ pub(super) fn checked(tx: &mut Session<'_>, target: &str) -> Result<i64, Error> 
 }
 
 pub fn verify(config: &Config, target: &str) -> Result<(), Error> {
-    transaction(config, Access::Read, |tx| checked(tx, target).map(|_| ()))
+    transaction(config, Access::Verify, |tx| checked(tx, target).map(|_| ()))
 }
 
 pub fn activate(

@@ -36,10 +36,18 @@ pub fn import(config: &Config, path: &Path, expected: Option<&str>) -> Result<Va
             if retired != "0" {
                 return Err(Error::Integrity("matching archive has been retired"));
             }
-            editions::checked(tx, &digest)?;
+            let id = editions::checked(tx, &digest)?;
+            compare_receipt(tx, id, &reference)?;
             return Ok(
                 json!({"sha256":digest,"replayed":true,"active":active.is_some_and(|v| v.digest==digest)}),
             );
+        }
+        // Include retained editions in the date check even after a rollback.
+        if !tx.rows::<1>(
+            "SELECT 'invalid' FROM editions e WHERE retired=0 AND NOT EXISTS
+             (SELECT 1 FROM r00 h WHERE h.attempt_id=e.attempt_id AND h.vdat=e.effective_date AND h.zcode=e.edition_code) LIMIT 1",
+            &[], 1)?.is_empty() {
+            return Err(Error::Integrity("edition header differs from the catalogue"));
         }
         let [next,latest] = tx.rows("SELECT CAST(COALESCE(MAX(attempt_id),0)+1 AS TEXT),COALESCE(MAX(effective_date),'') FROM editions",&[],1)?.pop().ok_or(Error::Invalid)?;
         if *date <= latest {
@@ -61,6 +69,46 @@ pub fn import(config: &Config, path: &Path, expected: Option<&str>) -> Result<Va
             json!({"sha256":digest,"replayed":false,"active":true,"records":source.inspection.total(),"route_aplz_different":differences}),
         )
     })
+}
+
+// The external ZIP is authoritative on replay. Comparing only with saved
+// fingerprints would trust any consistent change to both rows and receipts.
+fn compare_receipt(tx: &mut Session<'_>, id: i64, reference: &Comparison) -> Result<(), Error> {
+    let source = &reference.archive;
+    let key = id.to_string();
+    let expected = [
+        source.archive_sha256.to_string(),
+        source.archive_bytes.to_string(),
+        source.member_name.clone(),
+        source.member_sha256.to_string(),
+        source.member_bytes.to_string(),
+        source.inspection.effective_date.clone(),
+        source.inspection.edition_code.clone(),
+        source.inspection.total().to_string(),
+    ];
+    let metadata = tx.rows(
+        "SELECT archive_sha256,CAST(archive_bytes AS TEXT),member_name,member_sha256,CAST(member_bytes AS TEXT),
+                effective_date,edition_code,CAST(expected_rows AS TEXT) FROM editions WHERE attempt_id=CAST($1 AS BIGINT)",
+        std::slice::from_ref(&key), 1)?;
+    if metadata != [expected] {
+        return Err(Error::Integrity(
+            "archive provenance differs from the publication receipt",
+        ));
+    }
+    let fingerprints = tx.rows::<2>(
+        "SELECT CAST(records AS TEXT),sha256 FROM fingerprints WHERE attempt_id=CAST($1 AS BIGINT) ORDER BY family",
+        &[key], 9)?;
+    if fingerprints.len() != 9
+        || fingerprints.iter().enumerate().any(|(tag, [count, hash])| {
+            *count != reference.counts[tag].to_string()
+                || *hash != Sha256Digest(reference.hashes[tag]).to_string()
+        })
+    {
+        return Err(Error::Integrity(
+            "archive fields differ from the publication receipt",
+        ));
+    }
+    Ok(())
 }
 
 fn load(tx: &mut Session<'_>, id: i64, name: &OsStr, bytes: &[u8]) -> Result<(), Error> {

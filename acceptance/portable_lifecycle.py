@@ -163,6 +163,11 @@ def check(binary, backend):
                 with closing(sqlite3.connect(site.db)) as db:
                     db.execute(sql)
                     db.commit()
+        corrupt("UPDATE editions SET effective_date='19000101' WHERE attempt_id=1")
+        site.run("dataset", "verify", first, "--config", site.owner, ok=False)
+        load(initial, ok=False)
+        corrupt("UPDATE editions SET effective_date='20440229', member_bytes=1 WHERE attempt_id=1")
+        load(initial, ok=False)
         corrupt("UPDATE r06 SET hnr='8' WHERE attempt_id=1 AND hauskey='001'")
         site.run("dataset", "verify", first, "--config", site.owner, ok=False)
         change("activate", first, candidate, 7, ok=False)

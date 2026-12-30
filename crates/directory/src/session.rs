@@ -21,6 +21,7 @@ pub(crate) enum Session<'a> {
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Access {
     Read,
+    Verify,
     Write,
     Migrate,
 }
@@ -35,7 +36,10 @@ impl Connection {
                 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
                 let parent = path.parent().ok_or(Error::Permissions)?;
                 let directory = fs::symlink_metadata(parent)?;
-                if !directory.is_dir() || directory.mode() & 0o022 != 0 {
+                if !directory.is_dir()
+                    || directory.mode() & 0o022 != 0
+                    || fs::canonicalize(parent)? != parent
+                {
                     return Err(Error::Permissions);
                 }
                 if access == Access::Migrate {
@@ -54,7 +58,7 @@ impl Connection {
                 if !metadata.is_file() || metadata.nlink() != 1 || metadata.mode() & 0o077 != 0 {
                     return Err(Error::Permissions);
                 }
-                let flags = if access == Access::Read {
+                let flags = if matches!(access, Access::Read | Access::Verify) {
                     Flags::SQLITE_OPEN_READ_ONLY
                 } else {
                     Flags::SQLITE_OPEN_READ_WRITE
@@ -68,7 +72,7 @@ impl Connection {
                     "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;",
                 )?;
                 if access == Access::Migrate {
-                    let foreign: bool = db.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%') AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name='directory_migrations' AND type='table')", [], |row| row.get(0))?;
+                    let foreign: bool = db.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*') AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name='directory_migrations' AND type='table')", [], |row| row.get(0))?;
                     if foreign {
                         return Err(Error::Schema);
                     }
@@ -118,16 +122,17 @@ impl Connection {
                 db.batch_execute(
                     "SET search_path=swiss_address,pg_temp; SET synchronous_commit=on;",
                 )?;
-                let row = db.query_one("SELECT current_database()::text, session_user::text, pg_encoding_to_char(encoding)::text,datcollate,datctype FROM pg_catalog.pg_database WHERE datname=current_database()", &[])?;
+                let row = db.query_one("SELECT current_database()::text, session_user::text, pg_encoding_to_char(encoding)::text,datcollate,datctype,datlocprovider::text FROM pg_catalog.pg_database WHERE datname=current_database()", &[])?;
                 if row.try_get::<_, &str>(0)? != config.database
                     || row.try_get::<_, &str>(1)? != config.reader
                     || row.try_get::<_, &str>(2)? != "UTF8"
+                    || row.try_get::<_, &str>(5)? != "c"
                     || ![row.try_get::<_, &str>(3)?, row.try_get::<_, &str>(4)?]
                         .iter()
                         .all(|name| matches!(*name, "C.UTF-8" | "C.utf8"))
                 {
                     return Err(Error::Integrity(
-                        "PostgreSQL requires the configured identity, UTF8 encoding and C.UTF-8 locale",
+                        "PostgreSQL requires the configured identity, UTF8 encoding and libc C.UTF-8 locale",
                     ));
                 }
                 let seconds = if access == Access::Read {
@@ -151,7 +156,7 @@ impl Connection {
             Self::Sqlite(db) => {
                 use rusqlite::TransactionBehavior;
                 Ok(Session::Sqlite(db.transaction_with_behavior(
-                    if access == Access::Read {
+                    if matches!(access, Access::Read | Access::Verify) {
                         TransactionBehavior::Deferred
                     } else {
                         TransactionBehavior::Immediate
@@ -160,7 +165,7 @@ impl Connection {
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(db) => {
-                if access == Access::Read {
+                if matches!(access, Access::Read | Access::Verify) {
                     let tx = db
                         .build_transaction()
                         .isolation_level(postgres::IsolationLevel::RepeatableRead)
